@@ -1,0 +1,74 @@
+// TODOS os seletores do YouTube Studio ficam aqui. Por texto/papel (getByRole/getByText) e não por classes CSS,
+// com suporte ao Studio em português E inglês. Quando o YouTube mudar a tela, é só ajustar este arquivo.
+// Os poucos seletores por atributo usam nomes semânticos estáveis do Studio (name="..." dos rádios, input de arquivo).
+import type { Locator, Page } from "playwright-core";
+
+export const STUDIO_URL = "https://studio.youtube.com";
+/** ID do canal ativo na URL do Studio (studio.youtube.com/channel/UC…). */
+export const CHANNEL_ID_IN_URL = /studio\.youtube\.com\/channel\/(UC[\w-]{22})/;
+export const LOGIN_URL = /accounts\.google\.com|\/signin|ServiceLogin/i;
+
+export const TEXT = {
+  create: /^(Create|Criar)$/i,
+  uploadVideos: /^(Upload videos|Enviar vídeos|Fazer upload de vídeos)$/i,
+  titleBox: /(Add a title|title that describes|Adicione um título|título que descreva)/i,
+  descriptionBox: /(Tell viewers|Conte aos espectadores|Diga aos espectadores)/i,
+  notForKids: /(No, it's not made for kids|Não, não é conteúdo para crianças|Não é conteúdo para crianças)/i,
+  showMore: /^(Show more|Mostrar mais|Mostrar tudo)$/i,
+  tags: /^(Tags|Tag)$/i,
+  next: /^(Next|Próxima|Próximo|Avançar)$/i,
+  schedule: /^(Schedule|Programar|Agendar)$/i,
+  // botão final do assistente (Salvar / Programar / Publicar)
+  done: /^(Save|Salvar|Schedule|Programar|Agendar|Publish|Publicar)$/i,
+  uploading: /(Uploading|Enviando|Carregando|Fazendo upload)[^%]*\d+\s*%/i,
+  uploadDone: /(Upload complete|Upload concluído|Envio concluído|Checks complete|Verificações concluídas|Processing|Processando)/i,
+  dailyLimit: /(daily upload limit|limite diário de (envio|upload|uploads))/i,
+  thumbnailNeedsVerify: /(verify your account|verifique sua conta|verificar a conta).*thumbnail|thumbnail.*(verify|verifi)/i,
+};
+
+/** Rádios do Studio têm atributo name semântico (não é classe CSS). */
+export const RADIO = {
+  notForKids: '[name="VIDEO_MADE_FOR_KIDS_NOT_MFK"]',
+  altered: (yes: boolean) => `[name="VIDEO_HAS_ALTERED_CONTENT_${yes ? "YES" : "NO"}"]`,
+  visibility: (v: "PRIVATE" | "UNLISTED" | "PUBLIC") => `[name="${v}"]`,
+};
+
+export const sel = {
+  createButton: (p: Page) => p.getByRole("button", { name: TEXT.create }),
+  uploadMenuItem: (p: Page) => p.getByRole("menuitem", { name: TEXT.uploadVideos }).or(p.getByText(TEXT.uploadVideos)),
+  videoFileInput: (p: Page) => p.locator('input[type="file"][name="Filedata"]').or(p.locator('input[type="file"]:not([accept*="image"])')).first(),
+  titleBox: (p: Page) => p.getByRole("textbox", { name: TEXT.titleBox }).first(),
+  descriptionBox: (p: Page) => p.getByRole("textbox", { name: TEXT.descriptionBox }).first(),
+  thumbnailInput: (p: Page) => p.locator('input[type="file"][accept*="image"]').first(),
+  notForKids: (p: Page) => p.locator(RADIO.notForKids).or(p.getByRole("radio", { name: TEXT.notForKids })).first(),
+  showMore: (p: Page) => p.getByRole("button", { name: TEXT.showMore }).first(),
+  tagsInput: (p: Page) => p.getByRole("textbox", { name: TEXT.tags }).or(p.locator('input[aria-label="Tags"]')).first(),
+  altered: (p: Page, yes: boolean) => p.locator(RADIO.altered(yes)).first(),
+  nextButton: (p: Page) => p.getByRole("button", { name: TEXT.next }).first(),
+  visibilityRadio: (p: Page, v: "PRIVATE" | "UNLISTED" | "PUBLIC") => p.locator(RADIO.visibility(v)).first(),
+  scheduleExpand: (p: Page) => p.getByRole("button", { name: TEXT.schedule }).or(p.getByText(TEXT.schedule)).first(),
+  // data/hora do agendamento: o gatilho da data e o campo de hora ficam dentro do bloco "Programar"
+  dateTrigger: (p: Page) => p.locator("#datepicker-trigger").first(),
+  dateInput: (p: Page) => p.locator("ytcp-date-picker input").first(),
+  timeInput: (p: Page) => p.locator("#time-of-day-container input").first(),
+  doneButton: (p: Page) => p.locator("#done-button").or(p.getByRole("button", { name: TEXT.done })).first(),
+  videoLink: (p: Page) => p.locator('a[href*="youtu.be/"], a[href*="youtube.com/shorts/"], a[href*="youtube.com/watch"]').first(),
+};
+
+/** Procura um texto em qualquer lugar da página (para avisos como limite diário). */
+export async function pageHasText(p: Page, re: RegExp): Promise<boolean> {
+  try {
+    return re.test(await p.locator("body").innerText({ timeout: 3000 }));
+  } catch {
+    return false;
+  }
+}
+
+export async function isVisible(l: Locator, timeout = 0): Promise<boolean> {
+  try {
+    if (timeout) await l.waitFor({ state: "visible", timeout });
+    return await l.isVisible();
+  } catch {
+    return false;
+  }
+}

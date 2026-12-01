@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import path from "node:path";
+import { findChromeExe } from "./studio/chrome";
 import { runCommand } from "./toolEnv";
 
 export type CheckResult = {
@@ -94,6 +97,27 @@ async function checkClaudeLogin(): Promise<CheckResult> {
   }
 }
 
+// Google Chrome instalado (o upload usa o Chrome do dono, não um navegador baixado).
+function checkChrome(): CheckResult {
+  const base = { id: "chrome", label: "Google Chrome" };
+  const exe = findChromeExe();
+  if (!exe) return { ...base, ok: false, detail: "Não encontrado.", hint: "Instale o Google Chrome em google.com/chrome." };
+  const version = fs.readdirSync(path.dirname(exe)).find((d) => /^\d+\.\d+\.\d+\.\d+$/.test(d));
+  return { ...base, ok: true, version: version ?? "instalado" };
+}
+
+// Playwright (só a biblioteca: usa o Chrome instalado, não baixa navegador).
+function checkPlaywright(): CheckResult {
+  const base = { id: "playwright", label: "Playwright (controla o Chrome)" };
+  try {
+    const pkg = path.join(process.cwd(), "node_modules", "playwright-core", "package.json");
+    const v = (JSON.parse(fs.readFileSync(pkg, "utf8")) as { version: string }).version;
+    return { ...base, ok: true, version: v };
+  } catch {
+    return { ...base, ok: false, detail: "Não instalado.", hint: "Na pasta do Gênio, no PowerShell: npm install" };
+  }
+}
+
 export async function runDependencyChecks(): Promise<CheckResult[]> {
-  return Promise.all([...TOOLS.map(checkTool), checkClaudeLogin()]);
+  return Promise.all([...TOOLS.map(checkTool), checkClaudeLogin(), checkChrome(), checkPlaywright()]);
 }

@@ -3,6 +3,7 @@ import { DependencyChecks } from "./DependencyChecks";
 import { ClaudeTest } from "./ClaudeTest";
 import { ProductionSettings } from "./ProductionSettings";
 import { YouTubeKeySettings } from "./YouTubeKeySettings";
+import { ChannelsSettings } from "./ChannelsSettings";
 
 export default function ConfigPage() {
   return (
@@ -12,9 +13,7 @@ export default function ConfigPage() {
       <ClaudeTest />
       <YouTubeKeySettings />
       <ProductionSettings />
-      <section className="rounded-lg border border-dashed border-zinc-300 p-6 text-sm text-zinc-500 dark:border-zinc-700">
-        Canais conectados (Fase 7) entram aqui numa próxima fase.
-      </section>
+      <ChannelsSettings />
     </div>
   );
 }

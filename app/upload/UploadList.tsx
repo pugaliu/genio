@@ -8,6 +8,10 @@ import { STEPS } from "@/lib/steps";
 import { ACCENTS, type ThumbOption, type ThumbOptionInput } from "@/lib/thumbnailSchema";
 import { THUMBNAIL_PRESETS } from "@/lib/templateSchema";
 import type { Video } from "@/lib/videos";
+import type { Channel } from "@/lib/channels";
+import type { StudioTask } from "@/lib/studio/runner";
+import type { Upload } from "@/lib/studio/uploads";
+import { ScheduledList, UploadPanel } from "./UploadPanel";
 
 type ThumbView = ThumbOption & { index: number; selected: boolean; url: string };
 type Detail = {
@@ -46,13 +50,20 @@ export function UploadList() {
   const [worker, setWorker] = useState<WorkerInfo | null>(null);
   const [open, setOpen] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [channels, setChannels] = useState<Channel[]>([]);
+  const [uploads, setUploads] = useState<Record<number, Upload | null>>({});
+  const [task, setTask] = useState<StudioTask | null>(null);
+  const [tab, setTab] = useState<"todo" | "scheduled">("todo");
 
   const load = useCallback(() => {
     fetch("/api/videos", { cache: "no-store" })
       .then((r) => r.json())
-      .then((d: { videos: Video[]; worker: WorkerInfo }) => {
+      .then((d: { videos: Video[]; worker: WorkerInfo; channels: Channel[]; uploads: Record<number, Upload | null>; task: StudioTask | null }) => {
         setVideos(d.videos);
         setWorker(d.worker);
+        setChannels(d.channels ?? []);
+        setUploads(d.uploads ?? {});
+        setTask(d.task ?? null);
         setError(null);
       })
       .catch((e) => setError(String(e)));
@@ -75,19 +86,48 @@ export function UploadList() {
   return (
     <div className="space-y-4">
       <p className="rounded-md bg-zinc-50 p-3 text-xs text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
-        Aqui você revisa título, descrição, tags e thumbnail de cada vídeo. O envio e o agendamento no YouTube Studio pelo seu Chrome chegam na Fase 7.
+        Revise título, descrição, tags e thumbnail; depois escolha canal, visibilidade e data. O Gênio abre o Chrome do canal e preenche tudo no YouTube Studio (um vídeo por vez).
       </p>
-      {error && <p className="text-sm text-red-600">❌ {error}</p>}
-      <ul className="space-y-3">
-        {videos.map((v) => (
-          <VideoCard key={v.id} video={v} worker={worker} open={open === v.id} onToggle={() => setOpen(open === v.id ? null : v.id)} onChange={load} />
+      <div className="flex gap-1 border-b border-zinc-200 text-sm dark:border-zinc-800">
+        {(["todo", "scheduled"] as const).map((t) => (
+          <button key={t} onClick={() => setTab(t)} className={`-mb-px border-b-2 px-3 py-1.5 ${tab === t ? "border-zinc-900 font-medium dark:border-zinc-100" : "border-transparent text-zinc-500"}`}>
+            {t === "todo" ? `Para enviar (${videos.filter((v) => v.status !== "scheduled" && v.status !== "published").length})` : `Agendados (${videos.filter((v) => v.status === "scheduled" || v.status === "published").length})`}
+          </button>
         ))}
-      </ul>
+      </div>
+      {error && <p className="text-sm text-red-600">❌ {error}</p>}
+      {tab === "scheduled" ? (
+        <ScheduledList videos={videos} channels={channels} />
+      ) : (
+        <ul className="space-y-3">
+          {videos
+            .filter((v) => v.status !== "scheduled" && v.status !== "published")
+            .map((v) => (
+              <VideoCard key={v.id} video={v} worker={worker} open={open === v.id} onToggle={() => setOpen(open === v.id ? null : v.id)} onChange={load}>
+                <UploadPanel video={v} channels={channels} upload={uploads[v.id] ?? null} task={task} onChange={load} />
+              </VideoCard>
+            ))}
+        </ul>
+      )}
     </div>
   );
 }
 
-function VideoCard({ video, worker, open, onToggle, onChange }: { video: Video; worker: WorkerInfo | null; open: boolean; onToggle: () => void; onChange: () => void }) {
+function VideoCard({
+  video,
+  worker,
+  open,
+  onToggle,
+  onChange,
+  children,
+}: {
+  video: Video;
+  worker: WorkerInfo | null;
+  open: boolean;
+  onToggle: () => void;
+  onChange: () => void;
+  children?: React.ReactNode;
+}) {
   const missing = STEPS.filter((s) => !video.jobStepsDone.includes(s));
   const [busy, setBusy] = useState(false);
   const thumbUrl = video.thumbnailPath
@@ -116,7 +156,7 @@ function VideoCard({ video, worker, open, onToggle, onChange }: { video: Video; 
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-zinc-400">job #{video.jobId}</span>
-            <span className="rounded bg-green-100 px-1.5 py-0.5 text-xs text-green-800 dark:bg-green-950 dark:text-green-300">{STATUS_LABEL[video.status]}</span>
+            <span className={`rounded px-1.5 py-0.5 text-xs ${video.status === "needs_attention" ? "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300" : video.status === "awaiting_review" || video.status === "uploading" ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300" : "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300"}`}>{STATUS_LABEL[video.status]}</span>
           </div>
           <h3 className="font-semibold">{video.title ?? video.jobTitle}</h3>
           <p className="text-xs text-zinc-500">
@@ -132,6 +172,7 @@ function VideoCard({ video, worker, open, onToggle, onChange }: { video: Video; 
               {worker && !worker.alive && <span>(ligue o worker: npm run worker)</span>}
             </div>
           )}
+          {children}
         </div>
         <button className={btnGhost} onClick={onToggle}>
           {open ? "Fechar" : "Revisar e editar"}

@@ -242,4 +242,13 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE ideas ADD COLUMN updated_at TEXT;
   CREATE INDEX idx_idea_searches_text ON idea_searches(query_text, id DESC);
   `,
+  /* 6 — upload pelo navegador (Fase 7): estado do "Conectar canal" e detalhes de cada tentativa de upload */ `
+  ALTER TABLE channels ADD COLUMN connect_status TEXT;        -- waiting_login | connected | error
+  ALTER TABLE channels ADD COLUMN connect_message TEXT;
+  ALTER TABLE uploads ADD COLUMN message TEXT;                -- última mensagem para o dono
+  ALTER TABLE uploads ADD COLUMN review INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE uploads ADD COLUMN visibility TEXT;
+  ALTER TABLE uploads ADD COLUMN scheduled_at TEXT;
+  ALTER TABLE uploads ADD COLUMN youtube_url TEXT;
+  `,
 ];

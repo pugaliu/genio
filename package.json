@@ -15,7 +15,8 @@
     "test:styles": "tsx scripts/test-styles.ts",
     "test:packaging": "tsx scripts/test-packaging.ts",
     "test:night": "tsx scripts/test-night.ts",
-    "test:ideas": "tsx scripts/test-ideas.ts"
+    "test:ideas": "tsx scripts/test-ideas.ts",
+    "test:studio": "tsx scripts/test-studio.ts"
   },
   "dependencies": {
     "@remotion/bundler": "^4.0.548",
@@ -23,6 +24,7 @@
     "@remotion/renderer": "^4.0.548",
     "better-sqlite3": "^13.2.0",
     "next": "16.4.6",
+    "playwright-core": "^1.65.2",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "remotion": "^4.0.548",

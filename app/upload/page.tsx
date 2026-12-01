@@ -6,7 +6,7 @@ export default function Page() {
     <div>
       <PageHeader
         title="Upload"
-        description="Vídeos prontos: revise título, descrição, tags e thumbnail. (Agendar no YouTube Studio pelo seu Chrome chega na Fase 7.)"
+        description="Vídeos prontos: revise título, descrição, tags e thumbnail e agende no YouTube Studio pelo seu Chrome."
       />
       <UploadList />
     </div>
