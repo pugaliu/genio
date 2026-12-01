@@ -2,7 +2,9 @@
 // Um job por vez; retomável (cada etapa grava em data/jobs/<id>/). Só anda quando a fila está ligada
 // ("Produzir tudo" na aba Produção). Respeita a pausa por limite do Claude Pro (tenta de novo a cada 30 min).
 import { getDb } from "../lib/db";
-import { DB_PATH } from "../lib/paths";
+import fs from "node:fs";
+import path from "node:path";
+import { DB_PATH, LOGS_DIR } from "../lib/paths";
 import { clearClaudePause, getClaudePause } from "../lib/claude";
 import { addJobLog, isQueueRunning, nextQueuedJob } from "../lib/jobs";
 import { runJob } from "./pipeline";
@@ -23,8 +25,19 @@ function heartbeat() {
   db.prepare("UPDATE worker_state SET heartbeat_at = datetime('now'), pid = ? WHERE id = 1").run(process.pid);
 }
 
+// Se o terminal que abriu o worker for fechado, escrever na tela dá EPIPE: ignora e segue (o log fica no arquivo).
+for (const s of [process.stdout, process.stderr]) s.on("error", () => {});
+const WORKER_LOG = path.join(LOGS_DIR, "worker.log");
+fs.mkdirSync(LOGS_DIR, { recursive: true });
+
 function log(msg: string) {
-  console.log(`[worker ${new Date().toLocaleTimeString("pt-BR")}] ${msg}`);
+  const line = `[worker ${new Date().toLocaleString("pt-BR")}] ${msg}`;
+  try {
+    console.log(line);
+  } catch {}
+  try {
+    fs.appendFileSync(WORKER_LOG, line + "\n", "utf8");
+  } catch {}
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

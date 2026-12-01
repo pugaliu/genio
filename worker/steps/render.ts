@@ -48,14 +48,38 @@ function serveDir(root: string): Promise<{ url: string; close: () => void }> {
 // ───────────────────────── bundle do Remotion (uma vez por processo) ─────────────────────────
 
 let bundlePromise: Promise<string> | null = null;
+let bundleStamp = 0;
+
+/** Data da última alteração em remotion/ (para refazer o bundle se um estilo mudar com o worker ligado). */
+function remotionStamp(): number {
+  let max = 0;
+  const walk = (dir: string) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) walk(p);
+      else max = Math.max(max, fs.statSync(p).mtimeMs);
+    }
+  };
+  try {
+    walk(path.join(ROOT_DIR, "remotion"));
+  } catch {}
+  return max;
+}
+
 export function getBundle(log: (m: string) => void): Promise<string> {
+  const stamp = remotionStamp();
+  if (bundlePromise && stamp !== bundleStamp) {
+    log("Os estilos do Remotion mudaram: refazendo o bundle…");
+    bundlePromise = null;
+  }
   if (!bundlePromise) {
+    bundleStamp = stamp;
     log("Preparando o Remotion (bundle, só na primeira vez)…");
     bundlePromise = import("@remotion/bundler")
       .then(({ bundle }) =>
         bundle({
           entryPoint: path.join(ROOT_DIR, "remotion", "index.ts"),
-          outDir: path.join(os.tmpdir(), `genio-remotion-${process.pid}`),
+          outDir: path.join(os.tmpdir(), `genio-remotion-${process.pid}-${Math.round(stamp)}`),
         }),
       )
       .catch((e) => {

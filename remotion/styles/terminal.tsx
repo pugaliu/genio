@@ -159,7 +159,7 @@ const Scene: React.FC<{ scene: RenderScene; video: VideoProps }> = ({ scene }) =
               )}
               <Narration scene={scene} size={scene.narration.length > 220 ? 34 : 40} />
             </div>
-            <div style={{ position: "absolute", right: 54, top: 40, bottom: 40, left: "52%" }}>
+            <div style={{ position: "absolute", right: 54, top: 110, bottom: 40, left: "52%" }}>
               <Monitor src={scene.imageUrl!} />
             </div>
           </>
