@@ -32,6 +32,12 @@ async function main() {
   // 2) por quê falhou
   assert.match(night.explainError("fetch failed", "visuals"), /internet/);
   assert.match(night.explainError("edge-tts saiu com código 1", "voice"), /voz/);
+  // erro real do edge-tts (fala em "rate limiting" e "network"): tem que culpar a voz, não o limite do Claude
+  const edgeErr =
+    "edge-tts falhou em 13 cena(s): s004 ConnectionClosedBeforeAudio: The service closed the connection before sending any audio (close code 1007, received: turn.start). This is usually a temporary problem with the voice on the service side, or rate limiting or blocking of your IP address; try again later, or use a different voice or network.";
+  assert.match(night.explainError(edgeErr, "voice"), /serviço de voz/);
+  assert.doesNotMatch(night.explainError(edgeErr, "voice"), /Claude Pro/);
+  assert.match(night.explainError("Limite do Claude Pro atingido.", "script"), /limite do Claude Pro/);
   assert.match(night.explainError("O molde deste job foi apagado.", null), /molde/);
   assert.match(night.explainError("Resposta JSON inválida do Claude", "script"), /formato/);
   assert.match(night.explainError("ffmpeg exited with code 1", "render"), /FFmpeg/);

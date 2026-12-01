@@ -108,7 +108,8 @@ export function NightPanel({ onChange }: { onChange?: () => void }) {
               Não começar vídeo novo depois das
               <input
                 type="time"
-                className={`${input} w-28 py-0.5`}
+                className={`${input} py-0.5`}
+                style={{ width: "7.5rem" }}
                 value={deadline}
                 disabled={!useDeadline}
                 onChange={(e) => setDeadline(e.target.value)}

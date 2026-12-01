@@ -211,16 +211,17 @@ export function explainError(error: string | null, step: StepId | null): string 
   const e = error ?? "";
   const where = step ? ` na etapa “${STEP_LABELS[step]}”` : "";
   if (/molde .*apagado/i.test(e)) return "O molde deste vídeo foi apagado. Escolha outro molde e adicione o vídeo de novo.";
-  if (/limite do claude|usage limit|rate limit/i.test(e))
-    return "O limite do Claude Pro acabou e não voltou a tempo. O vídeo continua de onde parou na próxima vez.";
   if (/ENOSPC|no space|espaço em disco|disk full/i.test(e)) return "O disco encheu. Libere espaço (ex.: apague jobs antigos) e tente de novo.";
+  // a etapa vem antes das palavras soltas: o erro do edge-tts, por exemplo, fala em "rate limiting" e "network"
+  if (step === "voice" || /edge-tts/i.test(e))
+    return "O serviço de voz (edge-tts, da Microsoft) não respondeu. Normalmente é passageiro: tente de novo mais tarde. Se falhar sempre, confira a voz do molde (botão “Ouvir amostra” na aba Moldes).";
+  if (/limite do claude|claude.{0,40}(usage limit|rate limit)/i.test(e))
+    return "O limite do Claude Pro acabou e não voltou a tempo. O vídeo continua de onde parou na próxima vez.";
   if (/ECONN|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|fetch failed|network|socket hang up|getaddrinfo|internet/i.test(e))
     return `A internet falhou${where}. Costuma resolver só tentando de novo.`;
   if (/JSON|formato|schema|inválid|invalid/i.test(e) && (step === "research" || step === "script" || step === "thumbnail" || step === "metadata"))
     return `O Claude devolveu uma resposta fora do formato duas vezes${where}. Tentar de novo costuma resolver.`;
   if (/claude/i.test(e)) return `O Claude não conseguiu responder${where}. Veja se o claude CLI continua logado (aba Config) e tente de novo.`;
-  if (step === "voice" || /edge-tts|tts/i.test(e))
-    return "O serviço de voz (edge-tts, da Microsoft) não respondeu. Normalmente é passageiro: tente de novo mais tarde.";
   if (step === "visuals" || /imagem|imagens|image/i.test(e))
     return "Não deu para baixar imagens suficientes. Tente de novo; chaves grátis do Pexels/Pixabay na Config ajudam.";
   if (/ffmpeg/i.test(e)) return "O FFmpeg falhou ao montar o vídeo. Veja o log do job; tentar de novo a partir do Render costuma resolver.";

@@ -8,3 +8,10 @@
   - O Claude escolhe a imagem de fundo da thumbnail só pelo **nome** da imagem (ele não vê a foto). Às vezes o nome engana (ex.: uma foto de banda chamada “Ultramarine”). Na aba **Upload → Revisar e editar → editar** (na thumbnail), clique na imagem de fundo e escolha outra da lista, depois **Renderizar**.
   - Se você mudar o link/frase do produto no molde depois que o vídeo ficou pronto, clique em **↻ Remontar descrição** (não gasta o Claude).
   - Os vídeos que fizer antes desta fase mostram o botão **“✨ Gerar thumbnail e metadados”** na aba Upload (precisa do worker ligado).
+- **Modo noturno (Fase 9):** nada obrigatório. Como usar e cuidados:
+  - Coloque os vídeos na fila (aba Produção) e clique em **🌙 Produzir durante a noite**. Se o worker estiver desligado, o Gênio liga ele sozinho em segundo plano (log em `data/logs/worker.log`). O app (`npm run dev`) não precisa ficar aberto no navegador, mas o PC precisa ficar **ligado e na tomada**.
+  - Enquanto a noite roda, o Gênio impede o Windows de **suspender** (dormir) sozinho. Ele **não** impede: fechar a tampa do notebook, desligar/hibernar à mão ou o **reinício do Windows Update**. Para evitar o reinício, em Configurações → Windows Update → Opções avançadas → **Horário ativo**, inclua as horas da madrugada.
+  - Se o PC reiniciar no meio da noite: abra um PowerShell na pasta e rode `npm run worker` — a noite continua de onde parou (o job em andamento retoma da etapa em que estava).
+  - Opcional: marque “Não começar vídeo novo depois das HH:MM” para o PC estar livre de manhã (o vídeo em andamento termina).
+  - De manhã, o **resumo** aparece no topo da aba Produção (e um ☀️ ao lado do nome da aba). Também fica salvo em `data/logs/noite/`.
+  - O upload/agendamento no YouTube **não** faz parte da noite (as Fases 7 e 8 — Chrome/Studio — ainda não foram construídas).
