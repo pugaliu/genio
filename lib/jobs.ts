@@ -1,0 +1,320 @@
+// Fila de produção: jobs (ideia/tema + molde), logs por job e pasta de arquivos em data/jobs/<id>/.
+// Usado pela interface (API) e pelo worker.
+import fs from "node:fs";
+import path from "node:path";
+import { getDb } from "./db";
+import { JOBS_DIR } from "./paths";
+import { getSetting, setSetting, SETTING_KEYS } from "./settings";
+import { getTemplate, VISUAL_STYLES, type VisualStyleId } from "./templates";
+
+// Etapas do pipeline, em ordem. (thumbnail e metadata entram na Fase 6.)
+export const STEPS = ["research", "script", "voice", "visuals", "render"] as const;
+export type StepId = (typeof STEPS)[number];
+export const STEP_LABELS: Record<StepId, string> = {
+  research: "Pesquisa",
+  script: "Roteiro",
+  voice: "Voz",
+  visuals: "Imagens",
+  render: "Render",
+};
+
+// Arquivos/pastas que cada etapa gera (apagados quando o dono pede para refazer a etapa).
+export const STEP_OUTPUTS: Record<StepId, string[]> = {
+  research: ["research.json"],
+  script: ["script-parts", "scenes.json"],
+  voice: ["audio", "timeline.json", "subtitles.json", "subtitles.srt", "narration.wav"],
+  visuals: ["images", "credits.json", "visuals.json"],
+  render: ["render", "props.json", "video_silent.mp4", "video.mp4"],
+};
+
+export type JobStatus = "queued" | "running" | "paused" | "error" | "ready" | "cancelled";
+
+export type Job = {
+  id: number;
+  ideaId: number | null;
+  templateId: number | null;
+  templateName: string | null;
+  topic: string | null;
+  title: string | null;
+  status: JobStatus;
+  currentStep: StepId | null;
+  stepProgress: number | null;
+  stepsDone: StepId[];
+  error: string | null;
+  attempts: number;
+  targetMinutes: number | null;
+  visualStyle: VisualStyleId | null;
+  videoPath: string | null;
+  durationSec: number | null;
+  createdAt: string;
+  updatedAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+};
+
+export type JobLog = { id: number; step: string | null; level: "info" | "warn" | "error"; message: string; createdAt: string };
+
+type Row = {
+  id: number;
+  idea_id: number | null;
+  template_id: number | null;
+  template_name: string | null;
+  topic: string | null;
+  title: string | null;
+  status: JobStatus;
+  current_step: StepId | null;
+  step_progress: number | null;
+  steps_done: string;
+  error: string | null;
+  attempts: number;
+  target_minutes: number | null;
+  visual_style: VisualStyleId | null;
+  video_path: string | null;
+  duration_sec: number | null;
+  created_at: string;
+  updated_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+};
+
+function fromRow(r: Row): Job {
+  let stepsDone: StepId[] = [];
+  try {
+    stepsDone = (JSON.parse(r.steps_done) as string[]).filter((s): s is StepId => (STEPS as readonly string[]).includes(s));
+  } catch {
+    /* vazio */
+  }
+  return {
+    id: r.id,
+    ideaId: r.idea_id,
+    templateId: r.template_id,
+    templateName: r.template_name,
+    topic: r.topic,
+    title: r.title,
+    status: r.status,
+    currentStep: r.current_step,
+    stepProgress: r.step_progress,
+    stepsDone,
+    error: r.error,
+    attempts: r.attempts,
+    targetMinutes: r.target_minutes,
+    visualStyle: r.visual_style,
+    videoPath: r.video_path,
+    durationSec: r.duration_sec,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+    startedAt: r.started_at,
+    finishedAt: r.finished_at,
+  };
+}
+
+const SELECT = `SELECT j.*, t.name AS template_name FROM jobs j LEFT JOIN templates t ON t.id = j.template_id`;
+
+export function jobDir(id: number): string {
+  return path.join(JOBS_DIR, String(id));
+}
+
+export function listJobs(): Job[] {
+  return (
+    getDb()
+      .prepare(
+        `${SELECT} ORDER BY CASE j.status WHEN 'running' THEN 0 WHEN 'queued' THEN 1 WHEN 'paused' THEN 1 WHEN 'error' THEN 2 ELSE 3 END,
+                  CASE WHEN j.status IN ('queued','paused') THEN -j.priority ELSE 0 END,
+                  CASE WHEN j.status IN ('queued','paused') THEN j.id ELSE -j.id END`,
+      )
+      .all() as Row[]
+  ).map(fromRow);
+}
+
+export function getJob(id: number): Job | null {
+  const r = getDb().prepare(`${SELECT} WHERE j.id = ?`).get(id) as Row | undefined;
+  return r ? fromRow(r) : null;
+}
+
+export type CreateJobInput = {
+  templateId: number;
+  topic?: string | null;
+  ideaId?: number | null;
+  targetMinutes?: number | null;
+  visualStyle?: VisualStyleId | null;
+};
+
+export function createJob(input: CreateJobInput): Job {
+  if (!getTemplate(input.templateId)) throw new Error("Molde não encontrado.");
+  if (!input.topic?.trim() && !input.ideaId) throw new Error("Informe um tema ou escolha uma ideia.");
+  if (input.visualStyle && !VISUAL_STYLES.some((s) => s.id === input.visualStyle)) throw new Error("Estilo visual inválido.");
+  const db = getDb();
+  const r = db
+    .prepare(
+      `INSERT INTO jobs (idea_id, template_id, topic, target_minutes, visual_style, status) VALUES (?, ?, ?, ?, ?, 'queued')`,
+    )
+    .run(input.ideaId ?? null, input.templateId, input.topic?.trim() || null, input.targetMinutes ?? null, input.visualStyle ?? null);
+  const id = Number(r.lastInsertRowid);
+  if (input.ideaId) db.prepare("UPDATE ideas SET status = 'queued' WHERE id = ?").run(input.ideaId);
+  addJobLog(id, null, "info", "Adicionado à fila.");
+  return getJob(id)!;
+}
+
+export function addJobLog(jobId: number, step: string | null, level: JobLog["level"], message: string) {
+  getDb().prepare("INSERT INTO job_logs (job_id, step, level, message) VALUES (?, ?, ?, ?)").run(jobId, step, level, message);
+}
+
+export function getJobLogs(jobId: number, limit = 300): JobLog[] {
+  const rows = getDb()
+    .prepare("SELECT id, step, level, message, created_at FROM job_logs WHERE job_id = ? ORDER BY id DESC LIMIT ?")
+    .all(jobId, limit) as { id: number; step: string | null; level: JobLog["level"]; message: string; created_at: string }[];
+  return rows.reverse().map((r) => ({ id: r.id, step: r.step, level: r.level, message: r.message, createdAt: r.created_at }));
+}
+
+export function updateJob(
+  id: number,
+  fields: Partial<{
+    status: JobStatus;
+    current_step: StepId | null;
+    step_progress: number | null;
+    steps_done: StepId[];
+    error: string | null;
+    title: string | null;
+    video_path: string | null;
+    duration_sec: number | null;
+    started_at: string | null;
+    finished_at: string | null;
+    attempts: number;
+  }>,
+) {
+  const sets: string[] = [];
+  const vals: unknown[] = [];
+  for (const [k, v] of Object.entries(fields)) {
+    sets.push(`${k} = ?`);
+    vals.push(k === "steps_done" ? JSON.stringify(v) : v);
+  }
+  if (!sets.length) return;
+  sets.push("updated_at = datetime('now')");
+  getDb()
+    .prepare(`UPDATE jobs SET ${sets.join(", ")} WHERE id = ?`)
+    .run(...vals, id);
+}
+
+// ───────────────────────── ações do dono ─────────────────────────
+
+function removeOutputs(id: number, steps: StepId[]) {
+  const dir = jobDir(id);
+  for (const s of steps) {
+    for (const name of STEP_OUTPUTS[s]) {
+      const p = path.join(dir, name);
+      if (path.dirname(p) !== dir) continue; // segurança: só dentro da pasta do job
+      fs.rmSync(p, { recursive: true, force: true });
+    }
+  }
+}
+
+/** Tenta de novo um job com erro/cancelado: continua de onde parou. */
+export function retryJob(id: number): Job | null {
+  const job = getJob(id);
+  if (!job || job.status === "running" || job.status === "ready") return job;
+  updateJob(id, { status: "queued", error: null, step_progress: null });
+  addJobLog(id, null, "info", "Recolocado na fila (continua de onde parou).");
+  return getJob(id);
+}
+
+/** Refaz a partir de uma etapa: apaga o que ela e as seguintes geraram. */
+export function redoFromStep(id: number, step: StepId): Job | null {
+  const job = getJob(id);
+  if (!job || job.status === "running") return job;
+  const idx = STEPS.indexOf(step);
+  const later = STEPS.slice(idx);
+  removeOutputs(id, later);
+  updateJob(id, {
+    status: "queued",
+    error: null,
+    steps_done: job.stepsDone.filter((s) => STEPS.indexOf(s) < idx),
+    current_step: null,
+    step_progress: null,
+    video_path: null,
+    finished_at: null,
+  });
+  getDb().prepare("DELETE FROM videos WHERE job_id = ? AND status = 'ready'").run(id);
+  addJobLog(id, null, "info", `Refazendo a partir da etapa “${STEP_LABELS[step]}”.`);
+  return getJob(id);
+}
+
+/** Cancela: se estiver rodando, o worker para na próxima checagem. */
+export function cancelJob(id: number): Job | null {
+  const job = getJob(id);
+  if (!job || job.status === "ready" || job.status === "cancelled") return job;
+  updateJob(id, { status: "cancelled", step_progress: null });
+  addJobLog(id, null, "warn", "Cancelado pelo dono.");
+  return getJob(id);
+}
+
+export function deleteJob(id: number): boolean {
+  const job = getJob(id);
+  if (!job || job.status === "running") return false;
+  getDb().prepare("DELETE FROM jobs WHERE id = ?").run(id);
+  fs.rmSync(jobDir(id), { recursive: true, force: true });
+  return true;
+}
+
+// ───────────────────────── fila / worker ─────────────────────────
+
+export function isQueueRunning(): boolean {
+  return getSetting(SETTING_KEYS.queueRunning) === "1";
+}
+
+export function setQueueRunning(on: boolean) {
+  setSetting(SETTING_KEYS.queueRunning, on ? "1" : "0");
+}
+
+export type WorkerInfo = {
+  status: "stopped" | "idle" | "running" | "paused";
+  alive: boolean; // heartbeat recente (< 30 s)
+  currentJobId: number | null;
+  pausedUntil: string | null;
+  pauseReason: string | null;
+  heartbeatAt: string | null;
+  queueRunning: boolean;
+};
+
+export function getWorkerInfo(): WorkerInfo {
+  const r = getDb()
+    .prepare(
+      `SELECT status, current_job_id, paused_until, pause_reason, heartbeat_at,
+              (julianday('now') - julianday(heartbeat_at)) * 86400 AS age
+         FROM worker_state WHERE id = 1`,
+    )
+    .get() as {
+    status: WorkerInfo["status"];
+    current_job_id: number | null;
+    paused_until: string | null;
+    pause_reason: string | null;
+    heartbeat_at: string | null;
+    age: number | null;
+  };
+  const alive = r.status !== "stopped" && r.age != null && r.age < 30;
+  return {
+    status: alive ? r.status : "stopped",
+    alive,
+    currentJobId: r.current_job_id,
+    pausedUntil: r.paused_until,
+    pauseReason: r.pause_reason,
+    heartbeatAt: r.heartbeat_at,
+    queueRunning: isQueueRunning(),
+  };
+}
+
+/** Próximo job da fila (maior prioridade, mais antigo). */
+export function nextQueuedJob(): Job | null {
+  const r = getDb()
+    .prepare(`${SELECT} WHERE j.status = 'queued' ORDER BY j.priority DESC, j.id LIMIT 1`)
+    .get() as Row | undefined;
+  return r ? fromRow(r) : null;
+}
+
+/** Duração efetiva (min) e estilo efetivo de um job. */
+export function effectiveSettings(job: Job): { minutes: number; style: VisualStyleId } {
+  const t = job.templateId ? getTemplate(job.templateId) : null;
+  return {
+    minutes: job.targetMinutes ?? t?.targetMinutes ?? 10,
+    style: job.visualStyle ?? t?.visualStyle ?? "documentario",
+  };
+}

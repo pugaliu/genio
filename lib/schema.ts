@@ -214,4 +214,12 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE claude_calls ADD COLUMN output_tokens INTEGER;
   ALTER TABLE claude_calls ADD COLUMN attempts INTEGER NOT NULL DEFAULT 1;
   `,
+  /* 3 — produção (Fase 5): título, duração/estilo por job e progresso da etapa */ `
+  ALTER TABLE jobs ADD COLUMN title TEXT;
+  ALTER TABLE jobs ADD COLUMN target_minutes REAL;            -- se vazio, usa a duração do molde
+  ALTER TABLE jobs ADD COLUMN visual_style TEXT;              -- se vazio, usa o estilo do molde
+  ALTER TABLE jobs ADD COLUMN step_progress REAL;             -- 0..1 da etapa atual (ex.: render)
+  ALTER TABLE jobs ADD COLUMN video_path TEXT;
+  ALTER TABLE jobs ADD COLUMN duration_sec REAL;
+  `,
 ];

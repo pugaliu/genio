@@ -10,13 +10,18 @@
     "typecheck": "next typegen && tsc --noEmit",
     "worker": "tsx worker/index.ts",
     "test:claude": "tsx scripts/test-claude.ts",
-    "test:templates": "tsx scripts/test-templates.ts"
+    "test:templates": "tsx scripts/test-templates.ts",
+    "test:production": "tsx scripts/test-production.ts"
   },
   "dependencies": {
+    "@remotion/bundler": "^4.0.548",
+    "@remotion/cli": "^4.0.548",
+    "@remotion/renderer": "^4.0.548",
     "better-sqlite3": "^13.2.0",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "remotion": "^4.0.548",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -33,6 +38,7 @@
   },
   "allowScripts": {
     "better-sqlite3": false,
+    "esbuild@0.28.1": true,
     "esbuild@0.28.2": true
   }
 }

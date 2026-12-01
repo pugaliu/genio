@@ -1,11 +1,14 @@
-import { EmptyTab } from "@/components/EmptyTab";
+import { PageHeader } from "@/components/EmptyTab";
+import { ProductionQueue } from "./ProductionQueue";
 
 export default function Page() {
   return (
-    <EmptyTab
-      title="Produção"
-      description="Fila de produção: cada item é uma ideia + um molde. Roteiro, voz, visual, edição."
-      phase="Fase 5"
-    />
+    <div>
+      <PageHeader
+        title="Produção"
+        description="Fila de produção: cada item é uma ideia (ou tema) + um molde. Pesquisa → roteiro → voz → imagens → render."
+      />
+      <ProductionQueue />
+    </div>
   );
 }

@@ -1,0 +1,212 @@
+// Etapa 2 — script: roteiro dividido em cenas (scenes.json). Vídeos longos são gerados em blocos de capítulos,
+// cada bloco salvo em script-parts/ (se parar no meio, retoma do bloco que falta).
+import fs from "node:fs";
+import path from "node:path";
+import { z } from "zod";
+import { runClaude } from "../../lib/claude";
+import { updateJob } from "../../lib/jobs";
+import { VISUAL_TYPES, type Scene, type ScenesFile } from "../../remotion/types";
+import { exists, readJson, writeJson, type StepContext } from "../context";
+import { languageLabel, type Research } from "./research";
+
+const BASE_WPM = 150; // palavras por minuto da voz neural com velocidade +0%
+const MAX_BLOCK_MINUTES = 7; // cada chamada ao Claude escreve no máximo ~7 min de narração
+
+const opt = (max: number) => z.string().trim().max(max).optional();
+
+const SceneOutSchema = z.object({
+  narration: z.string().trim().min(3).max(1200),
+  visual: z.object({
+    type: z.enum(VISUAL_TYPES),
+    searchTerms: z.array(z.string().trim().min(2).max(80)).min(1).max(4),
+    heading: opt(120),
+    items: z.array(z.string().trim().max(120)).max(6).optional(),
+    quoteText: opt(400),
+    quoteAuthor: opt(120),
+    statValue: opt(40),
+    statLabel: opt(160),
+    place: opt(120),
+  }),
+});
+
+function blockSchema(chapterCount: number) {
+  return z.object({
+    title: z.string().trim().min(3).max(120),
+    chapters: z
+      .array(z.object({ title: z.string().trim().min(2).max(120), scenes: z.array(SceneOutSchema).min(1).max(120) }))
+      .length(chapterCount, `Devolva exatamente ${chapterCount} capítulo(s).`),
+  });
+}
+type BlockOut = z.infer<ReturnType<typeof blockSchema>>;
+
+export function wordsPerMinute(rate: string): number {
+  const pct = parseInt(rate, 10) || 0;
+  return Math.round(BASE_WPM * (1 + pct / 100));
+}
+
+export const countWords = (s: string) => s.split(/\s+/).filter(Boolean).length;
+
+/** Traduz o "momento" escrito no molde para um capítulo (0-based) e início/fim. */
+export function momentPlacement(moment: string, n: number): { chapter: number; where: "start" | "end" } | null {
+  const m = moment.toLowerCase();
+  if (!m.trim()) return null;
+  if (/gancho|in[ií]cio|come[çc]o|primeiros|hook|beginning|start/.test(m)) return { chapter: 0, where: "end" };
+  const nth = m.match(/(\d+)\s*[ºo°ª]?\s*(cap|chap)/);
+  if (nth) return { chapter: Math.min(n - 1, Math.max(0, parseInt(nth[1], 10) - 1)), where: "end" };
+  if (/meio|metade|middle|half/.test(m)) return { chapter: Math.max(0, Math.floor(n / 2) - 1), where: "end" };
+  if (/antes da conclus|antes do fim|before the (end|conclusion)/.test(m)) return { chapter: Math.max(0, n - 2), where: "end" };
+  if (/final|fim|end|conclus/.test(m)) return { chapter: n - 1, where: "end" };
+  return { chapter: Math.max(0, Math.floor(n / 2) - 1), where: "end" };
+}
+
+/** Agrupa capítulos em blocos de até MAX_BLOCK_MINUTES. */
+export function planBlocks(n: number, minutes: number): number[][] {
+  const perChapter = minutes / n;
+  const perBlock = Math.max(1, Math.floor(MAX_BLOCK_MINUTES / perChapter));
+  const blocks: number[][] = [];
+  for (let i = 0; i < n; i += perBlock) blocks.push(Array.from({ length: Math.min(perBlock, n - i) }, (_, k) => i + k));
+  return blocks;
+}
+
+function styleGuidance(style: string): string {
+  if (style === "keynote")
+    return "Estilo visual: slides limpos. Use bastante list, stat e text_card (títulos curtos e fortes), com stock_image em ~40% das cenas.";
+  if (style === "terminal")
+    return "Estilo visual: terminal/texto digitado. Use text_card, list, stat e quote com frequência; stock_image em ~30% das cenas.";
+  return "Estilo visual: documentário. Use stock_image na maioria das cenas (~65%); text_card, quote, list, stat e map de vez em quando para dar ritmo.";
+}
+
+export async function script(ctx: StepContext) {
+  const out = path.join(ctx.dir, "scenes.json");
+  if (exists(out)) {
+    ctx.log("Roteiro já pronto (retomando).");
+    return;
+  }
+  const research = readJson<Research>(path.join(ctx.dir, "research.json"));
+  const t = ctx.template;
+  const n = research.chapters.length;
+  const wpm = wordsPerMinute(t.voiceRate);
+  const totalWords = Math.round(ctx.minutes * wpm);
+  const wordsPerChapter = Math.round(totalWords / n);
+  const blocks = planBlocks(n, ctx.minutes);
+  const partsDir = path.join(ctx.dir, "script-parts");
+  fs.mkdirSync(partsDir, { recursive: true });
+
+  const cta = t.scriptRules.subscribeCta ? momentPlacement(t.scriptRules.subscribeCtaMoment || "após o 1º capítulo", n) : null;
+  const product = t.productName && t.productPitch ? momentPlacement(t.productMoment || "no final do vídeo", n) : null;
+
+  ctx.log(`Roteiro: ${n} capítulos, ~${totalWords} palavras (${wpm} palavras/min), em ${blocks.length} bloco(s).`);
+
+  const parts: BlockOut[] = [];
+  for (let b = 0; b < blocks.length; b++) {
+    ctx.checkCancelled();
+    const partFile = path.join(partsDir, `part-${String(b + 1).padStart(2, "0")}.json`);
+    if (exists(partFile)) {
+      parts.push(readJson<BlockOut>(partFile));
+      continue;
+    }
+    const chapters = blocks[b];
+    const prevScenes = parts.flatMap((p) => p.chapters.flatMap((c) => c.scenes)).slice(-3);
+    const specials: string[] = [];
+    for (const ci of chapters) {
+      if (cta && cta.chapter === ci)
+        specials.push(
+          `- No ${cta.where === "end" ? "FIM" : "INÍCIO"} do capítulo ${ci + 1}, inclua uma cena curta com o pedido de inscrição, baseado nesta frase: “${t.scriptRules.subscribeCta}”.`,
+        );
+      if (product && product.chapter === ci)
+        specials.push(
+          `- No ${product.where === "end" ? "FIM" : "INÍCIO"} do capítulo ${ci + 1}, inclua uma cena com a chamada do produto “${t.productName}”, baseada em: “${t.productPitch}”. Diga que o link está na descrição (não leia a URL).`,
+        );
+    }
+
+    const prompt = [
+      `Escreva o roteiro de narração de um vídeo do YouTube, em ${languageLabel(t.language)} (${t.language}).`,
+      blocks.length > 1 ? `Este é o BLOCO ${b + 1} de ${blocks.length}: escreva SOMENTE os capítulos ${chapters.map((c) => c + 1).join(", ")} (de ${n}).` : "",
+      "",
+      "## Pesquisa (use estes fatos; não invente números)",
+      `Título provisório: ${research.workingTitle}`,
+      `Ângulo: ${research.angle}`,
+      `Resumo: ${research.summary}`,
+      "Fatos-chave:",
+      ...research.keyFacts.map((f) => `- ${f.fact}`),
+      "",
+      "## Esqueleto completo (para contexto)",
+      ...research.chapters.map((c, i) => `${i + 1}. ${c.title}${chapters.includes(i) ? "  ← ESCREVER AGORA" : ""}`),
+      "",
+      "## Capítulos deste bloco",
+      ...chapters.map((ci) => {
+        const c = research.chapters[ci];
+        return `### Capítulo ${ci + 1}: ${c.title}\nObjetivo: ${c.goal}\nPontos:\n${c.points.map((p) => `- ${p}`).join("\n")}`;
+      }),
+      "",
+      "## Regras do canal",
+      `Público: ${t.audience || "geral"}. Objetivo: ${t.goal || "informar e entreter"}.`,
+      chapters.includes(0) ? `Gancho (abertura do capítulo 1): ${t.scriptRules.hook || "abra com uma pergunta ou fato surpreendente nos primeiros 15 segundos; nada de 'olá, pessoal'."}` : "",
+      t.scriptRules.structure ? `Estrutura/ritmo: ${t.scriptRules.structure}` : "",
+      t.notes ? `Observações do dono: ${t.notes}` : "",
+      ...specials,
+      chapters.includes(n - 1) ? "- O último capítulo fecha o vídeo com uma conclusão forte (sem 'é isso, pessoal')." : "",
+      prevScenes.length ? `\nO bloco anterior terminou assim (continue naturalmente, sem repetir):\n${prevScenes.map((s) => `“${s.narration}”`).join("\n")}` : "",
+      "",
+      "## Tamanho",
+      `Cada capítulo: cerca de ${wordsPerChapter} palavras de narração no total (somando as cenas). Isso é importante: o vídeo precisa ter ~${ctx.minutes} min.`,
+      "Cada cena: 15 a 45 palavras (uma ideia por cena, ~6 a 18 segundos).",
+      "",
+      "## Narração (vai para uma voz sintética)",
+      "- Texto corrido e falado, frases curtas e claras. Sem emojis, sem markdown, sem rubricas como [música] ou (pausa).",
+      "- Não leia URLs. Números escritos de forma natural.",
+      "- Não copie roteiros de outros canais. Tom humano, curioso, com transições entre as ideias.",
+      "",
+      "## Visual de cada cena",
+      styleGuidance(ctx.style),
+      "- type: stock_image (foto que ilustra), text_card (frase/título curto na tela → heading), quote (citação real → quoteText + quoteAuthor),",
+      "  list (2 a 5 itens curtos → heading + items), stat (número em destaque → statValue + statLabel), map (lugar → place + heading).",
+      "- searchTerms: SEMPRE 2 ou 3 buscas curtas em INGLÊS (2 a 4 palavras, coisas concretas e fotografáveis) para achar uma imagem de fundo",
+      "  em bancos de imagens livres (Wikimedia Commons/Openverse). Ex.: 'medieval castle ruins', 'honey bee flower'. Evite termos abstratos.",
+      "- heading/items/quoteText/statLabel/place no idioma do vídeo, curtos (cabem na tela).",
+      "",
+      `Devolva: title (um bom título para o vídeo, no idioma do vídeo) e chapters (${chapters.length}, na ordem, cada um com title e scenes).`,
+    ]
+      .filter((l) => l !== "")
+      .join("\n");
+
+    ctx.log(`Escrevendo bloco ${b + 1}/${blocks.length} (capítulos ${chapters.map((c) => c + 1).join(", ")})…`);
+    const r = await runClaude({
+      prompt,
+      schema: blockSchema(chapters.length),
+      purpose: "script",
+      jobId: ctx.job.id,
+      timeoutMs: 15 * 60_000,
+    });
+    const words = r.data.chapters.reduce((a, c) => a + c.scenes.reduce((x, s) => x + countWords(s.narration), 0), 0);
+    ctx.log(`Bloco ${b + 1}: ${r.data.chapters.reduce((a, c) => a + c.scenes.length, 0)} cenas, ${words} palavras (${Math.round(r.durationMs / 1000)} s).`);
+    writeJson(partFile, r.data);
+    parts.push(r.data);
+    ctx.progress((b + 1) / blocks.length);
+  }
+
+  // Junta os blocos no scenes.json
+  const scenes: Scene[] = [];
+  const chapters: { title: string }[] = [];
+  for (const p of parts) {
+    for (const c of p.chapters) {
+      const ci = chapters.length;
+      chapters.push({ title: c.title });
+      for (const s of c.scenes) {
+        scenes.push({
+          id: `s${String(scenes.length + 1).padStart(3, "0")}`,
+          chapterIndex: ci,
+          chapterTitle: c.title,
+          narration: s.narration.replace(/\s+/g, " ").trim(),
+          visual: s.visual,
+        });
+      }
+    }
+  }
+  const file: ScenesFile = { title: parts[0].title, language: t.language, chapters, scenes };
+  writeJson(out, file);
+  updateJob(ctx.job.id, { title: file.title });
+  const words = scenes.reduce((a, s) => a + countWords(s.narration), 0);
+  ctx.log(`Roteiro pronto: “${file.title}” — ${scenes.length} cenas, ${words} palavras (~${(words / wpm).toFixed(1)} min).`);
+  if (words < totalWords * 0.7) ctx.log(`Roteiro ficou mais curto que o pedido (${words} de ~${totalWords} palavras).`, "warn");
+}

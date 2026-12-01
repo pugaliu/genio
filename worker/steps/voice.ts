@@ -1,0 +1,191 @@
+// Etapa 3 — voice: edge-tts por cena → MP3 + tempos das palavras → duração de cada cena, narração única
+// (narration.wav, já com as pausas entre cenas) e legendas (subtitles.json / .srt).
+import fs from "node:fs";
+import path from "node:path";
+import { ffmpeg, mediaDuration, runProc } from "../../lib/proc";
+import { ROOT_DIR } from "../../lib/paths";
+import type { Caption, ScenesFile } from "../../remotion/types";
+import { exists, readJson, writeJson, type StepContext } from "../context";
+
+export const FPS = 30;
+const GAP_SEC = 0.45; // respiro depois de cada cena
+const TAIL_SEC = 1.5; // final do vídeo
+const SAMPLE_RATE = 48000;
+
+type Word = { text: string; start: number; end: number };
+
+export type TimelineScene = {
+  id: string;
+  startFrame: number;
+  durationInFrames: number;
+  audioSec: number;
+  audioFile: string; // relativo à pasta do job
+};
+export type Timeline = { fps: number; totalFrames: number; durationSec: number; scenes: TimelineScene[] };
+
+// ───────────────────────── legendas ─────────────────────────
+
+/** Recupera a pontuação: casa as palavras do edge-tts com os pedaços do texto original. */
+function alignTokens(narration: string, words: Word[]): Word[] {
+  const tokens = narration.split(/\s+/).filter(Boolean);
+  const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[^\p{L}\p{N}]/gu, "");
+  const out: Word[] = [];
+  let ti = 0;
+  for (const w of words) {
+    const target = norm(w.text);
+    // procura o token que contém essa palavra, a partir do cursor (no máximo 4 à frente)
+    let found = -1;
+    for (let k = ti; k < Math.min(tokens.length, ti + 4); k++) {
+      if (norm(tokens[k]).includes(target) || target.includes(norm(tokens[k]))) {
+        found = k;
+        break;
+      }
+    }
+    const prev = out[out.length - 1];
+    if (found < 0) {
+      // palavra falada que não está escrita assim (ex.: "1.200" → "mil duzentos"): estende a anterior
+      if (prev) prev.end = w.end;
+      else out.push({ ...w });
+      continue;
+    }
+    // tokens pulados (ex.: símbolos sem fala) entram junto
+    out.push({ text: tokens.slice(ti, found + 1).join(" "), start: w.start, end: w.end });
+    ti = found + 1;
+  }
+  if (ti < tokens.length && out.length) out[out.length - 1].text += " " + tokens.slice(ti).join(" ");
+  return out;
+}
+
+const MAX_WORDS = 7;
+const MAX_CHARS = 42;
+
+export function buildCaptions(narration: string, words: Word[], offsetSec: number, audioSec: number): Caption[] {
+  let ws = words.length ? alignTokens(narration, words) : [];
+  if (!ws.length) {
+    // sem tempos de palavra: distribui pelo tamanho do texto
+    const tokens = narration.split(/\s+/).filter(Boolean);
+    const total = tokens.reduce((a, t) => a + t.length + 1, 0);
+    let t = 0;
+    ws = tokens.map((tok) => {
+      const d = ((tok.length + 1) / total) * audioSec;
+      const w = { text: tok, start: t, end: t + d };
+      t += d;
+      return w;
+    });
+  }
+  const chunks: Caption[] = [];
+  let cur: Word[] = [];
+  const flush = () => {
+    if (!cur.length) return;
+    chunks.push({ start: offsetSec + cur[0].start, end: offsetSec + cur[cur.length - 1].end, text: cur.map((w) => w.text).join(" ") });
+    cur = [];
+  };
+  for (const w of ws) {
+    const len = cur.reduce((a, x) => a + x.text.length + 1, 0) + w.text.length;
+    if (cur.length >= MAX_WORDS || (cur.length && len > MAX_CHARS)) flush();
+    cur.push(w);
+    if (/[.!?;:…]["”»)]?$/.test(w.text) && cur.length >= 2) flush();
+  }
+  flush();
+  // sem buracos curtos entre legendas (evita piscar)
+  for (let i = 0; i < chunks.length - 1; i++) {
+    if (chunks[i + 1].start - chunks[i].end < 0.6) chunks[i].end = chunks[i + 1].start;
+  }
+  return chunks;
+}
+
+function srtTime(sec: number) {
+  const ms = Math.round(sec * 1000);
+  const h = Math.floor(ms / 3600000);
+  const m = Math.floor((ms % 3600000) / 60000);
+  const s = Math.floor((ms % 60000) / 1000);
+  const pad = (n: number, l = 2) => String(n).padStart(l, "0");
+  return `${pad(h)}:${pad(m)}:${pad(s)},${pad(ms % 1000, 3)}`;
+}
+
+export function toSrt(caps: Caption[]) {
+  return caps.map((c, i) => `${i + 1}\n${srtTime(c.start)} --> ${srtTime(c.end)}\n${c.text}\n`).join("\n");
+}
+
+// ───────────────────────── etapa ─────────────────────────
+
+export async function voice(ctx: StepContext) {
+  const timelineFile = path.join(ctx.dir, "timeline.json");
+  if (exists(timelineFile) && exists(path.join(ctx.dir, "narration.wav"))) {
+    ctx.log("Narração já pronta (retomando).");
+    return;
+  }
+  const scenes = readJson<ScenesFile>(path.join(ctx.dir, "scenes.json")).scenes;
+  const audioDir = path.join(ctx.dir, "audio");
+  fs.mkdirSync(audioDir, { recursive: true });
+
+  // 1) edge-tts (python) — um MP3 por cena, 4 de cada vez, pula o que já existe
+  const items = scenes.map((s) => ({
+    id: s.id,
+    text: s.narration,
+    mp3: path.join(audioDir, `${s.id}.mp3`),
+    words: path.join(audioDir, `${s.id}.words.json`),
+  }));
+  const tasksFile = path.join(audioDir, "tasks.json");
+  writeJson(tasksFile, { voice: ctx.template.voiceId, rate: ctx.template.voiceRate, items });
+  ctx.log(`Gerando a voz (${ctx.template.voiceId}, ${ctx.template.voiceRate}) de ${scenes.length} cenas…`);
+  let done = 0;
+  const fails: string[] = [];
+  const script = path.join(ROOT_DIR, "worker", "tts.py");
+  const r = await runProc("python", [script, tasksFile], {
+    timeoutMs: 60 * 60_000,
+    signal: ctx.signal,
+    onStdoutLine: (line) => {
+      if (line.startsWith("OK ")) ctx.progress((++done / scenes.length) * 0.7);
+      else if (line.startsWith("FAIL ")) fails.push(line.slice(5));
+    },
+  });
+  ctx.checkCancelled();
+  if (r.code !== 0) {
+    if (r.error) throw new Error(`Python não encontrado (${r.error}).`);
+    if (/No module named .?edge_tts/.test(r.stderr)) throw new Error("edge-tts não instalado. No PowerShell: pip install edge-tts");
+    throw new Error(`edge-tts falhou em ${fails.length || "algumas"} cena(s): ${(fails[0] ?? r.stderr.trim().slice(-400)) || `código ${r.code}`}`);
+  }
+
+  // 2) tempos: cada cena dura a fala + respiro, em frames inteiros
+  const timeline: TimelineScene[] = [];
+  const captions: Caption[] = [];
+  const wavDir = path.join(audioDir, "wav");
+  fs.mkdirSync(wavDir, { recursive: true });
+  let frame = 0;
+  for (let i = 0; i < scenes.length; i++) {
+    ctx.checkCancelled();
+    const s = scenes[i];
+    const mp3 = items[i].mp3;
+    const audioSec = await mediaDuration(mp3);
+    const extra = i === scenes.length - 1 ? TAIL_SEC : GAP_SEC;
+    const durationInFrames = Math.ceil((audioSec + extra) * FPS);
+    const D = durationInFrames / FPS;
+    // WAV com a duração exata da cena (fala + silêncio) — juntando todos, o áudio bate com o vídeo frame a frame
+    const wav = path.join(wavDir, `${s.id}.wav`);
+    if (!exists(wav)) {
+      await ffmpeg(["-i", mp3, "-af", `apad=whole_dur=${D.toFixed(6)},atrim=0:${D.toFixed(6)}`, "-ar", String(SAMPLE_RATE), "-ac", "1", "-c:a", "pcm_s16le", wav], {
+        signal: ctx.signal,
+      });
+    }
+    const words = readJson<Word[]>(items[i].words);
+    captions.push(...buildCaptions(s.narration, words, frame / FPS, audioSec));
+    timeline.push({ id: s.id, startFrame: frame, durationInFrames, audioSec, audioFile: path.relative(ctx.dir, mp3) });
+    frame += durationInFrames;
+    ctx.progress(0.7 + ((i + 1) / scenes.length) * 0.2);
+  }
+
+  // 3) narração única
+  const listFile = path.join(wavDir, "list.txt");
+  fs.writeFileSync(listFile, timeline.map((t) => `file '${path.join(wavDir, `${t.id}.wav`).replace(/\\/g, "/").replace(/'/g, "'\\''")}'`).join("\n"), "utf8");
+  const narration = path.join(ctx.dir, "narration.wav");
+  await ffmpeg(["-f", "concat", "-safe", "0", "-i", listFile, "-c", "copy", narration], { signal: ctx.signal });
+
+  const durationSec = frame / FPS;
+  writeJson(path.join(ctx.dir, "subtitles.json"), captions);
+  fs.writeFileSync(path.join(ctx.dir, "subtitles.srt"), toSrt(captions), "utf8");
+  writeJson(timelineFile, { fps: FPS, totalFrames: frame, durationSec, scenes: timeline } satisfies Timeline);
+  const mm = Math.floor(durationSec / 60);
+  const ss = Math.round(durationSec % 60);
+  ctx.log(`Narração pronta: ${mm} min ${ss} s, ${captions.length} legendas.`);
+}
