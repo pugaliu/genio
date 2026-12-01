@@ -1,0 +1,46 @@
+import fs from "node:fs";
+import Database from "better-sqlite3";
+import { DATA_DIR, DB_PATH, JOBS_DIR, LOGS_DIR, CLAUDE_LOGS_DIR, UPLOAD_LOGS_DIR, BROWSER_PROFILES_DIR } from "./paths";
+import { MIGRATIONS } from "./schema";
+
+type DB = Database.Database;
+
+// Guarda a conexão em globalThis para o hot reload do Next não abrir várias.
+const g = globalThis as unknown as { __genioDb?: DB };
+
+function ensureDirs() {
+  for (const dir of [DATA_DIR, JOBS_DIR, LOGS_DIR, CLAUDE_LOGS_DIR, UPLOAD_LOGS_DIR, BROWSER_PROFILES_DIR]) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
+}
+
+function migrate(db: DB) {
+  const current = db.pragma("user_version", { simple: true }) as number;
+  for (let v = current; v < MIGRATIONS.length; v++) {
+    db.transaction(() => {
+      db.exec(MIGRATIONS[v]);
+      db.pragma(`user_version = ${v + 1}`);
+    })();
+  }
+}
+
+export function getDb(): DB {
+  if (g.__genioDb) return g.__genioDb;
+  ensureDirs();
+  const db = new Database(DB_PATH);
+  // WAL + busy_timeout: o app web e o worker usam o mesmo arquivo ao mesmo tempo.
+  db.pragma("journal_mode = WAL");
+  db.pragma("busy_timeout = 5000");
+  db.pragma("foreign_keys = ON");
+  migrate(db);
+  g.__genioDb = db;
+  return db;
+}
+
+export function listTables(): string[] {
+  return (
+    getDb()
+      .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
+      .all() as { name: string }[]
+  ).map((r) => r.name);
+}

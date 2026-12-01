@@ -1,0 +1,212 @@
+// Migrações do banco. Cada item roda uma vez, em ordem; a versão fica em PRAGMA user_version.
+// Para mudar o esquema no futuro: ADICIONE um novo item no fim (nunca edite um já aplicado).
+export const MIGRATIONS: string[] = [
+  /* 1 — esquema inicial de todo o projeto */ `
+  -- Configurações soltas (chave da YouTube Data API, chaves Pexels/Pixabay, pasta de músicas…)
+  CREATE TABLE settings (
+    key        TEXT PRIMARY KEY,
+    value      TEXT,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  -- Canais do YouTube conectados (um perfil de Chrome por canal)
+  CREATE TABLE channels (
+    id                      INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug                    TEXT NOT NULL UNIQUE,          -- nome da pasta em data/browser-profiles/<slug>
+    name                    TEXT NOT NULL,                 -- nome dado pelo dono
+    yt_channel_id           TEXT,                          -- lido do Studio após o login
+    yt_channel_name         TEXT,
+    connected_at            TEXT,
+    review_before_schedule  INTEGER NOT NULL DEFAULT 1,    -- "Revisar antes de agendar"
+    daily_upload_blocked_until TEXT,                       -- quando o Studio avisa limite diário
+    created_at              TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at              TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  -- Moldes (um por canal)
+  CREATE TABLE templates (
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+    channel_id          INTEGER REFERENCES channels(id) ON DELETE SET NULL,
+    name                TEXT NOT NULL,
+    niche               TEXT,
+    language            TEXT NOT NULL DEFAULT 'pt-BR',
+    goal                TEXT,
+    audience            TEXT,
+    target_minutes      INTEGER NOT NULL DEFAULT 10,
+    voice_id            TEXT,                              -- id da voz edge-tts
+    voice_rate          TEXT NOT NULL DEFAULT '+0%',
+    visual_style        TEXT NOT NULL DEFAULT 'documentario',
+    script_rules        TEXT,                              -- JSON: gancho, estrutura, CTA de inscrição
+    thumbnail_style     TEXT,
+    product_name        TEXT,
+    product_url         TEXT,
+    product_pitch       TEXT,
+    product_moment      TEXT,                              -- ex.: "após o 2º capítulo"
+    synthetic_content   INTEGER NOT NULL DEFAULT 0,        -- marca divulgação de IA no Studio
+    burn_subtitles      INTEGER NOT NULL DEFAULT 0,
+    notes               TEXT,
+    reference_links     TEXT,                              -- JSON array de URLs
+    mode                TEXT NOT NULL DEFAULT 'manual' CHECK (mode IN ('manual','auto')),
+    created_at          TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at          TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  -- Cache das buscas da YouTube Data API (search.list custa 100 unidades)
+  CREATE TABLE idea_searches (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    query_text   TEXT NOT NULL,                            -- pedido em linguagem natural
+    params_json  TEXT NOT NULL,                            -- parâmetros gerados pelo Claude
+    params_hash  TEXT NOT NULL UNIQUE,
+    results_json TEXT,
+    quota_units  INTEGER NOT NULL DEFAULT 0,
+    created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+    expires_at   TEXT
+  );
+
+  -- Ideias encontradas (vídeos de referência)
+  CREATE TABLE ideas (
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+    search_id           INTEGER REFERENCES idea_searches(id) ON DELETE SET NULL,
+    youtube_video_id    TEXT NOT NULL UNIQUE,
+    title               TEXT NOT NULL,
+    description         TEXT,
+    thumbnail_url       TEXT,
+    channel_youtube_id  TEXT,
+    channel_title       TEXT,
+    channel_subscribers INTEGER,
+    channel_avg_views   REAL,
+    views               INTEGER,
+    outlier_score       REAL,                              -- views ÷ média de views do canal
+    language            TEXT,
+    published_at        TEXT,
+    status              TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','queued','discarded')),
+    created_at          TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX idx_ideas_score ON ideas(outlier_score DESC);
+
+  -- Fila de produção: cada job = ideia + molde
+  CREATE TABLE jobs (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    idea_id       INTEGER REFERENCES ideas(id) ON DELETE SET NULL,
+    template_id   INTEGER REFERENCES templates(id) ON DELETE SET NULL,
+    topic         TEXT,                                    -- tema livre (quando não vem de uma ideia)
+    status        TEXT NOT NULL DEFAULT 'queued'
+                  CHECK (status IN ('queued','running','paused','error','ready','cancelled')),
+    current_step  TEXT,                                    -- research|script|voice|visuals|render|thumbnail|metadata
+    steps_done    TEXT NOT NULL DEFAULT '[]',              -- JSON array de etapas concluídas (retomada)
+    error         TEXT,
+    attempts      INTEGER NOT NULL DEFAULT 0,
+    priority      INTEGER NOT NULL DEFAULT 0,
+    created_at    TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at    TEXT NOT NULL DEFAULT (datetime('now')),
+    started_at    TEXT,
+    finished_at   TEXT
+  );
+  CREATE INDEX idx_jobs_status ON jobs(status, priority DESC, id);
+
+  CREATE TABLE job_logs (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    job_id     INTEGER NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+    step       TEXT,
+    level      TEXT NOT NULL DEFAULT 'info' CHECK (level IN ('info','warn','error')),
+    message    TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX idx_job_logs_job ON job_logs(job_id, id);
+
+  -- Vídeos prontos (aba Upload)
+  CREATE TABLE videos (
+    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+    job_id             INTEGER UNIQUE REFERENCES jobs(id) ON DELETE SET NULL,
+    channel_id         INTEGER REFERENCES channels(id) ON DELETE SET NULL,
+    title              TEXT,
+    title_options      TEXT,                               -- JSON (3 opções)
+    description        TEXT,
+    tags               TEXT,                               -- JSON array
+    video_path         TEXT,
+    thumbnail_path     TEXT,
+    thumbnail_options  TEXT,                               -- JSON array de caminhos
+    duration_sec       REAL,
+    visibility         TEXT NOT NULL DEFAULT 'scheduled'
+                       CHECK (visibility IN ('scheduled','public','unlisted','private')),
+    scheduled_at       TEXT,
+    status             TEXT NOT NULL DEFAULT 'ready'
+                       CHECK (status IN ('ready','queued_upload','uploading','awaiting_review','scheduled','published','needs_attention')),
+    youtube_video_id   TEXT,
+    youtube_url        TEXT,
+    uploaded_at        TEXT,
+    error              TEXT,
+    created_at         TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at         TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  -- Cada tentativa de upload pelo navegador (com screenshots em data/logs/upload/)
+  CREATE TABLE uploads (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    video_id        INTEGER NOT NULL REFERENCES videos(id) ON DELETE CASCADE,
+    channel_id      INTEGER REFERENCES channels(id) ON DELETE SET NULL,
+    status          TEXT NOT NULL DEFAULT 'running' CHECK (status IN ('running','success','error','aborted')),
+    step            TEXT,
+    screenshot_dir  TEXT,
+    error           TEXT,
+    started_at      TEXT NOT NULL DEFAULT (datetime('now')),
+    finished_at     TEXT
+  );
+
+  -- Painel: leitura diária do Analytics do Studio
+  CREATE TABLE analytics_snapshots (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    channel_id    INTEGER NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+    date          TEXT NOT NULL,                           -- AAAA-MM-DD
+    views         INTEGER,
+    subscribers   INTEGER,
+    watch_hours   REAL,
+    revenue       REAL,
+    period        TEXT,                                    -- ex.: "28 dias"
+    raw_json      TEXT,
+    ok            INTEGER NOT NULL DEFAULT 1,              -- 0 = leitura falhou
+    created_at    TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (channel_id, date)
+  );
+
+  -- Vendas (campo manual por enquanto)
+  CREATE TABLE sales (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    channel_id  INTEGER REFERENCES channels(id) ON DELETE SET NULL,
+    date        TEXT NOT NULL,
+    quantity    INTEGER NOT NULL DEFAULT 1,
+    amount      REAL NOT NULL DEFAULT 0,
+    note        TEXT,
+    created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  -- Registro de consumo do Claude (cada chamada a claude -p)
+  CREATE TABLE claude_calls (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    job_id        INTEGER REFERENCES jobs(id) ON DELETE SET NULL,
+    purpose       TEXT NOT NULL,                           -- ex.: ideas-params, research, script…
+    model         TEXT,
+    prompt_chars  INTEGER,
+    duration_ms   INTEGER,
+    success       INTEGER NOT NULL DEFAULT 0,
+    rate_limited  INTEGER NOT NULL DEFAULT 0,
+    error         TEXT,
+    log_path      TEXT,
+    created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  -- Estado do worker (uma linha só)
+  CREATE TABLE worker_state (
+    id              INTEGER PRIMARY KEY CHECK (id = 1),
+    status          TEXT NOT NULL DEFAULT 'stopped' CHECK (status IN ('stopped','idle','running','paused')),
+    current_job_id  INTEGER,
+    paused_until    TEXT,                                  -- limite do Pro: tenta de novo depois
+    pause_reason    TEXT,
+    night_mode      INTEGER NOT NULL DEFAULT 0,
+    pid             INTEGER,
+    heartbeat_at    TEXT,
+    updated_at      TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  INSERT INTO worker_state (id) VALUES (1);
+  `,
+];
