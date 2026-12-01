@@ -1,11 +1,14 @@
-import { EmptyTab } from "@/components/EmptyTab";
+import { PageHeader } from "@/components/EmptyTab";
+import { TemplateList } from "./_components/TemplateList";
 
-export default function Page() {
+export default function MoldesPage() {
   return (
-    <EmptyTab
-      title="Moldes"
-      description="Um molde por canal: nicho, idioma, voz, estilo visual, regras de roteiro, produto."
-      phase="Fase 4"
-    />
+    <div>
+      <PageHeader
+        title="Moldes"
+        description="Um molde por canal: nicho, idioma, voz, estilo visual, regras de roteiro, thumbnail e produto."
+      />
+      <TemplateList />
+    </div>
   );
 }
