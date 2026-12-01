@@ -66,3 +66,22 @@ export type VideoProps = {
 
 /** Frames de sobreposição entre cenas (transição). */
 export const FADE_FRAMES = 12;
+
+// ───────────────────────── thumbnail ─────────────────────────
+
+export const THUMB_PRESETS = ["impacto", "minimalista", "comparacao", "numero"] as const;
+export type ThumbPreset = (typeof THUMB_PRESETS)[number];
+
+/** Uma opção de thumbnail (1280x720). Textos já no idioma do vídeo. */
+export type ThumbnailProps = {
+  preset: ThumbPreset;
+  text: string; // 2–5 palavras grandes
+  highlight: string; // palavra(s) do texto pintadas com a cor de destaque ("" = nenhuma)
+  subText: string; // etiqueta pequena opcional ("" = nenhuma)
+  bigNumber: string; // preset "numero" ("" = nenhum)
+  leftLabel: string; // preset "comparacao"
+  rightLabel: string; // preset "comparacao"
+  accent: string; // cor de destaque (#rrggbb)
+  imageUrl: string | null;
+  image2Url: string | null; // preset "comparacao" (lado direito)
+};

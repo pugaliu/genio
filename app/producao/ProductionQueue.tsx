@@ -2,12 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { btn, btnGhost, input } from "@/app/moldes/_components/ui";
-import type { Job, JobLog, StepId, WorkerInfo } from "@/lib/jobs";
+import type { Job, JobLog, WorkerInfo } from "@/lib/jobs";
+import { STEP_LABELS, STEPS, type StepId } from "@/lib/steps";
 import { VISUAL_STYLES } from "@/lib/templateSchema";
 
-// Copiados de lib/jobs (que usa o banco e não pode ir para o navegador)
-const STEPS: StepId[] = ["research", "script", "voice", "visuals", "render"];
-const STEP_LABELS: Record<StepId, string> = { research: "Pesquisa", script: "Roteiro", voice: "Voz", visuals: "Imagens", render: "Render" };
 
 type TemplateOpt = { id: number; name: string; targetMinutes: number; visualStyle: string };
 type ListData = { jobs: Job[]; worker: WorkerInfo; templates: TemplateOpt[]; musicCount: number };

@@ -1,12 +1,10 @@
 // Etapa 5 — render: Remotion desenha o vídeo (sem som) em pedaços de 2 min (retomável, não trava em vídeos longos),
 // o FFmpeg junta os pedaços e mistura narração + música de fundo com ducking (a música abaixa quando a voz fala).
 import fs from "node:fs";
-import http from "node:http";
 import os from "node:os";
 import path from "node:path";
-import type { AddressInfo } from "node:net";
 import { getDb } from "../../lib/db";
-import { ROOT_DIR } from "../../lib/paths";
+import { getBundle, serveDir } from "../../lib/remotion";
 import { listMusic } from "../../lib/music";
 import { ffmpeg, mediaDuration } from "../../lib/proc";
 import { getSetting, SETTING_KEYS } from "../../lib/settings";
@@ -17,78 +15,6 @@ import type { Timeline } from "./voice";
 import type { VisualsFile } from "./visuals";
 
 const CHUNK_FRAMES = 30 * 120; // 2 min por pedaço
-
-// ───────────────────────── servidor local de arquivos (imagens do job → Remotion) ─────────────────────────
-
-const MIME: Record<string, string> = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".mp3": "audio/mpeg" };
-
-function serveDir(root: string): Promise<{ url: string; close: () => void }> {
-  return new Promise((resolve) => {
-    const server = http.createServer((req, res) => {
-      const rel = decodeURIComponent((req.url ?? "/").split("?")[0]).replace(/^\/+/, "");
-      const full = path.resolve(root, rel);
-      if (!full.startsWith(path.resolve(root) + path.sep) || !fs.existsSync(full) || !fs.statSync(full).isFile()) {
-        res.writeHead(404).end();
-        return;
-      }
-      res.writeHead(200, {
-        "Content-Type": MIME[path.extname(full).toLowerCase()] ?? "application/octet-stream",
-        "Access-Control-Allow-Origin": "*",
-        "Cache-Control": "max-age=3600",
-      });
-      fs.createReadStream(full).pipe(res);
-    });
-    server.listen(0, "127.0.0.1", () => {
-      const port = (server.address() as AddressInfo).port;
-      resolve({ url: `http://127.0.0.1:${port}`, close: () => server.close() });
-    });
-  });
-}
-
-// ───────────────────────── bundle do Remotion (uma vez por processo) ─────────────────────────
-
-let bundlePromise: Promise<string> | null = null;
-let bundleStamp = 0;
-
-/** Data da última alteração em remotion/ (para refazer o bundle se um estilo mudar com o worker ligado). */
-function remotionStamp(): number {
-  let max = 0;
-  const walk = (dir: string) => {
-    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-      const p = path.join(dir, e.name);
-      if (e.isDirectory()) walk(p);
-      else max = Math.max(max, fs.statSync(p).mtimeMs);
-    }
-  };
-  try {
-    walk(path.join(ROOT_DIR, "remotion"));
-  } catch {}
-  return max;
-}
-
-export function getBundle(log: (m: string) => void): Promise<string> {
-  const stamp = remotionStamp();
-  if (bundlePromise && stamp !== bundleStamp) {
-    log("Os estilos do Remotion mudaram: refazendo o bundle…");
-    bundlePromise = null;
-  }
-  if (!bundlePromise) {
-    bundleStamp = stamp;
-    log("Preparando o Remotion (bundle, só na primeira vez)…");
-    bundlePromise = import("@remotion/bundler")
-      .then(({ bundle }) =>
-        bundle({
-          entryPoint: path.join(ROOT_DIR, "remotion", "index.ts"),
-          outDir: path.join(os.tmpdir(), `genio-remotion-${process.pid}-${Math.round(stamp)}`),
-        }),
-      )
-      .catch((e) => {
-        bundlePromise = null;
-        throw e;
-      });
-  }
-  return bundlePromise;
-}
 
 // ───────────────────────── props ─────────────────────────
 

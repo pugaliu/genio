@@ -7,16 +7,9 @@ import { JOBS_DIR } from "./paths";
 import { getSetting, setSetting, SETTING_KEYS } from "./settings";
 import { getTemplate, VISUAL_STYLES, type VisualStyleId } from "./templates";
 
-// Etapas do pipeline, em ordem. (thumbnail e metadata entram na Fase 6.)
-export const STEPS = ["research", "script", "voice", "visuals", "render"] as const;
-export type StepId = (typeof STEPS)[number];
-export const STEP_LABELS: Record<StepId, string> = {
-  research: "Pesquisa",
-  script: "Roteiro",
-  voice: "Voz",
-  visuals: "Imagens",
-  render: "Render",
-};
+import { STEP_LABELS, STEPS, type StepId } from "./steps";
+
+export { STEP_LABELS, STEPS, type StepId };
 
 // Arquivos/pastas que cada etapa gera (apagados quando o dono pede para refazer a etapa).
 export const STEP_OUTPUTS: Record<StepId, string[]> = {
@@ -25,6 +18,8 @@ export const STEP_OUTPUTS: Record<StepId, string[]> = {
   voice: ["audio", "timeline.json", "subtitles.json", "subtitles.srt", "narration.wav"],
   visuals: ["images", "credits.json", "visuals.json"],
   render: ["render", "props.json", "video_silent.mp4", "video.mp4"],
+  thumbnail: ["thumbnails", "thumbnails.json"],
+  metadata: ["metadata.json"],
 };
 
 export type JobStatus = "queued" | "running" | "paused" | "error" | "ready" | "cancelled";
@@ -211,7 +206,9 @@ function removeOutputs(id: number, steps: StepId[]) {
 /** Tenta de novo um job com erro/cancelado: continua de onde parou. */
 export function retryJob(id: number): Job | null {
   const job = getJob(id);
-  if (!job || job.status === "running" || job.status === "ready") return job;
+  if (!job || job.status === "running") return job;
+  // pronto e com todas as etapas: nada a fazer. (Jobs antigos, de antes da thumbnail/metadados, completam as que faltam.)
+  if (job.status === "ready" && STEPS.every((s) => job.stepsDone.includes(s))) return job;
   updateJob(id, { status: "queued", error: null, step_progress: null });
   addJobLog(id, null, "info", "Recolocado na fila (continua de onde parou).");
   return getJob(id);
@@ -233,7 +230,8 @@ export function redoFromStep(id: number, step: StepId): Job | null {
     video_path: null,
     finished_at: null,
   });
-  getDb().prepare("DELETE FROM videos WHERE job_id = ? AND status = 'ready'").run(id);
+  // refazer o vídeo invalida o que estava na aba Upload; refazer só thumbnail/metadados mantém o registro (é sobrescrito)
+  if (idx <= STEPS.indexOf("render")) getDb().prepare("DELETE FROM videos WHERE job_id = ? AND status = 'ready'").run(id);
   addJobLog(id, null, "info", `Refazendo a partir da etapa “${STEP_LABELS[step]}”.`);
   return getJob(id);
 }

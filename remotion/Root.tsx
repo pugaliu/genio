@@ -3,6 +3,7 @@ import React from "react";
 import { AbsoluteFill, Composition, Sequence } from "remotion";
 import { FadeIn } from "./common";
 import { STYLES } from "./styles";
+import { sampleThumbnail, Thumbnail } from "./thumbnail/Thumbnail";
 import { FADE_FRAMES, type VideoProps } from "./types";
 
 export const Video: React.FC<VideoProps> = (props) => {
@@ -74,19 +75,23 @@ const sample: VideoProps = {
 };
 
 export const RemotionRoot: React.FC = () => (
-  <Composition
-    id="Main"
-    component={Video}
-    durationInFrames={300}
-    fps={30}
-    width={1920}
-    height={1080}
-    defaultProps={sample}
-    calculateMetadata={({ props }) => ({
-      durationInFrames: Math.max(1, props.totalFrames),
-      fps: props.fps,
-      width: props.width,
-      height: props.height,
-    })}
-  />
+  <>
+    <Composition
+      id="Main"
+      component={Video}
+      durationInFrames={300}
+      fps={30}
+      width={1920}
+      height={1080}
+      defaultProps={sample}
+      calculateMetadata={({ props }) => ({
+        durationInFrames: Math.max(1, props.totalFrames),
+        fps: props.fps,
+        width: props.width,
+        height: props.height,
+      })}
+    />
+    {/* Thumbnail 1280x720 (props vêm do worker: data/jobs/<id>/thumbnails.json) */}
+    <Composition id="Thumbnail" component={Thumbnail} durationInFrames={1} fps={30} width={1280} height={720} defaultProps={sampleThumbnail} />
+  </>
 );

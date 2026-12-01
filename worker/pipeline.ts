@@ -5,12 +5,14 @@ import { addJobLog, effectiveSettings, getJob, jobDir, STEP_LABELS, STEPS, updat
 import { getTemplate } from "../lib/templates";
 import { CancelledError, type StepContext } from "./context";
 import { render } from "./steps/render";
+import { metadata } from "./steps/metadata";
 import { research } from "./steps/research";
 import { script } from "./steps/script";
+import { thumbnail } from "./steps/thumbnail";
 import { visuals } from "./steps/visuals";
 import { voice } from "./steps/voice";
 
-const STEP_FNS: Record<StepId, (ctx: StepContext) => Promise<void>> = { research, script, voice, visuals, render };
+const STEP_FNS: Record<StepId, (ctx: StepContext) => Promise<void>> = { research, script, voice, visuals, render, thumbnail, metadata };
 
 export type JobOutcome = "ready" | "error" | "cancelled" | "paused" | "interrupted";
 
