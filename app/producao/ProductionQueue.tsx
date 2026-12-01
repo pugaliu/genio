@@ -5,6 +5,7 @@ import { btn, btnGhost, input } from "@/app/moldes/_components/ui";
 import type { Job, JobLog, WorkerInfo } from "@/lib/jobs";
 import { STEP_LABELS, STEPS, type StepId } from "@/lib/steps";
 import { VISUAL_STYLES } from "@/lib/templateSchema";
+import { NightPanel } from "./NightPanel";
 
 
 type TemplateOpt = { id: number; name: string; targetMinutes: number; visualStyle: string };
@@ -57,6 +58,7 @@ export function ProductionQueue() {
 
   return (
     <div className="space-y-6">
+      <NightPanel onChange={load} />
       <WorkerBar worker={data.worker} queued={queued} musicCount={data.musicCount} onChange={load} />
       <NewJobForm templates={data.templates} onCreated={load} />
       {error && <p className="text-sm text-red-600">❌ {error}</p>}
@@ -89,7 +91,12 @@ function WorkerBar({ worker, queued, musicCount, onChange }: { worker: WorkerInf
   const state = !worker.alive
     ? { dot: "bg-zinc-400", text: "Worker parado — abra um PowerShell nesta pasta e rode: npm run worker" }
     : worker.status === "paused"
-      ? { dot: "bg-amber-500", text: `Pausado pelo limite do Claude Pro até ${worker.pausedUntil ? localTime(worker.pausedUntil) : "?"} (retoma sozinho)` }
+      ? {
+          dot: "bg-amber-500",
+          text: `Pausado pelo limite do Claude Pro até ${worker.pausedUntil ? localTime(worker.pausedUntil) : "?"} (retoma sozinho)${
+            worker.currentJobId ? ` — adiantando o job #${worker.currentJobId} sem o Claude` : ""
+          }`,
+        }
       : worker.status === "running"
         ? { dot: "bg-blue-500 animate-pulse", text: `Produzindo o job #${worker.currentJobId}` }
         : { dot: "bg-green-500", text: worker.queueRunning ? "Worker pronto — produz assim que entrar algo na fila" : "Worker pronto — fila parada" };

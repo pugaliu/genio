@@ -222,4 +222,18 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE jobs ADD COLUMN video_path TEXT;
   ALTER TABLE jobs ADD COLUMN duration_sec REAL;
   `,
+  /* 4 — modo noturno (Fase 9): cada noite de produção e o resumo da manhã */ `
+  CREATE TABLE night_runs (
+    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+    status             TEXT NOT NULL DEFAULT 'running' CHECK (status IN ('running','done','deadline','stopped')),
+    started_at         TEXT NOT NULL,                     -- ISO (UTC)
+    ends_by            TEXT,                              -- ISO: não começa vídeo novo depois disso (opcional)
+    finished_at        TEXT,
+    prev_queue_running INTEGER NOT NULL DEFAULT 0,         -- estado da fila antes da noite
+    job_ids            TEXT NOT NULL DEFAULT '[]',         -- JSON: jobs que fazem parte da noite
+    events             TEXT NOT NULL DEFAULT '[]',         -- JSON: pausas, retomadas, fim de cada job…
+    summary_json       TEXT,                              -- resumo gravado no fim da noite
+    seen_at            TEXT                               -- o dono já viu o resumo
+  );
+  `,
 ];

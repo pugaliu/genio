@@ -1,13 +1,27 @@
 // Worker da fila de produção. Rode com: npm run worker
 // Um job por vez; retomável (cada etapa grava em data/jobs/<id>/). Só anda quando a fila está ligada
-// ("Produzir tudo" na aba Produção). Respeita a pausa por limite do Claude Pro (tenta de novo a cada 30 min).
+// ("Produzir tudo" na aba Produção). Respeita a pausa por limite do Claude Pro (tenta de novo a cada 30 min);
+// durante a pausa adianta as etapas que não usam o Claude (voz, imagens, render).
+// Modo noturno ("Produzir durante a noite"): processa a fila inteira, impede o PC de suspender, dá uma segunda
+// chance aos jobs que falharam, respeita o horário-limite e grava o resumo da manhã (lib/night.ts).
 import { getDb } from "../lib/db";
 import fs from "node:fs";
 import path from "node:path";
 import { DB_PATH, LOGS_DIR } from "../lib/paths";
 import { clearClaudePause, getClaudePause } from "../lib/claude";
-import { addJobLog, isQueueRunning, nextQueuedJob } from "../lib/jobs";
-import { runJob } from "./pipeline";
+import { addJobLog, isQueueRunning, nextQueuedJob, queuedJobs, retryJob, type Job } from "../lib/jobs";
+import {
+  addNightEvent,
+  addNightJob,
+  deadlinePassed,
+  finishNight,
+  getActiveNight,
+  getNightRun,
+  pickSecondChance,
+  type NightRun,
+} from "../lib/night";
+import { allowSleep, keepAwake } from "./keepAwake";
+import { CLAUDE_STEPS, nextStep, runJob, type RunJobOptions } from "./pipeline";
 
 const POLL_MS = 5_000;
 const db = getDb();
@@ -45,16 +59,20 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 let lastPauseLogged: string | null = null;
 let lastIdleMsg = "";
 
-// Limite do Claude Pro: lib/claude.ts grava paused_until. Enquanto valer, a fila não anda.
+// Limite do Claude Pro: lib/claude.ts grava paused_until. Enquanto valer, etapas que usam o Claude não andam.
 // Quando o horário passa, limpamos a pausa; se o limite ainda estiver ativo, a próxima chamada pausa de novo (+30 min).
-function checkPause(): boolean {
+function checkPause(night: NightRun | null): boolean {
   const pause = getClaudePause();
   if (pause) {
-    setState("paused");
     const key = pause.until.toISOString();
     if (key !== lastPauseLogged) {
       log(`Fila pausada (limite do Claude Pro) até ${pause.until.toLocaleString("pt-BR")}.`);
       lastPauseLogged = key;
+      // registra a pausa na noite (sem duplicar se o worker reiniciar no meio da mesma pausa)
+      const fresh = night ? getNightRun(night.id) : null;
+      const lastPause = fresh?.events.findLast((e) => e.type === "pause" || e.type === "resume");
+      if (fresh && !(lastPause?.type === "pause" && lastPause.until === key))
+        addNightEvent(fresh.id, { type: "pause", until: key, reason: pause.reason });
     }
     return true;
   }
@@ -62,6 +80,7 @@ function checkPause(): boolean {
     clearClaudePause();
     log("Pausa encerrada. Retomando a fila.");
     lastPauseLogged = null;
+    if (night) addNightEvent(night.id, { type: "resume" });
   }
   return false;
 }
@@ -72,8 +91,79 @@ function idle(msg: string) {
   lastIdleMsg = msg;
 }
 
+// ───────────────────────── modo noturno ─────────────────────────
+
+let watchedNight: number | null = null;
+
+/** Lê a noite ativa e liga/desliga o bloqueio de suspensão do PC quando ela começa/termina. */
+function nightTick(): NightRun | null {
+  const run = getActiveNight();
+  if (run && watchedNight !== run.id) {
+    watchedNight = run.id;
+    log(
+      `🌙 Modo noturno ligado (noite #${run.id})${run.endsBy ? `; não começa vídeo novo depois de ${new Date(run.endsBy).toLocaleString("pt-BR")}` : ""}.`,
+    );
+    keepAwake(log);
+  } else if (!run && watchedNight != null) {
+    const ended = getNightRun(watchedNight);
+    log(`🌙 Modo noturno encerrado (noite #${watchedNight}). ${ended?.summary?.headline ?? ""}`);
+    watchedNight = null;
+    allowSleep(log);
+  } else if (run) {
+    keepAwake(log); // religa se o PowerShell tiver caído
+  }
+  return run;
+}
+
+/** Durante a pausa do limite: um job da fila cuja próxima etapa não usa o Claude. */
+function nextOfflineJob(): Job | null {
+  return (
+    queuedJobs().find((j) => {
+      const s = nextStep(j.stepsDone);
+      return s != null && !CLAUDE_STEPS.has(s);
+    }) ?? null
+  );
+}
+
+async function processJob(job: Job, night: NightRun | null, opts: RunJobOptions = {}) {
+  lastIdleMsg = "";
+  if (night) addNightJob(night.id, job.id);
+  setState(opts.stopBeforeClaude ? "paused" : "running", job.id);
+  log(
+    `Job ${job.id}: “${job.title ?? job.topic ?? "ideia"}” (molde ${job.templateName ?? "?"})${opts.stopBeforeClaude ? " — adiantando sem o Claude" : ""}`,
+  );
+  const outcome = await runJob(job.id, stop.signal, log, opts);
+  log(`Job ${job.id}: ${outcome}`);
+  if (night && (outcome === "ready" || outcome === "error" || outcome === "cancelled"))
+    addNightEvent(night.id, { type: "job", jobId: job.id, outcome });
+  if (outcome === "paused") checkPause(night);
+}
+
+/** Outro worker já está vivo? (evita dois workers na mesma fila) */
+function otherWorkerAlive(): number | null {
+  const r = db
+    .prepare("SELECT pid, status, (julianday('now') - julianday(heartbeat_at)) * 86400 AS age FROM worker_state WHERE id = 1")
+    .get() as { pid: number | null; status: string; age: number | null };
+  if (!r.pid || r.pid === process.pid || r.status === "stopped" || r.age == null || r.age > 30) return null;
+  try {
+    process.kill(r.pid, 0);
+    return r.pid;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === "EPERM" ? r.pid : null;
+  }
+}
+
+let alreadyRunning = false;
+
 async function main() {
+  const other = otherWorkerAlive();
+  if (other) {
+    log(`Já existe um worker rodando (pid ${other}). Este aqui vai fechar.`);
+    alreadyRunning = true;
+    return;
+  }
   log(`Iniciado (pid ${process.pid}). Banco: ${DB_PATH}`);
+  setState("idle");
   // jobs que estavam "rodando" quando o worker caiu voltam para a fila (retomam de onde pararam)
   const stuck = db.prepare("SELECT id FROM jobs WHERE status = 'running'").all() as { id: number }[];
   for (const { id } of stuck) {
@@ -83,8 +173,21 @@ async function main() {
   const hb = setInterval(heartbeat, 10_000);
 
   while (!stop.signal.aborted) {
-    if (checkPause()) {
-      await sleep(POLL_MS);
+    const night = nightTick();
+    // horário-limite da noite: não começa vídeo novo (o atual já terminou, senão não estaríamos aqui)
+    if (night && deadlinePassed(night)) {
+      addNightEvent(night.id, { type: "deadline" });
+      const s = finishNight(night.id, "deadline");
+      log(`🌙 Horário-limite da noite atingido; nenhum vídeo novo começa. ${s?.headline ?? ""}`);
+      continue;
+    }
+    if (checkPause(night)) {
+      const off = isQueueRunning() ? nextOfflineJob() : null;
+      if (off) await processJob(off, night, { stopBeforeClaude: true });
+      else {
+        setState("paused");
+        await sleep(POLL_MS);
+      }
       continue;
     }
     if (!isQueueRunning()) {
@@ -95,18 +198,28 @@ async function main() {
     }
     const job = nextQueuedJob();
     if (!job) {
+      if (night) {
+        // fila vazia: segunda chance (uma por job) para o que falhou nesta noite; depois, resumo da manhã
+        const retry = pickSecondChance(night);
+        if (retry != null) {
+          retryJob(retry);
+          addNightEvent(night.id, { type: "retry", jobId: retry });
+          addJobLog(retry, null, "info", "Modo noturno: tentando de novo uma vez (continua de onde parou).");
+          log(`🌙 Segunda chance para o job ${retry}.`);
+          continue;
+        }
+        const s = finishNight(night.id, "done");
+        log(`🌙 Fila da noite terminada. ${s?.headline ?? ""}`);
+        continue;
+      }
       idle("Fila vazia. Aguardando jobs…");
       await sleep(POLL_MS);
       continue;
     }
-    lastIdleMsg = "";
-    setState("running", job.id);
-    log(`Job ${job.id}: “${job.title ?? job.topic ?? "ideia"}” (molde ${job.templateName ?? "?"})`);
-    const outcome = await runJob(job.id, stop.signal, log);
-    log(`Job ${job.id}: ${outcome}`);
-    if (outcome === "paused") checkPause();
+    await processJob(job, night);
   }
   clearInterval(hb);
+  allowSleep();
 }
 
 let stopping = false;
@@ -115,6 +228,7 @@ function shutdown() {
   stopping = true;
   log("Encerrando… (o job atual volta para a fila)");
   stop.abort();
+  allowSleep();
   // dá tempo do job gravar o estado e fechar o Chrome do render
   setTimeout(() => {
     setState("stopped");
@@ -128,10 +242,12 @@ process.on("SIGTERM", shutdown);
 
 main()
   .then(() => {
-    setState("stopped");
+    if (!alreadyRunning) setState("stopped");
+    allowSleep();
   })
   .catch((e) => {
     console.error(e);
     setState("stopped");
+    allowSleep();
     process.exit(1);
   });

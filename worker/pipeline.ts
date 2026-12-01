@@ -14,13 +14,34 @@ import { voice } from "./steps/voice";
 
 const STEP_FNS: Record<StepId, (ctx: StepContext) => Promise<void>> = { research, script, voice, visuals, render, thumbnail, metadata };
 
-export type JobOutcome = "ready" | "error" | "cancelled" | "paused" | "interrupted";
+export type JobOutcome = "ready" | "error" | "cancelled" | "paused" | "interrupted" | "waiting";
+
+/** Etapas que chamam o Claude (não rodam enquanto o limite do Pro estiver estourado). */
+export const CLAUDE_STEPS: ReadonlySet<StepId> = new Set<StepId>(["research", "script", "thumbnail", "metadata"]);
+
+/** Próxima etapa que falta num job (null = todas feitas). */
+export function nextStep(stepsDone: readonly StepId[]): StepId | null {
+  return STEPS.find((s) => !stepsDone.includes(s)) ?? null;
+}
+
+export type RunJobOptions = {
+  /**
+   * Usado durante a pausa pelo limite do Claude Pro: roda só as etapas que não usam o Claude
+   * (voz, imagens, render) e para antes da próxima que usa. O job volta para a fila ("waiting").
+   */
+  stopBeforeClaude?: boolean;
+};
 
 /**
  * Processa um job. `stopSignal` = o worker está encerrando (o job volta para a fila e retoma depois).
  * Se o limite do Claude Pro estourar, o job volta para a fila e o worker pausa.
  */
-export async function runJob(jobId: number, stopSignal: AbortSignal, echo: (m: string) => void = () => {}): Promise<JobOutcome> {
+export async function runJob(
+  jobId: number,
+  stopSignal: AbortSignal,
+  echo: (m: string) => void = () => {},
+  opts: RunJobOptions = {},
+): Promise<JobOutcome> {
   const job = getJob(jobId);
   if (!job) return "error";
   const template = job.templateId ? getTemplate(job.templateId) : null;
@@ -52,6 +73,11 @@ export async function runJob(jobId: number, stopSignal: AbortSignal, echo: (m: s
   try {
     for (const s of STEPS) {
       if (done.has(s)) continue;
+      if (opts.stopBeforeClaude && CLAUDE_STEPS.has(s)) {
+        updateJob(jobId, { status: "queued", current_step: null, step_progress: null });
+        addJobLog(jobId, s, "info", `Adiantei o que dava sem o Claude; “${STEP_LABELS[s]}” fica para quando o limite voltar.`);
+        return "waiting";
+      }
       step = s;
       updateJob(jobId, { current_step: s, step_progress: 0 });
       const ctx: StepContext = {

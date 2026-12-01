@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 
 export const TABS = [
   { href: "/ideias", label: "Ideias" },
@@ -14,6 +15,20 @@ export const TABS = [
 
 export function Nav() {
   const pathname = usePathname();
+  // 🌙 = modo noturno ligado; ☀️ = resumo da noite ainda não lido (aba Produção)
+  const [night, setNight] = useState<"" | "🌙" | "☀️">("");
+  useEffect(() => {
+    const load = () =>
+      fetch("/api/night", { cache: "no-store" })
+        .then((r) => r.json())
+        .then((d: { active: unknown; last: { seenAt: string | null; summary: unknown } | null }) =>
+          setNight(d.active ? "🌙" : d.last?.summary && !d.last.seenAt ? "☀️" : ""),
+        )
+        .catch(() => {});
+    load();
+    const t = setInterval(load, 30_000);
+    return () => clearInterval(t);
+  }, []);
   return (
     <nav className="flex gap-1 overflow-x-auto">
       {TABS.map((t) => {
@@ -29,6 +44,11 @@ export function Nav() {
             }`}
           >
             {t.label}
+            {t.href === "/producao" && night && (
+              <span className="ml-1" title={night === "🌙" ? "Modo noturno ligado" : "Resumo da noite para ler"}>
+                {night}
+              </span>
+            )}
           </Link>
         );
       })}

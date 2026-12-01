@@ -308,6 +308,11 @@ export function nextQueuedJob(): Job | null {
   return r ? fromRow(r) : null;
 }
 
+/** Todos os jobs na fila, na ordem em que o worker pega (maior prioridade, mais antigo). */
+export function queuedJobs(): Job[] {
+  return (getDb().prepare(`${SELECT} WHERE j.status = 'queued' ORDER BY j.priority DESC, j.id`).all() as Row[]).map(fromRow);
+}
+
 /** Duração efetiva (min) e estilo efetivo de um job. */
 export function effectiveSettings(job: Job): { minutes: number; style: VisualStyleId } {
   const t = job.templateId ? getTemplate(job.templateId) : null;
