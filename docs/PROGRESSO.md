@@ -19,7 +19,9 @@ FASE 2 CONCLUIDA — motor Claude (headless, zod, nova tentativa, pausa por limi
 - Aba Ideias: campo em linguagem natural com exemplos, resumo e parâmetros da busca, cards com thumbnail, pontuação (cor por faixa), views, média do canal, inscritos, duração e data; "Adicionar à fila" (com o molde escolhido, lembrado), "Descartar/Restaurar". Na Produção o job mostra o título do vídeo de referência; apagar o job devolve a ideia.
 - Config: seção "YouTube Data API" com passo a passo, testar e salvar a chave, cota usada hoje.
 - `getDb` aplica migrações novas mesmo com o servidor dev já aberto (hot reload).
-- Testado: `npm run test:ideas` (duração, pontuação, filtros, hash do cache), typecheck, lint, rotas HTTP (sem chave → aviso sem gastar o Claude; chave falsa → mensagem certa). Falta o teste com a chave real: `npm run test:ideas -- --live`.
+- Testado: `npm run test:ideas` (duração, pontuação, filtros, hash do cache), typecheck, lint, rotas HTTP (sem chave → aviso sem gastar o Claude; chave falsa → mensagem certa). Com a chave real: `npm run test:ideas -- --live` → "cace 10 ideias do nicho aquarismo em inglês" trouxe 10 vídeos ordenados (56× a 10×) em ~10 s, gastando 304 unidades; a repetição veio do cache (0 cota, 0 Claude). Cards conferidos no Chrome.
+
+FASE 3 CONCLUIDA — aba Ideias (texto → Claude → YouTube Data API → pontuação outlier → cards, fila, cache) e chave na Config funcionando. Nada pendente para o dono.
 
 ## Fase 4 — Moldes (01/12/2026)
 
