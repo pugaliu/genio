@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Nav } from "@/components/Nav";
 import "./globals.css";
@@ -25,7 +26,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <div className="border-b border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950">
           <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:gap-8">
             <span className="text-lg font-bold tracking-tight">🧞 Gênio</span>
-            <Nav />
+            <Suspense fallback={<nav className="h-8" />}>
+              <Nav />
+            </Suspense>
           </div>
         </div>
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>
