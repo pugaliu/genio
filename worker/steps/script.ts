@@ -87,7 +87,8 @@ export async function script(ctx: StepContext) {
   const n = research.chapters.length;
   const wpm = wordsPerMinute(t.voiceRate);
   const totalWords = Math.round(ctx.minutes * wpm);
-  const wordsPerChapter = Math.round(totalWords / n);
+  // em roteiros longos o Claude costuma escrever ~10% a menos do que o pedido; pedimos um pouco mais
+  const wordsPerChapter = Math.round((totalWords * (ctx.minutes >= 5 ? 1.12 : 1)) / n);
   const blocks = planBlocks(n, ctx.minutes);
   const partsDir = path.join(ctx.dir, "script-parts");
   fs.mkdirSync(partsDir, { recursive: true });
