@@ -209,4 +209,9 @@ export const MIGRATIONS: string[] = [
   );
   INSERT INTO worker_state (id) VALUES (1);
   `,
+  /* 2 — consumo do Claude: tokens e tentativas por chamada */ `
+  ALTER TABLE claude_calls ADD COLUMN input_tokens INTEGER;
+  ALTER TABLE claude_calls ADD COLUMN output_tokens INTEGER;
+  ALTER TABLE claude_calls ADD COLUMN attempts INTEGER NOT NULL DEFAULT 1;
+  `,
 ];

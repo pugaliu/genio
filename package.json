@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
-    "worker": "tsx worker/index.ts"
+    "worker": "tsx worker/index.ts",
+    "test:claude": "tsx scripts/test-claude.ts"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",
