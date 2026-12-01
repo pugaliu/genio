@@ -56,7 +56,7 @@ async function main() {
   // 4) Regra que o JSON Schema não expressa (refine) → força a nova tentativa com correção
   let calls = 0;
   const tricky = z.object({
-    word: z.string().refine((w) => {
+    word: z.string().refine(() => {
       calls++;
       return calls > 1; // 1ª resposta sempre "inválida"
     }, "precisa ser outra palavra"),
