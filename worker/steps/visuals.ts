@@ -71,8 +71,8 @@ export async function visuals(ctx: StepContext) {
       // só imagens novas e com alguma relação com a busca; as mais relevantes e deitadas primeiro
       const fresh = cands
         .filter((c) => !used.has(c.sourceUrl))
-        .map((c) => ({ c, score: relevance(c, q) + (isGoodShape(c) ? 0.5 : 0) }))
-        .filter((x) => x.score > 0.5)
+        .map((c) => ({ c, rel: relevance(c, q), score: relevance(c, q) + (isGoodShape(c) ? 0.5 : 0) }))
+        .filter((x) => x.rel >= 0.5)
         .sort((a, b) => b.score - a.score);
       const ordered = fresh.map((x) => x.c).slice(0, 4);
       for (const c of ordered) {

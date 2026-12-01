@@ -162,7 +162,7 @@ async function wikimedia(q: string): Promise<ImageCandidate[]> {
       url: ii.thumburl ?? ii.descriptionurl,
       width: ii.width,
       height: ii.height,
-      title: stripHtml(md.ObjectName?.value ?? p.title.replace(/^File:/, "").replace(/\.[a-z]+$/i, "")),
+      title: stripHtml(md.ObjectName?.value ?? p.title.replace(/^File:/, "").replace(/\.[a-z]+$/i, "")).replace(/\s*label QS:[\s\S]*$/, ""),
       author: stripHtml(md.Artist?.value ?? "") || "Wikimedia Commons",
       license,
       licenseUrl: md.LicenseUrl?.value ?? "",

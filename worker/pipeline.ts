@@ -38,7 +38,8 @@ export async function runJob(jobId: number, stopSignal: AbortSignal, echo: (m: s
   let cancelled = false;
   // verifica a cada 2 s se o dono cancelou (para matar render/tts no meio)
   const watcher = setInterval(() => {
-    if (getJob(jobId)?.status === "cancelled") {
+    const j = getJob(jobId);
+    if (!j || j.status === "cancelled") {
       cancelled = true;
       ac.abort();
     }
@@ -81,7 +82,12 @@ export async function runJob(jobId: number, stopSignal: AbortSignal, echo: (m: s
     return "ready";
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    if (cancelled || getJob(jobId)?.status === "cancelled") {
+    const now = getJob(jobId);
+    if (!now) {
+      fs.rmSync(dir, { recursive: true, force: true }); // o dono apagou o job no meio
+      return "cancelled";
+    }
+    if (cancelled || now.status === "cancelled") {
       updateJob(jobId, { status: "cancelled", step_progress: null });
       return "cancelled";
     }

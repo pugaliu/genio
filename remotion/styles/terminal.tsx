@@ -131,7 +131,7 @@ const Monitor: React.FC<{ src: string }> = ({ src }) => {
   const flicker = 0.92 + 0.08 * Math.sin(frame / 3);
   const scale = 1.04 + frame * 0.0004;
   return (
-    <div style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: "47%", border: `2px solid ${DIM}`, borderRadius: 10, overflow: "hidden", opacity: flicker }}>
+    <div style={{ position: "absolute", inset: 0, border: `2px solid ${DIM}`, borderRadius: 10, overflow: "hidden", opacity: flicker }}>
       <Img
         src={src}
         delayRenderTimeoutInMilliseconds={120_000}
