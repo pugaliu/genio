@@ -275,7 +275,29 @@ function VideoEditor({ videoId, worker, onChange }: { videoId: number; worker: W
               setDirty(true);
             }}
           />
-          <p className="text-xs text-zinc-500">Inclui o link do produto, os capítulos (tempos das cenas) e os créditos das imagens. Mantenha os capítulos começando em 0:00.</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="flex-1 text-xs text-zinc-500">Inclui o link do produto, os capítulos (tempos das cenas) e os créditos das imagens. Mantenha os capítulos começando em 0:00.</p>
+            <button
+              className="text-xs underline disabled:opacity-50"
+              disabled={!editable}
+              title="Sem Claude: usa o texto de abertura salvo, os capítulos, o produto atual do molde e os créditos"
+              onClick={async () => {
+                if (!confirm("Remontar a descrição? Suas edições na descrição serão substituídas (o título e as tags não mudam).")) return;
+                try {
+                  await call(`/api/videos/${videoId}/regenerate`, "POST", { what: "description" });
+                  const r = await fetch(`/api/videos/${videoId}`, { cache: "no-store" });
+                  const det = (await r.json()) as Detail;
+                  setD(det);
+                  setDescription(det.video.description ?? "");
+                  setMsg("✔ Descrição remontada.");
+                } catch (e) {
+                  alert(e instanceof Error ? e.message : String(e));
+                }
+              }}
+            >
+              ↻ Remontar descrição
+            </button>
+          </div>
         </div>
 
         <div className="space-y-1">

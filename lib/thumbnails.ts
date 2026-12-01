@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { ThumbnailProps } from "../remotion/types";
 import { getBundle, serveDir } from "./remotion";
-import { MAX_THUMB_BYTES, type ThumbnailsFile, type ThumbOptionInput } from "./thumbnailSchema";
+import { MAX_THUMB_BYTES, type ThumbOptionInput } from "./thumbnailSchema";
 
 export * from "./thumbnailSchema";
 export * from "./thumbnailStore";

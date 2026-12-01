@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { getJob, getJobLogs, jobDir, listJobs, redoFromStep, retryJob } from "../lib/jobs";
-import { buildChapters, buildDescription, cleanTags, cleanTitle, fmtTimestamp, LIMITS, tagsLength } from "../lib/metadata";
+import { buildChapters, buildDescription, cleanAuthor, cleanTags, cleanTitle, fmtTimestamp, LIMITS, tagsLength } from "../lib/metadata";
 import { mediaSize } from "../lib/proc";
 import { MAX_THUMB_BYTES, readThumbs, renderThumbnails, type ThumbOptionInput } from "../lib/thumbnails";
 import { getVideoByJob } from "../lib/videos";
@@ -82,6 +82,28 @@ function unitTests() {
   assert.ok(desc.trimEnd().endsWith("#arte #pintura"));
   const en = buildDescription({ language: "en-US", intro: "Intro.", chapters: [], product: null, credits: credits.slice(0, 2), hashtags: [] });
   assert.ok(en.includes("Image credits:") && en.includes("“Imagem muito"));
+  assert.equal(cleanAuthor("Unknown authorUnknown author"), "Unknown author");
+  assert.equal(cleanAuthor("JJ Harrison (https://www.jjharrison.com.au/)"), "JJ Harrison");
+  assert.equal(cleanAuthor("davidgalestudios Camera location38° 53′ N Licensing This file is licensed https://x"), "davidgalestudios");
+  assert.ok(cleanAuthor("a ".repeat(100)).length <= 81);
+  const lit = buildDescription({ language: "pt-BR", intro: "Linha 1.\\n\\nLinha 2.", chapters: [], product: null, credits: [], hashtags: [] });
+  assert.equal(lit, "Linha 1.\n\nLinha 2.", "\\n literal do Claude vira quebra de linha");
+  // muitos créditos: os que exigem atribuição (CC BY) mantêm o link da fonte e vêm primeiro
+  const mixed = buildDescription({
+    language: "pt-BR",
+    intro: "x".repeat(1500),
+    chapters: [],
+    product: null,
+    credits: [
+      ...Array.from({ length: 30 }, (_, i) => ({ title: "t".repeat(60), author: `PD ${i}`, license: "Public domain", licenseUrl: "", sourceUrl: `https://commons.wikimedia.org/wiki/File:${"p".repeat(60)}${i}.jpg` })),
+      ...credits.slice(0, 15),
+    ],
+    hashtags: [],
+  });
+  assert.ok(mixed.length <= LIMITS.description);
+  const credLines = mixed.split("\n").filter((l) => l.startsWith("• "));
+  assert.ok(credLines[0].includes("CC BY-SA") && credLines[0].includes("https://"), credLines[0]);
+  assert.ok(credLines.some((l) => l === "• PD 0 (Public domain)"));
   console.log("✔ funções de metadados (capítulos, títulos, tags, descrição)");
 }
 

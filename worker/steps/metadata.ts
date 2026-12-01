@@ -3,14 +3,13 @@
 import path from "node:path";
 import { z } from "zod";
 import { runClaude } from "../../lib/claude";
-import { buildChapters, buildDescription, cleanTags, cleanTitle, LIMITS, type Chapter } from "../../lib/metadata";
+import { cleanTags, cleanTitle, LIMITS, type Chapter } from "../../lib/metadata";
+import { chaptersOf, composeDescription } from "../../lib/metadataCompose";
 import { readThumbs } from "../../lib/thumbnails";
 import { ensureVideoRow, updateVideo } from "../../lib/videos";
 import type { ScenesFile } from "../../remotion/types";
 import { exists, readJson, writeJson, type StepContext } from "../context";
 import { languageLabel, type Research } from "./research";
-import type { Credit } from "./visuals";
-import type { Timeline } from "./voice";
 
 const ClaudeMeta = z.object({
   titles: z.array(z.string().trim().min(5).max(120)).min(3).max(5),
@@ -33,14 +32,6 @@ export function applyMetaToVideo(ctx: StepContext, m: MetadataFile) {
   updateVideo(vid, { title: m.titles[0], titleOptions: m.titles, description: m.description, tags: m.tags });
 }
 
-/** Capítulos a partir de scenes.json + timeline.json. */
-export function chaptersOf(dir: string): Chapter[] {
-  const scenes = readJson<ScenesFile>(path.join(dir, "scenes.json"));
-  const tl = readJson<Timeline>(path.join(dir, "timeline.json"));
-  const starts = new Map(tl.scenes.map((s) => [s.id, s.startFrame / tl.fps]));
-  return buildChapters(scenes.scenes, starts, tl.durationSec);
-}
-
 export async function metadata(ctx: StepContext) {
   const out = path.join(ctx.dir, "metadata.json");
   if (exists(out)) {
@@ -55,7 +46,6 @@ export async function metadata(ctx: StepContext) {
     research = readJson<Research>(path.join(ctx.dir, "research.json"));
   } catch {}
   const chapters = chaptersOf(ctx.dir);
-  const credits = exists(path.join(ctx.dir, "credits.json")) ? readJson<Credit[]>(path.join(ctx.dir, "credits.json")) : [];
   const thumbs = readThumbs(ctx.dir)?.options.map((o) => o.text) ?? [];
   const hasProduct = !!(t.productName && t.productUrl);
 
@@ -85,14 +75,7 @@ export async function metadata(ctx: StepContext) {
   ctx.log("Pedindo títulos, descrição e tags ao Claude…");
   const r = await runClaude({ prompt, schema: ClaudeMeta, purpose: "metadata", jobId: ctx.job.id, timeoutMs: 5 * 60_000 });
   const titles = [...new Set(r.data.titles.map(cleanTitle))].slice(0, 3);
-  const description = buildDescription({
-    language: t.language,
-    intro: r.data.intro,
-    chapters,
-    product: hasProduct ? { name: t.productName, url: t.productUrl, pitch: t.productPitch } : null,
-    credits,
-    hashtags: r.data.hashtags,
-  });
+  const { description } = composeDescription(ctx.dir, t, r.data.intro, r.data.hashtags);
   const m: MetadataFile = {
     titles,
     intro: r.data.intro,

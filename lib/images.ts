@@ -3,6 +3,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { cleanAuthor } from "./metadata";
 import { DATA_DIR } from "./paths";
 import { getSetting, SETTING_KEYS } from "./settings";
 
@@ -163,7 +164,7 @@ async function wikimedia(q: string): Promise<ImageCandidate[]> {
       width: ii.width,
       height: ii.height,
       title: stripHtml(md.ObjectName?.value ?? p.title.replace(/^File:/, "").replace(/\.[a-z]+$/i, "")).replace(/\s*label QS:[\s\S]*$/, ""),
-      author: stripHtml(md.Artist?.value ?? "") || "Wikimedia Commons",
+      author: cleanAuthor(stripHtml(md.Artist?.value ?? "")) || "Wikimedia Commons",
       license,
       licenseUrl: md.LicenseUrl?.value ?? "",
       sourceUrl: ii.descriptionurl,
@@ -199,7 +200,7 @@ async function openverse(q: string): Promise<ImageCandidate[]> {
       width: r.width ?? 0,
       height: r.height ?? 0,
       title: stripHtml(r.title || "") || q,
-      author: stripHtml(r.creator || "") || "desconhecido",
+      author: cleanAuthor(stripHtml(r.creator || "")) || "desconhecido",
       license: `${r.license.toUpperCase() === "CC0" || r.license === "pdm" ? r.license.toUpperCase() : `CC ${r.license.toUpperCase()}`}${r.license_version && r.license !== "pdm" ? ` ${r.license_version}` : ""}`,
       licenseUrl: r.license_url,
       sourceUrl: r.foreign_landing_url,

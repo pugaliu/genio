@@ -66,17 +66,36 @@ export function buildChapters(
   return out;
 }
 
+/** Limpa o autor vindo do Wikimedia/Openverse (às vezes vem com o texto da licença inteiro, ou repetido). */
+export function cleanAuthor(raw: string): string {
+  let a = raw.replace(/\s+/g, " ").trim();
+  const cut = a.search(/\s(Camera location|Licensing|This file is licensed|View this and other|You are free)|https?:\/\//i);
+  if (cut > 0) a = a.slice(0, cut).trim();
+  const half = a.length / 2;
+  if (Number.isInteger(half) && a.slice(0, half) === a.slice(half)) a = a.slice(0, half);
+  if (a.length > 80) a = `${a.slice(0, 80).replace(/\s+\S*$/, "")}…`;
+  return a.replace(/[\s,;·(\[-]+$/, "");
+}
+
+/** Licenças que pedem atribuição (CC BY, CC BY-SA…); domínio público/CC0 não pedem. */
+const needsAttribution = (license: string) => /\bBY\b/i.test(license);
+
 export type CreditItem = { title: string; author: string; license: string; licenseUrl: string; sourceUrl: string };
 
-function creditsBlock(credits: CreditItem[], L: Labels, mode: "full" | "medium" | "short"): string {
+type CreditMode = "full" | "medium" | "mixed" | "short";
+
+function creditsBlock(credits: CreditItem[], L: Labels, mode: CreditMode): string {
   const seen = new Set<string>();
   const lines: string[] = [];
-  for (const c of credits) {
-    const author = c.author.replace(/\s+/g, " ").trim() || "?";
+  // nos modos compactos, quem exige atribuição vem primeiro (e, no "mixed", mantém o link da fonte)
+  const ordered = mode === "full" || mode === "medium" ? credits : [...credits].sort((a, b) => Number(needsAttribution(b.license)) - Number(needsAttribution(a.license)));
+  for (const c of ordered) {
+    const author = cleanAuthor(c.author) || "?";
     const title = c.title.replace(/\s+/g, " ").trim();
+    const m = mode === "mixed" ? (needsAttribution(c.license) ? "medium" : "short") : mode;
     let line: string;
-    if (mode === "full") line = `• ${title ? `“${title}” — ` : ""}${author} — ${c.license}${c.licenseUrl ? ` (${c.licenseUrl})` : ""}${c.sourceUrl ? ` — ${c.sourceUrl}` : ""}`;
-    else if (mode === "medium") line = `• ${author} — ${c.license}${c.sourceUrl ? ` — ${c.sourceUrl}` : ""}`;
+    if (m === "full") line = `• ${title ? `“${title}” — ` : ""}${author} — ${c.license}${c.licenseUrl ? ` (${c.licenseUrl})` : ""}${c.sourceUrl ? ` — ${c.sourceUrl}` : ""}`;
+    else if (m === "medium") line = `• ${author} — ${c.license}${c.sourceUrl ? ` — ${c.sourceUrl}` : ""}`;
     else line = `• ${author} (${c.license})`;
     line = stripAngles(line);
     if (seen.has(line)) continue;
@@ -98,7 +117,12 @@ export type DescriptionInput = {
 /** Monta a descrição: intro, produto, capítulos, créditos e hashtags — e encolhe os créditos se passar de 5000 caracteres. */
 export function buildDescription(d: DescriptionInput): string {
   const L = labelsFor(d.language);
-  const parts: string[] = [stripAngles(d.intro.trim())];
+  // o Claude às vezes devolve "\n" literal em vez de quebra de linha
+  const intro = d.intro
+    .replace(/(\\r)?\\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  const parts: string[] = [stripAngles(intro)];
   if (d.product && d.product.url) {
     const pitch = stripAngles(d.product.pitch.trim());
     parts.push(`${pitch ? `${pitch}\n` : ""}👉 ${stripAngles(d.product.name.trim()) || L.product}: ${d.product.url}`);
@@ -112,7 +136,7 @@ export function buildDescription(d: DescriptionInput): string {
   const head = parts.join("\n\n");
   const tail = tags ? `\n\n${tags}` : "";
   if (!d.credits.length) return (head + tail).slice(0, LIMITS.description);
-  for (const mode of ["full", "medium", "short"] as const) {
+  for (const mode of ["full", "medium", "mixed", "short"] as const) {
     const text = `${head}\n\n${creditsBlock(d.credits, L, mode)}${tail}`;
     if (text.length <= LIMITS.description) return text;
   }
