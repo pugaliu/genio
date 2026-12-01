@@ -14,7 +14,8 @@
     "test:production": "tsx scripts/test-production.ts",
     "test:styles": "tsx scripts/test-styles.ts",
     "test:packaging": "tsx scripts/test-packaging.ts",
-    "test:night": "tsx scripts/test-night.ts"
+    "test:night": "tsx scripts/test-night.ts",
+    "test:ideas": "tsx scripts/test-ideas.ts"
   },
   "dependencies": {
     "@remotion/bundler": "^4.0.548",

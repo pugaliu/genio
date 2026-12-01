@@ -6,7 +6,7 @@ import { MIGRATIONS } from "./schema";
 type DB = Database.Database;
 
 // Guarda a conexão em globalThis para o hot reload do Next não abrir várias.
-const g = globalThis as unknown as { __genioDb?: DB };
+const g = globalThis as unknown as { __genioDb?: DB; __genioDbVersion?: number };
 
 function ensureDirs() {
   for (const dir of [DATA_DIR, JOBS_DIR, LOGS_DIR, CLAUDE_LOGS_DIR, UPLOAD_LOGS_DIR, BROWSER_PROFILES_DIR]) {
@@ -25,7 +25,14 @@ function migrate(db: DB) {
 }
 
 export function getDb(): DB {
-  if (g.__genioDb) return g.__genioDb;
+  if (g.__genioDb) {
+    // hot reload do Next: a conexão sobrevive, mas pode ter chegado uma migração nova
+    if (g.__genioDbVersion !== MIGRATIONS.length) {
+      migrate(g.__genioDb);
+      g.__genioDbVersion = MIGRATIONS.length;
+    }
+    return g.__genioDb;
+  }
   ensureDirs();
   const db = new Database(DB_PATH);
   // WAL + busy_timeout: o app web e o worker usam o mesmo arquivo ao mesmo tempo.
@@ -34,6 +41,7 @@ export function getDb(): DB {
   db.pragma("foreign_keys = ON");
   migrate(db);
   g.__genioDb = db;
+  g.__genioDbVersion = MIGRATIONS.length;
   return db;
 }
 

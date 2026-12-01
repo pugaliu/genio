@@ -11,6 +11,16 @@
 
 FASE 2 CONCLUIDA — motor Claude (headless, zod, nova tentativa, pausa por limite do Pro, logs) e botão de teste na Config funcionando (devolve 3 títulos). Nada pendente para o dono nesta fase.
 
+## Fase 3 — Caçada de ideias (01/12/2026)
+
+- `lib/youtube.ts`: YouTube Data API v3 só com chave (search.list, videos.list, channels.list), mensagens de erro em português (chave inválida, API não ativada, cota esgotada, restrição errada) e contador da cota do dia (zera no horário do Pacífico).
+- `lib/ideas.ts`: texto → `claude -p` (sonnet, sem web) gera os parâmetros (termos no idioma dos vídeos, idioma, período, quantidade, duração mínima 8 min, views mínimas) → busca até 3 termos × 50 vídeos → filtra (duração, views, ao vivo, idioma) → **pontuação outlier** (`lib/outlier.ts`: views ÷ views totais do canal ÷ nº de vídeos) → ordena e grava em `ideas`.
+- Cache em duas camadas: mesmo texto reaproveita os parâmetros (não chama o Claude); mesmos parâmetros nas últimas 24 h reaproveitam os resultados (0 cota). Botão "Atualizar" renova só os resultados. Buscas recentes reabrem sem gastar nada.
+- Aba Ideias: campo em linguagem natural com exemplos, resumo e parâmetros da busca, cards com thumbnail, pontuação (cor por faixa), views, média do canal, inscritos, duração e data; "Adicionar à fila" (com o molde escolhido, lembrado), "Descartar/Restaurar". Na Produção o job mostra o título do vídeo de referência; apagar o job devolve a ideia.
+- Config: seção "YouTube Data API" com passo a passo, testar e salvar a chave, cota usada hoje.
+- `getDb` aplica migrações novas mesmo com o servidor dev já aberto (hot reload).
+- Testado: `npm run test:ideas` (duração, pontuação, filtros, hash do cache), typecheck, lint, rotas HTTP (sem chave → aviso sem gastar o Claude; chave falsa → mensagem certa). Falta o teste com a chave real: `npm run test:ideas -- --live`.
+
 ## Fase 4 — Moldes (01/12/2026)
 
 - `lib/templateSchema.ts` (tipos + zod, usado também pela interface) e `lib/templates.ts` (banco): todos os campos do CLAUDE.md — nome, canal, nicho, idioma, objetivo, público, duração-alvo (8–60 min), voz edge-tts + velocidade, estilo visual (`documentario`/`keynote`/`terminal`), regras de roteiro (gancho, estrutura, CTA de inscrição e momento), thumbnail (preset + detalhes), produto (nome, link, frase, momento), conteúdo sintético realista, legendas queimadas, observações, links de referência. Um molde por canal (o banco recusa dois).

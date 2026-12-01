@@ -288,7 +288,7 @@ function JobCard({ job, open, onToggle, onChange }: { job: Job; open: boolean; o
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-zinc-400">#{job.id}</span>
             <span className={`rounded px-1.5 py-0.5 text-xs ${st.cls}`}>{st.label}</span>
-            <h3 className="font-semibold">{job.title ?? job.topic ?? "(ideia)"}</h3>
+            <h3 className="font-semibold">{job.title ?? job.topic ?? job.ideaTitle ?? "(ideia)"}</h3>
           </div>
           <p className="text-xs text-zinc-500">
             {job.templateName ?? "molde apagado"}

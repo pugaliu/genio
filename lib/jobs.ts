@@ -29,6 +29,7 @@ export type Job = {
   ideaId: number | null;
   templateId: number | null;
   templateName: string | null;
+  ideaTitle: string | null; // título do vídeo de referência (quando veio da aba Ideias)
   topic: string | null;
   title: string | null;
   status: JobStatus;
@@ -54,6 +55,7 @@ type Row = {
   idea_id: number | null;
   template_id: number | null;
   template_name: string | null;
+  idea_title: string | null;
   topic: string | null;
   title: string | null;
   status: JobStatus;
@@ -84,6 +86,7 @@ function fromRow(r: Row): Job {
     ideaId: r.idea_id,
     templateId: r.template_id,
     templateName: r.template_name,
+    ideaTitle: r.idea_title ?? null,
     topic: r.topic,
     title: r.title,
     status: r.status,
@@ -103,7 +106,7 @@ function fromRow(r: Row): Job {
   };
 }
 
-const SELECT = `SELECT j.*, t.name AS template_name FROM jobs j LEFT JOIN templates t ON t.id = j.template_id`;
+const SELECT = `SELECT j.*, t.name AS template_name, i.title AS idea_title FROM jobs j LEFT JOIN templates t ON t.id = j.template_id LEFT JOIN ideas i ON i.id = j.idea_id`;
 
 export function jobDir(id: number): string {
   return path.join(JOBS_DIR, String(id));
@@ -248,7 +251,11 @@ export function cancelJob(id: number): Job | null {
 export function deleteJob(id: number): boolean {
   const job = getJob(id);
   if (!job || job.status === "running") return false;
-  getDb().prepare("DELETE FROM jobs WHERE id = ?").run(id);
+  const db = getDb();
+  db.prepare("DELETE FROM jobs WHERE id = ?").run(id);
+  // a ideia volta a ficar disponível na aba Ideias se nenhum outro job usa ela
+  if (job.ideaId)
+    db.prepare("UPDATE ideas SET status = 'new' WHERE id = ? AND status = 'queued' AND NOT EXISTS (SELECT 1 FROM jobs WHERE idea_id = ?)").run(job.ideaId, job.ideaId);
   fs.rmSync(jobDir(id), { recursive: true, force: true });
   return true;
 }

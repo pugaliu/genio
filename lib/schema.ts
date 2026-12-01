@@ -236,4 +236,10 @@ export const MIGRATIONS: string[] = [
     seen_at            TEXT                               -- o dono já viu o resumo
   );
   `,
+  /* 5 — caçada de ideias (Fase 3): duração do vídeo, nº de vídeos do canal e data da última atualização */ `
+  ALTER TABLE ideas ADD COLUMN duration_sec INTEGER;
+  ALTER TABLE ideas ADD COLUMN channel_video_count INTEGER;
+  ALTER TABLE ideas ADD COLUMN updated_at TEXT;
+  CREATE INDEX idx_idea_searches_text ON idea_searches(query_text, id DESC);
+  `,
 ];
