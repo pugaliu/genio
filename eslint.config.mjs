@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // gerado em tempo de execução (banco, jobs, bundle do Remotion em cache)
+    "data/**",
   ]),
 ]);
 
