@@ -1,9 +1,11 @@
-// Vozes do edge-tts: lista (com cache em disco) e amostra de áudio para o dono ouvir na aba Moldes.
+// Vozes: edge-tts (online, grátis) + vozes LOCAIS Kokoro/Piper (lib/localVoices.ts). Lista (com cache em disco)
+// e amostra de áudio para o dono ouvir na aba Moldes.
 import { spawn } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { DATA_DIR } from "./paths";
+import { availableLocalVoices, localVoiceReady, MODELS_DIR, parseVoiceId } from "./localVoices";
+import { DATA_DIR, ROOT_DIR } from "./paths";
 import { getToolEnv } from "./toolEnv";
 
 export type Voice = { id: string; locale: string; gender: string; personalities: string };
@@ -78,7 +80,13 @@ export function parseVoiceList(out: string): Voice[] {
 
 let memo: { voices: Voice[]; source: "edge-tts" | "cache" | "fallback" } | null = null;
 
+/** Vozes locais primeiro (as que têm modelo baixado), depois as do edge-tts. */
 export async function listVoices(): Promise<{ voices: Voice[]; source: "edge-tts" | "cache" | "fallback" }> {
+  const r = await listEdgeVoices();
+  return { ...r, voices: [...availableLocalVoices().map((v) => ({ ...v })), ...r.voices] };
+}
+
+async function listEdgeVoices(): Promise<{ voices: Voice[]; source: "edge-tts" | "cache" | "fallback" }> {
   if (memo) return memo;
   try {
     const st = fs.statSync(CACHE_FILE);
@@ -117,6 +125,7 @@ export const SAMPLE_TEXTS: Record<string, string> = {
 
 // Gera (ou reaproveita) um MP3 curto com a voz e a velocidade escolhidas. Devolve o nome do arquivo.
 export async function makeVoicePreview(voiceId: string, rate: string, text?: string): Promise<string> {
+  if (parseVoiceId(voiceId).engine !== "edge") return makeLocalPreview(voiceId, rate, text);
   if (!/^[a-z]{2,3}-[A-Za-z0-9-]+Neural$/.test(voiceId)) throw new Error("Voz inválida.");
   if (!/^[+-]\d{1,2}%$/.test(rate)) throw new Error("Velocidade inválida.");
   const sample = (text?.trim() || SAMPLE_TEXTS[voiceId.slice(0, 2)] || SAMPLE_TEXTS.en).slice(0, 300);
@@ -138,6 +147,45 @@ export async function makeVoicePreview(voiceId: string, rate: string, text?: str
         ? "edge-tts não encontrado. No PowerShell: pip install edge-tts"
         : `edge-tts falhou: ${(r.stderr || r.stdout).trim().slice(-300) || `código ${r.code}`}`,
     );
+  }
+  return file;
+}
+
+/** Amostra com voz local (Kokoro/Piper): WAV gerado pelo worker/tts_local.py. */
+async function makeLocalPreview(voiceId: string, rate: string, text?: string): Promise<string> {
+  const { engine, voice } = parseVoiceId(voiceId);
+  if (!localVoiceReady(voiceId)) throw new Error("Os arquivos dessa voz local não foram baixados (veja docs/PENDENTE.md).");
+  if (!/^[+-]\d{1,2}%$/.test(rate)) throw new Error("Velocidade inválida.");
+  const lang = engine === "kokoro" ? ({ p: "pt", a: "en", b: "en", e: "es", f: "fr", i: "it" } as Record<string, string>)[voice[0]] ?? "en" : voice.slice(0, 2);
+  const sample = (text?.trim() || SAMPLE_TEXTS[lang] || SAMPLE_TEXTS.en).slice(0, 300);
+  const hash = crypto.createHash("sha1").update(`${voiceId}|${rate}|${sample}`).digest("hex").slice(0, 16);
+  const file = `${hash}.wav`;
+  const full = path.join(VOICE_PREVIEW_DIR, file);
+  if (fs.existsSync(full) && fs.statSync(full).size > 0) return file;
+  fs.mkdirSync(VOICE_PREVIEW_DIR, { recursive: true });
+  const task = path.join(VOICE_PREVIEW_DIR, `${hash}.task.json`);
+  fs.writeFileSync(task, JSON.stringify({ engine, voice, rate, models: MODELS_DIR, items: [{ id: "preview", text: sample, audio: full, words: full + ".words.json" }] }), "utf8");
+  const r = await new Promise<ExecResult>((resolve) => {
+    const child = spawn("python", [path.join(ROOT_DIR, "worker", "tts_local.py"), task], { env: getToolEnv(), windowsHide: true });
+    let stdout = "";
+    let stderr = "";
+    const timer = setTimeout(() => child.kill(), 180_000);
+    child.stdout.setEncoding("utf8").on("data", (d: string) => (stdout += d));
+    child.stderr.setEncoding("utf8").on("data", (d: string) => (stderr += d));
+    child.on("error", (e) => {
+      clearTimeout(timer);
+      resolve({ code: null, stdout, stderr, error: e.message });
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      resolve({ code, stdout, stderr });
+    });
+  });
+  fs.rmSync(task, { force: true });
+  fs.rmSync(full + ".words.json", { force: true });
+  if (r.code !== 0 || !fs.existsSync(full)) {
+    if (/No module named/.test(r.stderr)) throw new Error("Voz local não instalada. No PowerShell: pip install kokoro-onnx soundfile piper-tts");
+    throw new Error(`Voz local falhou: ${(r.stdout + r.stderr).trim().slice(-300) || `código ${r.code}`}`);
   }
   return file;
 }

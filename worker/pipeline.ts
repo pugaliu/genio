@@ -86,6 +86,7 @@ export async function runJob(
         dir,
         minutes,
         style,
+        format: job.format,
         step: s,
         log: (m, level = "info") => {
           addJobLog(jobId, s, level, m);

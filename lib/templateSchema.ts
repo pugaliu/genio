@@ -20,6 +20,10 @@ export const VISUAL_STYLES = [
   { id: "documentario", label: "Documentário", hint: "Imagens com zoom/pan lento (Ken Burns), transições suaves, legenda embaixo." },
   { id: "keynote", label: "Keynote", hint: "Slides limpos animados: títulos, listas, números grandes, ícones." },
   { id: "terminal", label: "Terminal", hint: "Texto sendo digitado estilo terminal/ASCII." },
+  { id: "colagem", label: "Colagem", hint: "Scrapbook: fotos polaroide com fita, títulos em recortes de revista, post-its." },
+  { id: "pixel", label: "Pixel art", hint: "Videogame 8-bit: fotos pixeladas, HUD, caixas de diálogo de RPG." },
+  { id: "popup", label: "Livro pop-up", hint: "Livro aberto: a página vira e a ilustração levanta como recorte de papel." },
+  { id: "palitinho", label: "Animação de palitinho", hint: "Histórias animadas com boneco de palito desenhado em código (cenários, ações, zumbis…). Sem imagens de banco." },
 ] as const;
 export type VisualStyleId = (typeof VISUAL_STYLES)[number]["id"];
 

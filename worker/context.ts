@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Job, StepId } from "../lib/jobs";
 import type { Template } from "../lib/templates";
-import type { StyleId } from "../remotion/types";
+import type { StyleId, VideoFormat } from "../remotion/types";
 
 export class CancelledError extends Error {
   constructor() {
@@ -18,6 +18,7 @@ export type StepContext = {
   dir: string; // data/jobs/<id>
   minutes: number; // duração-alvo efetiva
   style: StyleId;
+  format: VideoFormat; // "short" = vertical, curto
   step: StepId;
   log: (message: string, level?: "info" | "warn" | "error") => void;
   progress: (fraction: number) => void; // 0..1

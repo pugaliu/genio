@@ -57,6 +57,10 @@ export async function visuals(ctx: StepContext) {
   for (let i = 0; i < scenes.length; i++) {
     ctx.checkCancelled();
     const s = scenes[i];
+    if (s.visual.type === "stick") {
+      result[s.id] = null; // animação desenhada em código: sem foto
+      continue;
+    }
     if (s.id in result) {
       if (result[s.id]) found++;
       continue;

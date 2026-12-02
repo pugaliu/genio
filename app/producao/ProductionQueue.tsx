@@ -127,6 +127,8 @@ function NewJobForm({ templates, onCreated }: { templates: TemplateOpt[]; onCrea
   const [topic, setTopic] = useState("");
   const [minutes, setMinutes] = useState("");
   const [style, setStyle] = useState("");
+  const [format, setFormat] = useState<"long" | "short">("long");
+  const [seconds, setSeconds] = useState("45");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const tpl = templates.find((t) => t.id === templateId);
@@ -143,8 +145,9 @@ function NewJobForm({ templates, onCreated }: { templates: TemplateOpt[]; onCrea
       await post("/api/jobs", {
         templateId,
         topic,
-        targetMinutes: minutes ? Number(minutes) : null,
+        targetMinutes: format === "short" ? Math.max(15, Math.min(180, Number(seconds) || 45)) / 60 : minutes ? Number(minutes) : null,
         visualStyle: style || null,
+        format,
       });
       setTopic("");
       setMsg("Adicionado à fila.");
@@ -178,6 +181,26 @@ function NewJobForm({ templates, onCreated }: { templates: TemplateOpt[]; onCrea
         />
       </div>
       <div className="flex flex-wrap items-center gap-3 text-sm">
+        <div className="flex rounded-lg border border-line p-0.5" role="radiogroup" aria-label="Formato">
+          {(["long", "short"] as const).map((f) => (
+            <button
+              key={f}
+              type="button"
+              role="radio"
+              aria-checked={format === f}
+              onClick={() => setFormat(f)}
+              className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${format === f ? "bg-accent-soft text-accent-ink" : "text-muted hover:text-foreground"}`}
+            >
+              {f === "long" ? "▭ Vídeo longo" : "▯ Short vertical"}
+            </button>
+          ))}
+        </div>
+        {format === "short" ? (
+          <label className="flex items-center gap-2">
+            Duração (s)
+            <input className={`${input} w-24`} type="number" min={15} max={180} step={5} value={seconds} onChange={(e) => setSeconds(e.target.value)} />
+          </label>
+        ) : (
         <label className="flex items-center gap-2">
           Duração (min)
           <input
@@ -191,6 +214,7 @@ function NewJobForm({ templates, onCreated }: { templates: TemplateOpt[]; onCrea
             onChange={(e) => setMinutes(e.target.value)}
           />
         </label>
+        )}
         <label className="flex items-center gap-2">
           Estilo
           <select className={`${input} w-44`} value={style} onChange={(e) => setStyle(e.target.value)}>
@@ -272,6 +296,17 @@ function JobCard({ job, open, onToggle, onChange }: { job: Job; open: boolean; o
       setBusy(false);
     }
   };
+  const makeShort = async () => {
+    setBusy(true);
+    try {
+      await post(`/api/jobs/${job.id}/short`, {});
+      onChange();
+    } catch (e) {
+      alert(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
   const remove = async () => {
     if (!confirm("Apagar este job e os arquivos dele?")) return;
     setBusy(true);
@@ -288,12 +323,13 @@ function JobCard({ job, open, onToggle, onChange }: { job: Job; open: boolean; o
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-muted">#{job.id}</span>
             <span className={`rounded px-1.5 py-0.5 text-xs ${st.cls}`}>{st.label}</span>
+            {job.format === "short" && <span className="badge badge-info">▯ Short{job.sourceJobId ? ` de #${job.sourceJobId}` : ""}</span>}
             <h3 className="font-semibold">{job.title ?? job.topic ?? job.ideaTitle ?? "(ideia)"}</h3>
           </div>
           <p className="text-xs text-muted">
             {job.templateName ?? "molde apagado"}
             {job.title && job.topic ? ` · tema: ${job.topic}` : ""}
-            {job.targetMinutes ? ` · ${job.targetMinutes} min` : ""}
+            {job.targetMinutes ? (job.format === "short" ? ` · ${Math.round(job.targetMinutes * 60)} s` : ` · ${job.targetMinutes} min`) : ""}
             {job.visualStyle ? ` · estilo ${job.visualStyle}` : ""}
             {job.durationSec ? ` · vídeo de ${fmtDur(job.durationSec)}` : ""}
           </p>
@@ -311,6 +347,11 @@ function JobCard({ job, open, onToggle, onChange }: { job: Job; open: boolean; o
               Cancelar
             </button>
           )}
+          {job.status === "ready" && job.format !== "short" && (
+            <button className={btnGhost} disabled={busy} onClick={makeShort} title="O Claude escolhe o melhor trecho (20–58 s) e o Gênio monta um Short vertical reaproveitando voz e imagens">
+              ✂ Fazer Short
+            </button>
+          )}
           <button className={btnGhost} onClick={onToggle}>
             {open ? "Fechar" : "Detalhes"}
           </button>
@@ -320,7 +361,12 @@ function JobCard({ job, open, onToggle, onChange }: { job: Job; open: boolean; o
       {open && (
         <div className="space-y-4 border-t p-4 border-line">
           {job.status === "ready" && (
-            <video controls preload="metadata" className="w-full max-w-3xl rounded bg-black" src={`/api/jobs/${job.id}/video?v=${job.updatedAt}`} />
+            <video
+              controls
+              preload="metadata"
+              className={`rounded-lg bg-black ${job.format === "short" ? "max-h-[70vh] w-auto max-w-full" : "w-full max-w-3xl"}`}
+              src={`/api/jobs/${job.id}/video?v=${job.updatedAt}`}
+            />
           )}
           {detail?.summary.angle && (
             <p className="text-sm">

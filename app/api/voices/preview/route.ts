@@ -20,10 +20,10 @@ export async function POST(request: Request) {
 
 export async function GET(request: NextRequest) {
   const f = request.nextUrl.searchParams.get("f") ?? "";
-  if (!/^[a-f0-9]{16}\.mp3$/.test(f)) return new Response("Arquivo inválido", { status: 400 });
+  if (!/^[a-f0-9]{16}\.(mp3|wav)$/.test(f)) return new Response("Arquivo inválido", { status: 400 });
   const full = path.join(VOICE_PREVIEW_DIR, f);
   if (!fs.existsSync(full)) return new Response("Não encontrado", { status: 404 });
   return new Response(fs.readFileSync(full), {
-    headers: { "Content-Type": "audio/mpeg", "Cache-Control": "private, max-age=86400" },
+    headers: { "Content-Type": f.endsWith(".wav") ? "audio/wav" : "audio/mpeg", "Cache-Control": "private, max-age=86400" },
   });
 }

@@ -3,6 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { ffmpeg, mediaDuration, runProc } from "../../lib/proc";
+import { localVoiceReady, MODELS_DIR, parseVoiceId } from "../../lib/localVoices";
 import { ROOT_DIR } from "../../lib/paths";
 import type { Caption, ScenesFile } from "../../remotion/types";
 import { exists, readJson, writeJson, type StepContext } from "../context";
@@ -119,33 +120,45 @@ export async function voice(ctx: StepContext) {
   const audioDir = path.join(ctx.dir, "audio");
   fs.mkdirSync(audioDir, { recursive: true });
 
-  // 1) edge-tts (python) — um MP3 por cena, 4 de cada vez, pula o que já existe
+  // 1) voz por cena: edge-tts (MP3, online, com tempo de cada palavra) ou local Kokoro/Piper (WAV, sem internet).
+  //    Pula o que já existe (retomada; o Short recortado de um vídeo longo já chega com o áudio das cenas).
+  const { engine, voice: engineVoice } = parseVoiceId(ctx.template.voiceId);
+  const ext = engine === "edge" ? "mp3" : "wav";
+  const existing = (id: string) => ["mp3", "wav"].map((e) => path.join(audioDir, `${id}.${e}`)).find((f) => exists(f) && fs.existsSync(path.join(audioDir, `${id}.words.json`)));
   const items = scenes.map((s) => ({
     id: s.id,
     text: s.narration,
-    mp3: path.join(audioDir, `${s.id}.mp3`),
+    audio: existing(s.id) ?? path.join(audioDir, `${s.id}.${ext}`),
     words: path.join(audioDir, `${s.id}.words.json`),
   }));
-  const tasksFile = path.join(audioDir, "tasks.json");
-  writeJson(tasksFile, { voice: ctx.template.voiceId, rate: ctx.template.voiceRate, items });
-  ctx.log(`Gerando a voz (${ctx.template.voiceId}, ${ctx.template.voiceRate}) de ${scenes.length} cenas…`);
-  let done = 0;
-  const fails: string[] = [];
-  const script = path.join(ROOT_DIR, "worker", "tts.py");
-  const r = await runProc("python", [script, tasksFile], {
-    timeoutMs: 60 * 60_000,
-    signal: ctx.signal,
-    onStdoutLine: (line) => {
-      if (line.startsWith("OK ")) ctx.progress((++done / scenes.length) * 0.7);
-      else if (line.startsWith("FAIL ")) fails.push(line.slice(5));
-    },
-  });
-  ctx.checkCancelled();
-  if (r.code !== 0) {
-    if (r.error) throw new Error(`Python não encontrado (${r.error}).`);
-    if (/No module named .?edge_tts/.test(r.stderr)) throw new Error("edge-tts não instalado. No PowerShell: pip install edge-tts");
-    throw new Error(`edge-tts falhou em ${fails.length || "algumas"} cena(s): ${(fails[0] ?? r.stderr.trim().slice(-400)) || `código ${r.code}`}`);
-  }
+  const missing = items.filter((it) => !exists(it.audio) || !fs.existsSync(it.words));
+  if (missing.length) {
+    if (engine !== "edge" && !localVoiceReady(ctx.template.voiceId))
+      throw new Error(`Os arquivos da voz local ${ctx.template.voiceId} não estão em data/models (veja docs/PENDENTE.md) — ou troque a voz no molde.`);
+    const tasksFile = path.join(audioDir, "tasks.json");
+    const engineLabel = engine === "edge" ? "edge-tts" : engine === "kokoro" ? "Kokoro (local)" : "Piper (local)";
+    if (engine === "edge") writeJson(tasksFile, { voice: engineVoice, rate: ctx.template.voiceRate, items: missing.map((it) => ({ ...it, mp3: it.audio })) });
+    else writeJson(tasksFile, { engine, voice: engineVoice, rate: ctx.template.voiceRate, models: MODELS_DIR, items: missing });
+    ctx.log(`Gerando a voz com ${engineLabel} (${engineVoice}, ${ctx.template.voiceRate}) de ${missing.length} cena(s)…`);
+    let done = 0;
+    const fails: string[] = [];
+    const script = path.join(ROOT_DIR, "worker", engine === "edge" ? "tts.py" : "tts_local.py");
+    const r = await runProc("python", [script, tasksFile], {
+      timeoutMs: 90 * 60_000,
+      signal: ctx.signal,
+      onStdoutLine: (line) => {
+        if (line.startsWith("OK ")) ctx.progress((++done / missing.length) * 0.7);
+        else if (line.startsWith("FAIL ")) fails.push(line.slice(5));
+      },
+    });
+    ctx.checkCancelled();
+    if (r.code !== 0) {
+      if (r.error) throw new Error(`Python não encontrado (${r.error}).`);
+      if (/No module named .?edge_tts/.test(r.stderr)) throw new Error("edge-tts não instalado. No PowerShell: pip install edge-tts");
+      if (/No module named .?(kokoro_onnx|piper|soundfile)/.test(r.stderr)) throw new Error("Voz local não instalada. No PowerShell: pip install kokoro-onnx soundfile piper-tts");
+      throw new Error(`${engineLabel} falhou em ${fails.length || "algumas"} cena(s): ${(fails[0] ?? r.stderr.trim().slice(-400)) || `código ${r.code}`}`);
+    }
+  } else ctx.log("Áudio de todas as cenas já existe (reaproveitado).");
 
   // 2) tempos: cada cena dura a fala + respiro, em frames inteiros
   const timeline: TimelineScene[] = [];
@@ -156,7 +169,7 @@ export async function voice(ctx: StepContext) {
   for (let i = 0; i < scenes.length; i++) {
     ctx.checkCancelled();
     const s = scenes[i];
-    const mp3 = items[i].mp3;
+    const mp3 = items[i].audio;
     const audioSec = await mediaDuration(mp3);
     const extra = i === scenes.length - 1 ? TAIL_SEC : GAP_SEC;
     const durationInFrames = Math.ceil((audioSec + extra) * FPS);

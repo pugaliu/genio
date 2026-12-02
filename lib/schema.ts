@@ -257,4 +257,8 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE channels ADD COLUMN upload_time TEXT NOT NULL DEFAULT '10:00';  -- horário padrão de publicação (PC)
   ALTER TABLE channels ADD COLUMN upload_every_days INTEGER NOT NULL DEFAULT 1;  -- 1 vídeo a cada N dias
   `,
+  /* 8 — Shorts: formato do vídeo (long/short) e o vídeo longo de onde o Short foi recortado */ `
+  ALTER TABLE jobs ADD COLUMN format TEXT NOT NULL DEFAULT 'long';
+  ALTER TABLE jobs ADD COLUMN source_job_id INTEGER REFERENCES jobs(id) ON DELETE SET NULL;
+  `,
 ];

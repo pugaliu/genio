@@ -51,6 +51,7 @@ export async function metadata(ctx: StepContext) {
 
   const prompt = [
     "Escreva os METADADOS de um vídeo do YouTube (títulos, texto de abertura da descrição e tags).",
+    ctx.format === "short" ? "É um YouTube SHORT (vertical, até 1 min): títulos curtos e diretos (até 60 caracteres), intro de 1–2 frases." : "",
     "",
     "## Vídeo",
     `Título provisório: ${scenesFile.title}`,
@@ -74,6 +75,7 @@ export async function metadata(ctx: StepContext) {
 
   ctx.log("Pedindo títulos, descrição e tags ao Claude…");
   const r = await runClaude({ prompt, schema: ClaudeMeta, purpose: "metadata", jobId: ctx.job.id, timeoutMs: 5 * 60_000 });
+  if (ctx.format === "short" && !r.data.hashtags.some((h) => /^#?shorts$/i.test(h))) r.data.hashtags = ["Shorts", ...r.data.hashtags].slice(0, 5);
   const titles = [...new Set(r.data.titles.map(cleanTitle))].slice(0, 3);
   const { description } = composeDescription(ctx.dir, t, r.data.intro, r.data.hashtags);
   const m: MetadataFile = {

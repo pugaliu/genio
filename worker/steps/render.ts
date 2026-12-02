@@ -46,9 +46,10 @@ export function buildProps(ctx: StepContext, baseUrl: string): VideoProps {
   });
   return {
     style: ctx.style,
+    format: ctx.format,
     fps: timeline.fps,
-    width: 1920,
-    height: 1080,
+    width: ctx.format === "short" ? 1080 : 1920,
+    height: ctx.format === "short" ? 1920 : 1080,
     totalFrames: timeline.totalFrames,
     title: scenesFile.title,
     burnSubtitles: ctx.template.burnSubtitles,

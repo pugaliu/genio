@@ -91,6 +91,10 @@ export function applyThumbsToVideo(ctx: StepContext, data: ThumbnailsFile) {
 }
 
 export async function thumbnail(ctx: StepContext) {
+  if (ctx.format === "short") {
+    ctx.log("Shorts não usam thumbnail personalizada (o YouTube escolhe um quadro do vídeo). Etapa pulada.");
+    return;
+  }
   const prev = readThumbs(ctx.dir);
   if (prev && prev.options.length && prev.options.every((o) => exists(path.join(ctx.dir, o.file)))) {
     ctx.log("Thumbnails já prontas (retomando).");

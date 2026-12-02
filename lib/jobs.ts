@@ -8,6 +8,7 @@ import { getSetting, setSetting, SETTING_KEYS } from "./settings";
 import { getTemplate, VISUAL_STYLES, type VisualStyleId } from "./templates";
 
 import { STEP_LABELS, STEPS, type StepId } from "./steps";
+import type { VideoFormat } from "../remotion/types";
 
 export { STEP_LABELS, STEPS, type StepId };
 
@@ -40,6 +41,8 @@ export type Job = {
   attempts: number;
   targetMinutes: number | null;
   visualStyle: VisualStyleId | null;
+  format: VideoFormat; // "long" (16:9) ou "short" (vertical)
+  sourceJobId: number | null; // Short recortado deste vídeo longo
   videoPath: string | null;
   durationSec: number | null;
   createdAt: string;
@@ -66,6 +69,8 @@ type Row = {
   attempts: number;
   target_minutes: number | null;
   visual_style: VisualStyleId | null;
+  format: string | null;
+  source_job_id: number | null;
   video_path: string | null;
   duration_sec: number | null;
   created_at: string;
@@ -97,6 +102,8 @@ function fromRow(r: Row): Job {
     attempts: r.attempts,
     targetMinutes: r.target_minutes,
     visualStyle: r.visual_style,
+    format: r.format === "short" ? "short" : "long",
+    sourceJobId: r.source_job_id ?? null,
     videoPath: r.video_path,
     durationSec: r.duration_sec,
     createdAt: r.created_at,
@@ -135,18 +142,36 @@ export type CreateJobInput = {
   ideaId?: number | null;
   targetMinutes?: number | null;
   visualStyle?: VisualStyleId | null;
+  format?: VideoFormat;
+  sourceJobId?: number | null;
 };
 
 export function createJob(input: CreateJobInput): Job {
   if (!getTemplate(input.templateId)) throw new Error("Molde não encontrado.");
-  if (!input.topic?.trim() && !input.ideaId) throw new Error("Informe um tema ou escolha uma ideia.");
+  const format: VideoFormat = input.format === "short" ? "short" : "long";
+  if (!input.topic?.trim() && !input.ideaId && !input.sourceJobId) throw new Error("Informe um tema ou escolha uma ideia.");
+  if (input.sourceJobId) {
+    const src = getJob(input.sourceJobId);
+    if (!src || src.status !== "ready") throw new Error("O vídeo de origem precisa estar pronto para virar Short.");
+    if (src.format === "short") throw new Error("Esse vídeo já é um Short.");
+  }
+  if (format === "short" && input.targetMinutes != null && (input.targetMinutes < 0.25 || input.targetMinutes > 3))
+    throw new Error("Shorts: entre 15 segundos e 3 minutos.");
   if (input.visualStyle && !VISUAL_STYLES.some((s) => s.id === input.visualStyle)) throw new Error("Estilo visual inválido.");
   const db = getDb();
   const r = db
     .prepare(
-      `INSERT INTO jobs (idea_id, template_id, topic, target_minutes, visual_style, status) VALUES (?, ?, ?, ?, ?, 'queued')`,
+      `INSERT INTO jobs (idea_id, template_id, topic, target_minutes, visual_style, format, source_job_id, status) VALUES (?, ?, ?, ?, ?, ?, ?, 'queued')`,
     )
-    .run(input.ideaId ?? null, input.templateId, input.topic?.trim() || null, input.targetMinutes ?? null, input.visualStyle ?? null);
+    .run(
+      input.ideaId ?? null,
+      input.templateId,
+      input.topic?.trim() || null,
+      input.targetMinutes ?? (format === "short" ? 0.75 : null),
+      input.visualStyle ?? null,
+      format,
+      input.sourceJobId ?? null,
+    );
   const id = Number(r.lastInsertRowid);
   if (input.ideaId) db.prepare("UPDATE ideas SET status = 'queued' WHERE id = ?").run(input.ideaId);
   addJobLog(id, null, "info", "Adicionado à fila.");
@@ -324,7 +349,7 @@ export function queuedJobs(): Job[] {
 export function effectiveSettings(job: Job): { minutes: number; style: VisualStyleId } {
   const t = job.templateId ? getTemplate(job.templateId) : null;
   return {
-    minutes: job.targetMinutes ?? t?.targetMinutes ?? 10,
+    minutes: job.targetMinutes ?? (job.format === "short" ? 0.75 : (t?.targetMinutes ?? 10)),
     style: job.visualStyle ?? t?.visualStyle ?? "documentario",
   };
 }

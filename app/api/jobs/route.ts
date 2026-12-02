@@ -19,8 +19,9 @@ const Body = z.object({
   templateId: z.number().int().positive(),
   topic: z.string().trim().max(500).optional(),
   ideaId: z.number().int().positive().optional(),
-  targetMinutes: z.number().min(1).max(60).nullable().optional(),
+  targetMinutes: z.number().min(0.25).max(60).nullable().optional(),
   visualStyle: z.enum(VISUAL_STYLES.map((s) => s.id) as [string, ...string[]]).nullable().optional(),
+  format: z.enum(["long", "short"]).optional(),
 });
 
 export async function POST(request: Request) {
@@ -33,6 +34,7 @@ export async function POST(request: Request) {
       ideaId: body.data.ideaId,
       targetMinutes: body.data.targetMinutes ?? null,
       visualStyle: (body.data.visualStyle ?? null) as never,
+      format: body.data.format,
     });
     return Response.json({ job }, { status: 201 });
   } catch (e) {

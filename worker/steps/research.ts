@@ -5,6 +5,7 @@ import { runClaude } from "../../lib/claude";
 import { getDb } from "../../lib/db";
 import { LANGUAGES } from "../../lib/templates";
 import { exists, writeJson, type StepContext } from "../context";
+import { prepareClip } from "./clip";
 
 export const ResearchSchema = z.object({
   workingTitle: z.string().trim().min(3).max(150),
@@ -62,10 +63,56 @@ export async function research(ctx: StepContext) {
     ctx.log("Pesquisa já feita (retomando).");
     return;
   }
+  // Short recortado de um vídeo longo: escolhe o trecho (não pesquisa de novo)
+  if (ctx.job.sourceJobId) {
+    await prepareClip(ctx);
+    return;
+  }
   const t = ctx.template;
-  const n = chapterCount(ctx.minutes);
+  const short = ctx.format === "short";
+  const n = short ? 2 : chapterCount(ctx.minutes);
+  const duration = short ? `${Math.round(ctx.minutes * 60)} segundos (YouTube Short vertical)` : `${ctx.minutes} minutos`;
+
+  // Animação de palitinho = HISTÓRIA de ficção (sem web): enredo com começo, meio e fim
+  if (ctx.style === "palitinho") {
+    const prompt = [
+      "Você vai criar uma HISTÓRIA ORIGINAL (ficção) para uma animação de boneco de palito no YouTube.",
+      "O protagonista é sempre o mesmo: um boneco de palito com uma bandana vermelha (sem nome, a não ser que o pedido traga um).",
+      "",
+      "## Pedido",
+      describeSource(ctx),
+      "",
+      "## Canal",
+      `Nicho: ${t.niche || "histórias animadas"}`,
+      `Idioma: ${languageLabel(t.language)} (${t.language})`,
+      `Público: ${t.audience || "geral"}`,
+      `Duração-alvo: ${duration}`,
+      t.notes ? `Observações do dono: ${t.notes}` : "",
+      "",
+      "## O que fazer",
+      `1. Enredo com começo, meio e fim em exatamente ${n} partes (capítulos), com tensão crescente, viradas, humor leve e um final que fecha a história.`,
+      "2. O mundo é desenhado em código com estes cenários: quarto, casa, rua, cidade, mercado, telhado, floresta, estrada, abrigo, hospital, escola, praia.",
+      "   E estas ações do boneco: parado, andar, correr, fugir, esconder, espiar, lutar, pular, comer, dormir, acordar, assustado, comemorar, pensar, falar, procurar, barricar, cair, dirigir, acenar.",
+      "   Planeje a história para caber nisso (zumbis, objetos como taco, mochila, lanterna, comida, carro, rádio, tábuas, mapa, garrafa, chave).",
+      "3. Se a história se passa num dia, avance o relógio (manhã → tarde → noite) ao longo das partes.",
+      "",
+      "## Formato",
+      `- workingTitle (título chamativo), angle (a premissa em 1–2 frases), summary (a história resumida), chapters (title/goal/points = acontecimentos), em ${t.language}.`,
+      "- keyFacts: as 'regras' do mundo e os momentos-chave da história (fact) — source: \"roteiro original\".",
+      "- visualThemes: cenários usados, em inglês (ex.: 'city street', 'supermarket').",
+    ]
+      .filter((l) => l !== "")
+      .join("\n");
+    ctx.log(`Criando a história com o Claude (${n} partes)…`);
+    const r = await runClaude({ prompt, schema: ResearchSchema, purpose: "research", jobId: ctx.job.id, timeoutMs: 10 * 60_000 });
+    writeJson(out, r.data);
+    ctx.log(`Premissa: ${r.data.angle.slice(0, 200)} (${Math.round(r.durationMs / 1000)} s)`);
+    return;
+  }
+
   const prompt = [
     "Você vai pesquisar um tema para um vídeo do YouTube e definir um ângulo ORIGINAL.",
+    short ? "É um YouTube SHORT (vertical, curto): UMA ideia forte, um fato surpreendente ou uma curiosidade que se explica em poucos segundos." : "",
     "",
     "## Fonte da ideia",
     describeSource(ctx),
@@ -75,7 +122,7 @@ export async function research(ctx: StepContext) {
     `Idioma do vídeo: ${languageLabel(t.language)} (${t.language})`,
     `Público: ${t.audience || "(não informado)"}`,
     `Objetivo do canal: ${t.goal || "(não informado)"}`,
-    `Duração-alvo: ${ctx.minutes} minutos`,
+    `Duração-alvo: ${duration}`,
     t.notes ? `Observações do dono: ${t.notes}` : "",
     "",
     "## O que fazer",

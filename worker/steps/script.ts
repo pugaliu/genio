@@ -5,7 +5,16 @@ import path from "node:path";
 import { z } from "zod";
 import { runClaude } from "../../lib/claude";
 import { updateJob } from "../../lib/jobs";
-import { VISUAL_TYPES, type Scene, type ScenesFile } from "../../remotion/types";
+import {
+  STICK_ACTIONS,
+  STICK_MOODS,
+  STICK_PROPS,
+  STICK_SETTINGS,
+  STICK_TIMES,
+  VISUAL_TYPES,
+  type Scene,
+  type ScenesFile,
+} from "../../remotion/types";
 import { exists, readJson, writeJson, type StepContext } from "../context";
 import { languageLabel, type Research } from "./research";
 
@@ -26,6 +35,18 @@ const SceneOutSchema = z.object({
     statValue: opt(40),
     statLabel: opt(160),
     place: opt(120),
+    stick: z
+      .object({
+        setting: z.enum(STICK_SETTINGS),
+        action: z.enum(STICK_ACTIONS),
+        time: z.enum(STICK_TIMES),
+        zombies: z.number().int().min(0).max(6),
+        props: z.array(z.enum(STICK_PROPS)).max(4),
+        mood: z.enum(STICK_MOODS),
+        say: opt(48),
+        clock: z.string().trim().regex(/^\d{2}:\d{2}$/).optional(),
+      })
+      .optional(),
   }),
 });
 
@@ -69,6 +90,23 @@ export function planBlocks(n: number, minutes: number): number[][] {
 }
 
 function styleGuidance(style: string): string {
+  if (style === "palitinho")
+    return [
+      "Estilo visual: ANIMAÇÃO DE PALITINHO desenhada em código. TODAS as cenas são type \"stick\" e têm o campo stick:",
+      `- setting (cenário): ${STICK_SETTINGS.join(", ")}.`,
+      `- action (o que o boneco faz NESSA cena): ${STICK_ACTIONS.join(", ")}.`,
+      `- time (luz do dia): ${STICK_TIMES.join(", ")} — avance conforme a história; clock "HH:MM" coerente (ex.: 07:30) para o relógio na tela.`,
+      "- zombies: 0 a 6 zumbis na cena (eles andam devagar até o boneco; em 'fugir' eles perseguem; em 'lutar' um está colado nele).",
+      `- props: até 4 objetos (${STICK_PROPS.join(", ")}); ex.: taco aparece na mão, mochila nas costas, lanterna com feixe de luz à noite, carro no cenário ou dirigindo.`,
+      `- mood (clima da cena): ${STICK_MOODS.join(", ")} (pânico treme a câmera, triste tem chuva, triunfo tem confete).`,
+      "- say: OPCIONAL, uma fala curtíssima do boneco num balão (até 40 caracteres, ex.: 'Ah, não…'). Use em ~1 de cada 3 cenas, nunca repetindo a narração.",
+      "- Varie as ações e cenários: a animação fica viva quando cada cena mostra algo diferente acontecendo, coerente com a narração.",
+      "- searchTerms: use ['stick figure'] (não há fotos neste estilo).",
+    ].join("\n");
+  if (style === "colagem" || style === "popup")
+    return `Estilo visual: ${style === "colagem" ? "colagem/scrapbook (fotos polaroide, recortes, post-its)" : "livro pop-up (ilustração que levanta da página)"}. Use stock_image em ~60% das cenas; text_card, list, quote e stat para dar ritmo.`;
+  if (style === "pixel")
+    return "Estilo visual: pixel art / videogame 8-bit (fotos pixeladas, caixas de diálogo). Use stock_image em ~50% das cenas; text_card, list (vira menu) e stat (vira barra de energia) com frequência.";
   if (style === "keynote")
     return "Estilo visual: slides limpos. Use bastante list, stat e text_card (títulos curtos e fortes), com stock_image em ~40% das cenas.";
   if (style === "terminal")
@@ -93,8 +131,11 @@ export async function script(ctx: StepContext) {
   const partsDir = path.join(ctx.dir, "script-parts");
   fs.mkdirSync(partsDir, { recursive: true });
 
-  const cta = t.scriptRules.subscribeCta ? momentPlacement(t.scriptRules.subscribeCtaMoment || "após o 1º capítulo", n) : null;
-  const product = t.productName && t.productPitch ? momentPlacement(t.productMoment || "no final do vídeo", n) : null;
+  const story = ctx.style === "palitinho";
+  const short = ctx.format === "short";
+  const seconds = Math.round(ctx.minutes * 60);
+  const cta = !short && t.scriptRules.subscribeCta ? momentPlacement(t.scriptRules.subscribeCtaMoment || "após o 1º capítulo", n) : null;
+  const product = !short && t.productName && t.productPitch ? momentPlacement(t.productMoment || "no final do vídeo", n) : null;
 
   ctx.log(`Roteiro: ${n} capítulos, ~${totalWords} palavras (${wpm} palavras/min), em ${blocks.length} bloco(s).`);
 
@@ -121,10 +162,14 @@ export async function script(ctx: StepContext) {
     }
 
     const prompt = [
-      `Escreva o roteiro de narração de um vídeo do YouTube, em ${languageLabel(t.language)} (${t.language}).`,
+      story
+        ? `Escreva a narração de uma HISTÓRIA ANIMADA (boneco de palito) para o YouTube, em ${languageLabel(t.language)} (${t.language}).`
+        : short
+          ? `Escreva o roteiro de um YouTube SHORT vertical de ~${seconds} segundos, em ${languageLabel(t.language)} (${t.language}).`
+          : `Escreva o roteiro de narração de um vídeo do YouTube, em ${languageLabel(t.language)} (${t.language}).`,
       blocks.length > 1 ? `Este é o BLOCO ${b + 1} de ${blocks.length}: escreva SOMENTE os capítulos ${chapters.map((c) => c + 1).join(", ")} (de ${n}).` : "",
       "",
-      "## Pesquisa (use estes fatos; não invente números)",
+      story ? "## História (siga este enredo; pode criar detalhes, diálogos e piadas)" : "## Pesquisa (use estes fatos; não invente números)",
       `Título provisório: ${research.workingTitle}`,
       `Ângulo: ${research.angle}`,
       `Resumo: ${research.summary}`,
@@ -150,21 +195,30 @@ export async function script(ctx: StepContext) {
       prevScenes.length ? `\nO bloco anterior terminou assim (continue naturalmente, sem repetir):\n${prevScenes.map((s) => `“${s.narration}”`).join("\n")}` : "",
       "",
       "## Tamanho",
-      `Cada capítulo: cerca de ${wordsPerChapter} palavras de narração no total (somando as cenas). Isso é importante: o vídeo precisa ter ~${ctx.minutes} min.`,
-      "Cada cena: 15 a 45 palavras (uma ideia por cena, ~6 a 18 segundos).",
+      short
+        ? `O Short INTEIRO: cerca de ${totalWords} palavras (~${seconds} s). Cada cena: 6 a 16 palavras (~3 a 6 segundos), ritmo rápido.`
+        : `Cada capítulo: cerca de ${wordsPerChapter} palavras de narração no total (somando as cenas). Isso é importante: o vídeo precisa ter ~${ctx.minutes} min.`,
+      short ? "" : story ? "Cada cena: 10 a 30 palavras (um acontecimento por cena, ~4 a 10 segundos)." : "Cada cena: 15 a 45 palavras (uma ideia por cena, ~6 a 18 segundos).",
+      short ? "- SHORT: a primeira frase é o gancho (prende em 1–2 segundos, sem 'olá'); uma ideia só; termina com virada ou frase de impacto que dá vontade de rever." : "",
       "",
       "## Narração (vai para uma voz sintética)",
       "- Texto corrido e falado, frases curtas e claras. Sem emojis, sem markdown, sem rubricas como [música] ou (pausa).",
       "- Não leia URLs. Números escritos de forma natural.",
-      "- Não copie roteiros de outros canais. Tom humano, curioso, com transições entre as ideias.",
+      story
+        ? "- Narrador em 3ª pessoa contando a história com humor e tensão (como um bom contador de histórias); cada cena é um acontecimento visível."
+        : "- Não copie roteiros de outros canais. Tom humano, curioso, com transições entre as ideias.",
       "",
       "## Visual de cada cena",
       styleGuidance(ctx.style),
-      "- type: stock_image (foto que ilustra), text_card (frase/título curto na tela → heading), quote (citação real → quoteText + quoteAuthor),",
-      "  list (2 a 5 itens curtos → heading + items), stat (número em destaque → statValue + statLabel), map (lugar → place + heading).",
-      "- searchTerms: SEMPRE 2 ou 3 buscas curtas em INGLÊS (2 a 4 palavras, coisas concretas e fotografáveis) para achar uma imagem de fundo",
-      "  em bancos de imagens livres (Wikimedia Commons/Openverse). Ex.: 'medieval castle ruins', 'honey bee flower'. Evite termos abstratos.",
-      "- heading/items/quoteText/statLabel/place no idioma do vídeo, curtos (cabem na tela).",
+      ...(story
+        ? []
+        : [
+            "- type: stock_image (foto que ilustra), text_card (frase/título curto na tela → heading), quote (citação real → quoteText + quoteAuthor),",
+            "  list (2 a 5 itens curtos → heading + items), stat (número em destaque → statValue + statLabel), map (lugar → place + heading).",
+            "- searchTerms: SEMPRE 2 ou 3 buscas curtas em INGLÊS (2 a 4 palavras, coisas concretas e fotografáveis) para achar uma imagem de fundo",
+            "  em bancos de imagens livres (Wikimedia Commons/Openverse). Ex.: 'medieval castle ruins', 'honey bee flower'. Evite termos abstratos.",
+            "- heading/items/quoteText/statLabel/place no idioma do vídeo, curtos (cabem na tela).",
+          ]),
       "",
       `Devolva: title (um bom título para o vídeo, no idioma do vídeo) e chapters (${chapters.length}, na ordem, cada um com title e scenes).`,
     ]
@@ -199,7 +253,8 @@ export async function script(ctx: StepContext) {
           chapterIndex: ci,
           chapterTitle: c.title,
           narration: s.narration.replace(/\s+/g, " ").trim(),
-          visual: s.visual,
+          // história animada: a cena com "stick" é sempre do tipo stick
+          visual: story && s.visual.stick ? { ...s.visual, type: "stick" } : s.visual,
         });
       }
     }
