@@ -55,14 +55,17 @@ FASE 5 CONCLUIDA — pipeline completo (pesquisa, roteiro em capítulos, voz, im
 
 FASE 6 CONCLUIDA — thumbnails (3 opções por vídeo, 4 layouts, renderStill) e metadados (3 títulos, descrição com capítulos, link do produto, créditos das imagens e hashtags, tags) gerados pelo worker e tudo editável na aba Upload (inclui trocar imagem/texto da thumbnail, enviar imagem própria e remontar a descrição sem Claude). Pendente: nada exige ação do dono; o agendamento/envio pelo Chrome fica para a Fase 7. Limitação conhecida: o Claude escolhe a imagem da thumbnail pelo nome do arquivo (não vê a foto), então vale conferir e trocar na aba Upload se precisar.
 
-## Fase 7 — Upload pelo navegador (01/12/2026, em andamento)
+## Fase 7 — Upload pelo navegador (01/12/2026)
 
 - `playwright-core` (usa o Google Chrome instalado, não baixa navegador). Config verifica Chrome e Playwright.
 - Config → **Canais do YouTube**: um perfil de Chrome por canal em `data/browser-profiles/<slug>/`. **Conectar canal** abre um Chrome NORMAL (sem automação, porque o Google costuma recusar login em navegador automatizado) no Studio; o dono faz login, escolhe o canal e fecha a janela; o Gênio guarda o ID (pela URL do Studio) e o nome (página pública do canal). Opção "Revisar antes de agendar" por canal (ligada por padrão).
 - Upload (`lib/studio/upload.ts`, processo separado `scripts/studio.ts`, um por vez): Playwright com o perfil do canal → confere o ID do canal no Studio (canal errado = para sem enviar) → Criar → Enviar vídeos → título → miniatura → descrição → não é para crianças → Mostrar mais (tags, conteúdo alterado/sintético do molde) → Avançar ×3 → visibilidade (Agendar com data/hora no formato do Studio, ou Privado/Não listado/Público) → espera o envio a 100% → no modo revisão espera o dono clicar no botão final. Screenshots + árvore de acessibilidade em `data/logs/upload/<id>-video<id>/`; erro = "precisa de atenção" sem repetir; aviso de limite diário = canal parado até o dia seguinte. Seletores (pt e en) em `lib/studio/selectors.ts`.
 - Aba Upload: painel de envio por vídeo (canal, visibilidade, data/hora), progresso ao vivo, aba **Agendados** por canal.
 - Testado de verdade: canal de teste conectado ("Espantalho Assustado"); vídeo curto (1:52) enviado como **Privado** em modo revisão → https://youtu.be/-xesjSWITv4. Ajustes feitos com os screenshots: o atalho de URL do diálogo de envio não funciona mais (usa Criar → Enviar vídeos), texto da descrição em pt ("Fale sobre seu vídeo…"), nome do botão "Mostrar mais" ("Exibir configurações avançadas").
-- Falta: confirmar tags e conteúdo sintético depois do ajuste do "Mostrar mais" e testar um **agendamento** (data/hora).
+- Miniatura pelo botão "Enviar arquivo" da seção Miniatura (precisa do telefone do canal verificado em youtube.com/verify); conferida pelo "Miniatura enviada".
+- Teste final: vídeo curto (2:16) **agendado** para 02/12/2026 10:00 em modo revisão, com miniatura, título, descrição, não é para crianças, conteúdo sintético "não" e 21 tags → https://youtu.be/JOAGv8vqb-I. Também enviado como privado com tudo preenchido: https://youtu.be/eMkZrFLyfkk.
+
+FASE 7 CONCLUIDA — Conectar canal (Chrome normal, login do dono), conferência do canal, upload e agendamento no YouTube Studio com "Revisar antes de agendar", screenshots e paradas seguras, testado num canal de teste. Pendente para depois: desligar a revisão e fazer a fila de upload agendar sozinha (segundo prompt da Fase 7 no PLANO).
 
  (01/12/2026)
 

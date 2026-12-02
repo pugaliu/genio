@@ -1,6 +1,7 @@
 # Pendências que dependem do dono
 
-- **Moldes → canal (Fase 4):** o campo “Canal do YouTube” do molde já existe, mas só terá opções depois do botão “Conectar canal” (Fase 7), em que você faz o login no Chrome. Até lá, crie os moldes “sem canal” e ligue depois.
+- **Moldes → canal (Fase 4/7):** agora que existe o “Conectar canal”, edite cada molde e escolha o canal dele (campo “Canal do YouTube”). Assim a aba Upload já sugere o canal certo.
+- **Canal de teste (Fase 7):** as tentativas de teste deixaram rascunhos privados repetidos no canal “Espantalho Assustado”; apague em Studio → Conteúdo se quiser.
 - **Música de fundo (Fase 5):** a pasta `assets/music/` está vazia. Baixe algumas faixas da Biblioteca de Áudio do YouTube (YouTube Studio → menu da esquerda “Biblioteca de áudio” → filtre por “Sem atribuição necessária” → botão de download) e coloque os MP3 em `assets/music/` (ou escolha outra pasta na Config). Sem música, os vídeos saem só com a narração. Nos testes usei um tom de teste gerado pelo FFmpeg, só para conferir a mixagem e o ducking.
 - **Imagens melhores (opcional, Fase 5):** com uma chave grátis do Pexels (pexels.com/api) e/ou do Pixabay (pixabay.com/api/docs), o Gênio acha fotos mais bonitas; sem chave ele usa só Wikimedia Commons e Openverse. Cole as chaves na Config.
 - **Worker (Fase 5):** para produzir, deixe o worker ligado (`npm run worker` num terminal) e clique em “Produzir tudo” na aba Produção. O que ele faz fica também em `data/logs/worker.log`. Se você mudar algo nos estilos do Remotion, ele refaz o bundle sozinho no próximo render.
@@ -14,4 +15,4 @@
   - Se o PC reiniciar no meio da noite: abra um PowerShell na pasta e rode `npm run worker` — a noite continua de onde parou (o job em andamento retoma da etapa em que estava).
   - Opcional: marque “Não começar vídeo novo depois das HH:MM” para o PC estar livre de manhã (o vídeo em andamento termina).
   - De manhã, o **resumo** aparece no topo da aba Produção (e um ☀️ ao lado do nome da aba). Também fica salvo em `data/logs/noite/`.
-  - O upload/agendamento no YouTube **não** faz parte da noite (as Fases 7 e 8 — Chrome/Studio — ainda não foram construídas).
+  - O upload/agendamento no YouTube **não** faz parte da noite (é feito na aba Upload, um vídeo por vez).
