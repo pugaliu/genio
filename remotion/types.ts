@@ -1,6 +1,6 @@
 // Tipos compartilhados entre o worker (Node) e o Remotion (navegador). Sem imports de Node aqui.
 
-export const VISUAL_TYPES = ["stock_image", "text_card", "quote", "list", "stat", "map"] as const;
+export const VISUAL_TYPES = ["stock_image", "text_card", "quote", "list", "stat", "map", "stick"] as const;
 export type VisualType = (typeof VISUAL_TYPES)[number];
 
 /** O que a cena mostra (vem do roteiro). Campos de texto já no idioma do vídeo. */
@@ -14,6 +14,27 @@ export type SceneVisual = {
   statValue?: string; // stat: "97%", "1.200 km"
   statLabel?: string; // stat: o que o número significa
   place?: string; // map: nome do lugar
+  stick?: StickScene; // stick: cena de animação de palitinho (estilo "palitinho")
+};
+
+// ───────────────────────── animação de palitinho ─────────────────────────
+export const STICK_SETTINGS = ["quarto", "casa", "rua", "cidade", "mercado", "telhado", "floresta", "estrada", "abrigo", "hospital", "escola", "praia"] as const;
+export const STICK_ACTIONS = [
+  "parado", "andar", "correr", "fugir", "esconder", "espiar", "lutar", "pular", "comer", "dormir", "acordar",
+  "assustado", "comemorar", "pensar", "falar", "procurar", "barricar", "cair", "dirigir", "acenar",
+] as const;
+export const STICK_TIMES = ["amanhecer", "manha", "tarde", "entardecer", "noite"] as const;
+export const STICK_PROPS = ["taco", "mochila", "lanterna", "comida", "carro", "radio", "tabuas", "mapa", "garrafa", "chave"] as const;
+export const STICK_MOODS = ["calmo", "tenso", "panico", "alivio", "triunfo", "triste", "engracado"] as const;
+export type StickScene = {
+  setting: (typeof STICK_SETTINGS)[number];
+  action: (typeof STICK_ACTIONS)[number];
+  time: (typeof STICK_TIMES)[number];
+  zombies: number; // 0 a 6 zumbis na cena
+  props: (typeof STICK_PROPS)[number][]; // objetos que aparecem (com o boneco ou no cenário)
+  mood: (typeof STICK_MOODS)[number];
+  say?: string; // fala curta do boneco num balão (até ~40 caracteres)
+  clock?: string; // relógio da história, ex.: "07:30"
 };
 
 /** Uma cena do scenes.json */
@@ -34,7 +55,8 @@ export type ScenesFile = {
 
 export type Caption = { start: number; end: number; text: string }; // segundos, absolutos
 
-export type StyleId = "documentario" | "keynote" | "terminal";
+export type StyleId = "documentario" | "keynote" | "terminal" | "colagem" | "pixel" | "popup" | "palitinho";
+export type VideoFormat = "long" | "short";
 
 /** Cena pronta para render (tempos em frames, imagem já baixada). */
 export type RenderScene = {
@@ -54,6 +76,7 @@ export type RenderScene = {
 
 export type VideoProps = {
   style: StyleId;
+  format?: VideoFormat; // "short" = vertical 1080x1920, legendas grandes no centro
   fps: number;
   width: number;
   height: number;

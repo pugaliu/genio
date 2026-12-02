@@ -1,14 +1,19 @@
 // Composições do Gênio. "Main" = o vídeo (as props vêm do worker: data/jobs/<id>/props.json).
 import React from "react";
 import { AbsoluteFill, Composition, Sequence } from "remotion";
-import { FadeIn } from "./common";
+import { loadFont as loadBaloo } from "@remotion/google-fonts/Baloo2";
+import { FadeIn, ShortCaptions, VerticalFrame } from "./common";
 import { STYLES } from "./styles";
 import { sampleThumbnail, Thumbnail } from "./thumbnail/Thumbnail";
 import { FADE_FRAMES, type VideoProps } from "./types";
 
+loadBaloo("normal", { weights: ["800"], subsets: ["latin", "latin-ext"] });
+
 export const Video: React.FC<VideoProps> = (props) => {
   const style = STYLES[props.style] ?? STYLES.documentario;
   const last = props.scenes.length - 1;
+  const short = props.format === "short" || props.height > props.width;
+  const framed = short && !style.nativeVertical;
   return (
     <AbsoluteFill style={{ background: style.background }}>
       {props.scenes.map((s, i) => (
@@ -20,11 +25,21 @@ export const Video: React.FC<VideoProps> = (props) => {
           name={`${s.id} ${s.visual.type}`}
         >
           <FadeIn frames={i === 0 ? 0 : FADE_FRAMES} slide={style.slide}>
-            <style.Scene scene={s} video={props} />
+            {framed ? (
+              <VerticalFrame scene={s} background={style.background}>
+                <style.Scene scene={s} video={props} />
+              </VerticalFrame>
+            ) : (
+              <style.Scene scene={s} video={props} />
+            )}
           </FadeIn>
         </Sequence>
       ))}
-      {props.burnSubtitles && <style.Captions captions={props.captions} />}
+      {short ? (
+        <ShortCaptions captions={props.captions} font={style.shortFont} accent={style.accent} y={style.shortCaptionY} />
+      ) : (
+        props.burnSubtitles && <style.Captions captions={props.captions} />
+      )}
     </AbsoluteFill>
   );
 };

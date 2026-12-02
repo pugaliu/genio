@@ -1,7 +1,7 @@
 // Estilo "documentário": imagens com Ken Burns, transições suaves, textos elegantes e legenda embaixo.
 import React from "react";
 import { AbsoluteFill, interpolate, useCurrentFrame } from "remotion";
-import { BlurBackground, Captions, countUp, fitFont, KenBurns, SANS, SERIF, useAppear } from "../common";
+import { BlurBackground, Captions, countUp, fitFont, KenBurns, SANS, SERIF, useAppear, useLayout } from "../common";
 import type { RenderScene, VideoProps } from "../types";
 import type { StyleDef } from "./index";
 
@@ -9,14 +9,15 @@ const shadow = "0 4px 30px rgba(0,0,0,0.6)";
 
 const ChapterTitle: React.FC<{ scene: RenderScene }> = ({ scene }) => {
   const frame = useCurrentFrame();
+  const { vertical } = useLayout();
   const show = interpolate(frame, [10, 28, 120, 140], [0, 1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   if (!scene.isChapterStart || show <= 0) return null;
   return (
     <div
       style={{
         position: "absolute",
-        left: 110,
-        top: 90,
+        left: vertical ? 70 : 110,
+        top: vertical ? 200 : 90,
         opacity: show,
         transform: `translateX(${(1 - show) * -30}px)`,
         padding: "22px 40px 26px 30px",
@@ -29,7 +30,7 @@ const ChapterTitle: React.FC<{ scene: RenderScene }> = ({ scene }) => {
     >
       <div style={{ fontSize: 28, letterSpacing: 8, textTransform: "uppercase", opacity: 0.85 }}>Capítulo {scene.chapterIndex + 1}</div>
       <div style={{ width: 90, height: 4, background: "#e8b04a", margin: "16px 0 18px" }} />
-      <div style={{ fontFamily: SERIF, fontSize: 64, fontWeight: 600, maxWidth: 1300, lineHeight: 1.1 }}>{scene.chapterTitle}</div>
+      <div style={{ fontFamily: SERIF, fontSize: vertical ? 60 : 64, fontWeight: 600, maxWidth: vertical ? 880 : 1300, lineHeight: 1.1 }}>{scene.chapterTitle}</div>
     </div>
   );
 };
@@ -47,8 +48,9 @@ const TextCard: React.FC<{ scene: RenderScene }> = ({ scene }) => {
   const text = scene.visual.heading || scene.chapterTitle;
   const a = useAppear(8);
   const bar = useAppear(20);
+  const { pad } = useLayout();
   return (
-    <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", padding: 160 }}>
+    <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", padding: pad }}>
       <div style={{ ...a, fontFamily: SERIF, color: "white", fontSize: fitFont(text, 110, 56, 40), textAlign: "center", lineHeight: 1.15, textShadow: shadow }}>
         {text}
       </div>
@@ -62,8 +64,9 @@ const Quote: React.FC<{ scene: RenderScene }> = ({ scene }) => {
   const a0 = useAppear(0);
   const a1 = useAppear(8);
   const a2 = useAppear(26);
+  const { vertical } = useLayout();
   return (
-    <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", padding: "0 220px" }}>
+    <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", padding: vertical ? "0 70px 300px" : "0 220px" }}>
       <div style={{ ...a0, fontFamily: SERIF, color: "#e8b04a", fontSize: 220, lineHeight: 0.6, height: 110 }}>“</div>
       <div style={{ ...a1, fontFamily: SERIF, fontStyle: "italic", color: "white", fontSize: fitFont(text, 72, 40, 90), textAlign: "center", lineHeight: 1.3, textShadow: shadow }}>
         {text}
@@ -88,8 +91,9 @@ const List: React.FC<{ scene: RenderScene }> = ({ scene }) => {
   const items = (scene.visual.items ?? []).slice(0, 6);
   const spread = Math.max(10, Math.floor((scene.speechFrames * 0.7) / Math.max(1, items.length)));
   const head = useAppear(0);
+  const { vertical } = useLayout();
   return (
-    <AbsoluteFill style={{ justifyContent: "center", padding: "0 200px" }}>
+    <AbsoluteFill style={{ justifyContent: "center", padding: vertical ? "0 70px 300px" : "0 200px" }}>
       {scene.visual.heading && (
         <div style={{ ...head, fontFamily: SERIF, color: "white", fontSize: 76, marginBottom: 50, textShadow: shadow }}>{scene.visual.heading}</div>
       )}
@@ -106,8 +110,9 @@ const Stat: React.FC<{ scene: RenderScene }> = ({ scene }) => {
   const value = scene.visual.statValue || "";
   const a0 = useAppear(0);
   const a1 = useAppear(20);
+  const { pad } = useLayout();
   return (
-    <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", padding: 150 }}>
+    <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", padding: pad }}>
       <div style={{ ...a0, fontFamily: SERIF, fontWeight: 700, color: "#e8b04a", fontSize: fitFont(value, 260, 120, 6), textShadow: shadow }}>
         {countUp(value, p)}
       </div>
@@ -123,9 +128,10 @@ const Stat: React.FC<{ scene: RenderScene }> = ({ scene }) => {
 const MapLabel: React.FC<{ scene: RenderScene }> = ({ scene }) => {
   const place = scene.visual.place || scene.visual.heading;
   const a = useAppear(14);
+  const { vertical } = useLayout();
   if (!place) return null;
   return (
-    <div style={{ ...a, position: "absolute", left: 110, bottom: 200, display: "flex", alignItems: "center", gap: 22 }}>
+    <div style={{ ...a, position: "absolute", left: vertical ? 50 : 110, bottom: vertical ? 300 : 200, display: "flex", alignItems: "center", gap: 22 }}>
       <svg width="54" height="72" viewBox="0 0 24 32">
         <path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20C24 5.4 18.6 0 12 0z" fill="#e8b04a" />
         <circle cx="12" cy="12" r="5" fill="#1a1a1a" />
@@ -188,6 +194,7 @@ const CaptionBox: React.FC<{ text: string }> = ({ text }) => (
 
 export const documentario: StyleDef = {
   background: "#0b0c10",
+  nativeVertical: true,
   Scene,
   Captions: ({ captions }) => <Captions captions={captions} render={(t) => <CaptionBox text={t} />} />,
 };

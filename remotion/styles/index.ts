@@ -2,8 +2,12 @@
 // mude o visual e adicione aqui (e em VISUAL_STYLES, em lib/templateSchema.ts).
 import type React from "react";
 import type { Caption, RenderScene, StyleId, VideoProps } from "../types";
+import { colagem } from "./colagem";
 import { documentario } from "./documentario";
 import { keynote } from "./keynote";
+import { palitinho } from "./palitinho";
+import { pixel } from "./pixel";
+import { popup } from "./popup";
 import { terminal } from "./terminal";
 
 export type StyleDef = {
@@ -14,6 +18,13 @@ export type StyleDef = {
   Captions: React.FC<{ captions: Caption[] }>;
   /** Deslocamento lateral na transição (0 = só fade). */
   slide?: number;
+  /** Desenha direto na tela vertical (Shorts). Se não, a cena 16:9 é encaixada no meio com fundo desfocado. */
+  nativeVertical?: boolean;
+  /** Fonte e cor de destaque das legendas grandes dos Shorts. */
+  shortFont?: string;
+  accent?: string;
+  /** Altura (0–1) das legendas grandes nos Shorts (padrão 0,66). */
+  shortCaptionY?: number;
 };
 
-export const STYLES: Record<StyleId, StyleDef> = { documentario, keynote, terminal };
+export const STYLES: Record<StyleId, StyleDef> = { documentario, keynote, terminal, colagem, pixel, popup, palitinho };

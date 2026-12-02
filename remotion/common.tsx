@@ -114,3 +114,86 @@ export function countUp(value: string, progress: number): string {
   } else if (raw.includes(",")) s = s.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   return `${m[1]}${progress >= 1 ? raw : s}${m[3]}`;
 }
+
+// ───────────────────────── vertical (Shorts) ─────────────────────────
+
+/** Formato da composição: vertical (Short 1080x1920) ou horizontal (1920x1080). */
+export function useLayout() {
+  const { width, height } = useVideoConfig();
+  const vertical = height > width;
+  return { vertical, width, height, pad: vertical ? 64 : 160 };
+}
+
+/**
+ * Encaixa uma cena desenhada para 16:9 dentro do vídeo vertical: o quadro 1920x1080 fica no meio (reduzido à largura)
+ * e o resto da tela recebe a imagem da cena desfocada. Usado pelos estilos que não têm layout vertical próprio.
+ */
+export const VerticalFrame: React.FC<{ scene: RenderScene; background: string; children: React.ReactNode }> = ({ scene, background, children }) => {
+  const { width, height } = useVideoConfig();
+  const k = width / 1920;
+  return (
+    <AbsoluteFill style={{ background }}>
+      {scene.blurUrl ? (
+        <Img src={scene.blurUrl} delayRenderTimeoutInMilliseconds={120_000} style={{ width: "100%", height: "100%", objectFit: "cover", transform: "scale(1.15)", filter: "brightness(0.55)" }} />
+      ) : null}
+      <div
+        style={{
+          position: "absolute",
+          left: 0,
+          top: (height - 1080 * k) / 2 - 120,
+          width: 1920,
+          height: 1080,
+          transform: `scale(${k})`,
+          transformOrigin: "top left",
+          overflow: "hidden",
+          borderRadius: 24 / k,
+          boxShadow: "0 30px 80px rgba(0,0,0,0.6)",
+        }}
+      >
+        {children}
+      </div>
+    </AbsoluteFill>
+  );
+};
+
+/** Legenda de Short: 2 linhas grandes no centro, palavras grossas com contorno, entrando com um "pop". */
+export const ShortCaptions: React.FC<{ captions: Caption[]; font?: string; accent?: string; y?: number }> = ({ captions, font, accent = "#ffd400", y = 0.66 }) => {
+  const frame = useCurrentFrame();
+  const { fps, height } = useVideoConfig();
+  const t = frame / fps;
+  const c = captionAt(captions, t);
+  if (!c) return null;
+  const since = (t - c.start) * fps;
+  const pop = interpolate(since, [0, 5, 9], [0.82, 1.06, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const words = c.text.split(/\s+/);
+  // destaca a palavra "da vez" (estimativa pelo tempo dentro do bloco)
+  const cur = Math.min(words.length - 1, Math.floor(((t - c.start) / Math.max(0.2, c.end - c.start)) * words.length));
+  return (
+    <AbsoluteFill style={{ justifyContent: "flex-start", alignItems: "center", paddingTop: Math.round(height * y) }}>
+      <div
+        style={{
+          transform: `scale(${pop})`,
+          maxWidth: 960,
+          textAlign: "center",
+          fontFamily: font ?? '"Baloo 2", "Segoe UI Black", Impact, sans-serif',
+          fontWeight: 800,
+          fontSize: fitFont(c.text, 92, 62, 22),
+          lineHeight: 1.08,
+          color: "white",
+          textTransform: "uppercase",
+          letterSpacing: 1,
+          WebkitTextStroke: "12px black",
+          paintOrder: "stroke fill",
+          textShadow: "0 8px 0 rgba(0,0,0,0.35)",
+        }}
+      >
+        {words.map((w, i) => (
+          <span key={i} style={{ color: i === cur ? accent : "white" }}>
+            {w}
+            {i < words.length - 1 ? " " : ""}
+          </span>
+        ))}
+      </div>
+    </AbsoluteFill>
+  );
+};
