@@ -196,7 +196,7 @@ export async function script(ctx: StepContext) {
       "",
       "## Tamanho",
       short
-        ? `O Short INTEIRO: cerca de ${totalWords} palavras (~${seconds} s). Cada cena: 6 a 16 palavras (~3 a 6 segundos), ritmo rápido.`
+        ? `O Short INTEIRO: NO MÁXIMO ${totalWords} palavras (~${seconds} s), em ${Math.max(4, Math.round(seconds / 6))} a ${Math.max(5, Math.round(seconds / 4.5))} cenas. Cada cena: 6 a 14 palavras (~3 a 5 segundos), ritmo rápido. Passar do tamanho estraga o Short.`
         : `Cada capítulo: cerca de ${wordsPerChapter} palavras de narração no total (somando as cenas). Isso é importante: o vídeo precisa ter ~${ctx.minutes} min.`,
       short ? "" : story ? "Cada cena: 10 a 30 palavras (um acontecimento por cena, ~4 a 10 segundos)." : "Cada cena: 15 a 45 palavras (uma ideia por cena, ~6 a 18 segundos).",
       short ? "- SHORT: a primeira frase é o gancho (prende em 1–2 segundos, sem 'olá'); uma ideia só; termina com virada ou frase de impacto que dá vontade de rever." : "",
@@ -226,14 +226,26 @@ export async function script(ctx: StepContext) {
       .join("\n");
 
     ctx.log(`Escrevendo bloco ${b + 1}/${blocks.length} (capítulos ${chapters.map((c) => c + 1).join(", ")})…`);
-    const r = await runClaude({
+    let r = await runClaude({
       prompt,
       schema: blockSchema(chapters.length),
       purpose: "script",
       jobId: ctx.job.id,
       timeoutMs: 15 * 60_000,
     });
-    const words = r.data.chapters.reduce((a, c) => a + c.scenes.reduce((x, s) => x + countWords(s.narration), 0), 0);
+    const countBlock = (d: BlockOut) => d.chapters.reduce((a, c) => a + c.scenes.reduce((x, s) => x + countWords(s.narration), 0), 0);
+    // Short passou muito do tamanho: pede UMA versão mais curta (o Short precisa caber no tempo)
+    if (short && countBlock(r.data) > totalWords * 1.25) {
+      ctx.log(`Short ficou com ${countBlock(r.data)} palavras (alvo ~${totalWords}); pedindo uma versão mais curta…`, "warn");
+      r = await runClaude({
+        prompt: `${prompt}\n\nATENÇÃO: uma versão anterior saiu com ${countBlock(r.data)} palavras e ${r.data.chapters.reduce((a, c) => a + c.scenes.length, 0)} cenas — LONGA DEMAIS. Escreva no MÁXIMO ${totalWords} palavras no total, em no máximo ${Math.max(4, Math.round(seconds / 5))} cenas. Mantenha o gancho e o final forte; corte o resto.`,
+        schema: blockSchema(chapters.length),
+        purpose: "script",
+        jobId: ctx.job.id,
+        timeoutMs: 15 * 60_000,
+      });
+    }
+    const words = countBlock(r.data);
     ctx.log(`Bloco ${b + 1}: ${r.data.chapters.reduce((a, c) => a + c.scenes.length, 0)} cenas, ${words} palavras (${Math.round(r.durationMs / 1000)} s).`);
     writeJson(partFile, r.data);
     parts.push(r.data);

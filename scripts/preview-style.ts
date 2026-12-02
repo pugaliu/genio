@@ -23,6 +23,7 @@ function stickDemo(): VideoProps {
     [{ setting: "floresta", action: "esconder", time: "entardecer", zombies: 2, props: ["mochila"], mood: "tenso", clock: "18:10" }, "Se escondeu atrás dos arbustos."],
     [{ setting: "casa", action: "barricar", time: "noite", zombies: 0, props: ["tabuas"], mood: "tenso", clock: "20:40" }, "Fechou as janelas com tábuas."],
     [{ setting: "telhado", action: "comemorar", time: "noite", zombies: 0, props: ["lanterna"], mood: "triunfo", say: "SOBREVIVI!", clock: "23:59" }, "E sobreviveu ao primeiro dia."],
+    [{ setting: "quarto", action: "assustado", time: "manha", zombies: 4, props: [], mood: "panico", clock: "07:00" }, "A rua inteira estava cheia de zumbis."],
   ];
   const fps = 30;
   const scenes: RenderScene[] = demos.map(([stick, narration], i) => ({

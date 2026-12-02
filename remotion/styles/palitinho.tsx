@@ -723,8 +723,10 @@ const StickWorld: React.FC<{ scene: RenderScene; s: StickScene }> = ({ scene, s 
     rot = interpolate(t, [0.3, 0.9], [0, 88], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   }
 
-  // zumbis
-  const nz = Math.max(0, Math.min(6, Math.round(s.zombies)));
+  // zumbis (dentro de casa, só aparecem "dentro" quando a ação é com eles; senão, lá fora, pela janela)
+  const zombiesOutside = !outdoor && !["lutar", "esconder", "espiar", "fugir", "correr", "procurar", "cair"].includes(s.action);
+  const nz = zombiesOutside ? 0 : Math.max(0, Math.min(6, Math.round(s.zombies)));
+  const nzWindow = zombiesOutside ? Math.max(0, Math.min(6, Math.round(s.zombies))) : 0;
   const zombies = Array.from({ length: nz }, (_, i) => {
     const depth = i % 3 === 0 ? 1 : i % 3 === 1 ? 0.86 : 0.93;
     let zx: number;
@@ -769,6 +771,27 @@ const StickWorld: React.FC<{ scene: RenderScene; s: StickScene }> = ({ scene, s 
     <svg width="100%" height="100%" viewBox={viewBox} preserveAspectRatio="xMidYMid slice" style={{ position: "absolute", inset: 0, filter: s.mood === "triste" ? "saturate(0.6)" : undefined }}>
       <g transform={camera}>
         <Backdrop setting={s.setting} time={s.time} f={frame} scroll={scroll} />
+        {/* zumbis lá fora, vistos pela janela */}
+        {nzWindow > 0 && (
+          <g>
+            <defs>
+              <clipPath id="winclip">
+                <rect x={1245} y={175} width={450} height={330} />
+              </clipPath>
+            </defs>
+            <g clipPath="url(#winclip)">
+              {Array.from({ length: nzWindow }, (_, i) => {
+                const zx = 1270 + ((i * 97 + t * (14 + i * 3)) % 430);
+                return (
+                  <g key={`zw${i}`} transform={`translate(${zx} 540) scale(0.42) translate(${-zx} ${-GROUND})`}>
+                    <Figure b={solve(zombiePose(t, i * 1.3, false), zx, i % 2 ? 1 : -1)} dir={i % 2 ? 1 : -1} color={ZINK} headFill="#9fc495" face="zumbi" t={t} />
+                  </g>
+                );
+              })}
+            </g>
+            {s.action === "barricar" && <Burst x={1470} y={150} text="BAM!" k={interpolate((t % 1.1) / 1.1, [0.1, 0.2, 0.45], [0, 0.55, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })} color="#c8ffa8" />}
+          </g>
+        )}
         {/* carro (cenário ou dirigindo) */}
         {has("carro") && !driving && outdoor && <Car x={running ? 1500 - (scroll % 2600) : 1450} wreck={s.mood !== "triunfo"} color="#c0504d" />}
         {/* zumbis atrás */}

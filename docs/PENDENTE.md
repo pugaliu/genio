@@ -16,3 +16,5 @@
   - Opcional: marque “Não começar vídeo novo depois das HH:MM” para o PC estar livre de manhã (o vídeo em andamento termina).
   - De manhã, o **resumo** aparece no topo da aba Produção (e um ☀️ ao lado do nome da aba). Também fica salvo em `data/logs/noite/`.
   - O upload/agendamento no YouTube **não** faz parte da noite (é feito na aba Upload, um vídeo por vez).
+- **Voz local (Kokoro/Piper):** já instalada neste PC (`pip install kokoro-onnx soundfile piper-tts`) com os modelos em `data/models/` (Kokoro: `kokoro-v1.0.onnx` + `voices-v1.0.bin` do GitHub thewh1teagle/kokoro-onnx; Piper: `pt_BR-faber-medium` e `pt_BR-cadu-medium` do Hugging Face rhasspy/piper-voices). Se apagar a pasta `data/`, baixe de novo. Nos Moldes, as vozes `kokoro:…` e `piper:…` aparecem no topo da lista; ouça a amostra antes de escolher. Elas não dão o tempo exato de cada palavra, então as legendas são distribuídas pelo tamanho do texto (ficam um pouco menos precisas que no edge-tts).
+- **Shorts:** o Studio não aceita miniatura personalizada em Shorts; o Gênio pula essa etapa neles.

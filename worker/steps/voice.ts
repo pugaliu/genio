@@ -171,7 +171,8 @@ export async function voice(ctx: StepContext) {
     const s = scenes[i];
     const mp3 = items[i].audio;
     const audioSec = await mediaDuration(mp3);
-    const extra = i === scenes.length - 1 ? TAIL_SEC : GAP_SEC;
+    // Shorts têm ritmo rápido: quase sem pausa entre as cenas
+    const extra = i === scenes.length - 1 ? (ctx.format === "short" ? 0.8 : TAIL_SEC) : ctx.format === "short" ? 0.12 : GAP_SEC;
     const durationInFrames = Math.ceil((audioSec + extra) * FPS);
     const D = durationInFrames / FPS;
     // WAV com a duração exata da cena (fala + silêncio) — juntando todos, o áudio bate com o vídeo frame a frame
