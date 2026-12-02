@@ -24,6 +24,8 @@ export const TEXT = {
   uploading: /(Uploading|Enviando|Carregando|Fazendo upload)[^%]*\d+\s*%/i,
   uploadDone: /(Upload complete|Upload concluído|Envio concluído|Checks complete|Verificações concluídas|Processing|Processando)/i,
   dailyLimit: /(daily upload limit|limite diário de (envio|upload|uploads))/i,
+  thumbnailUpload: /^(Enviar arquivo|Fazer upload de arquivo|Upload file|Upload thumbnail|Enviar miniatura)$/i,
+  thumbnailPreview: /^(Miniatura enviada|Uploaded thumbnail|Thumbnail uploaded)$/i,
   thumbnailNeedsVerify: /(verify your account|verifique sua conta|verificar a conta).*thumbnail|thumbnail.*(verify|verifi)/i,
 };
 
@@ -41,7 +43,10 @@ export const sel = {
   videoFileInput: (p: Page) => p.locator('input[type="file"][name="Filedata"]').or(p.locator('input[type="file"]:not([accept*="image"])')).first(),
   titleBox: (p: Page) => p.getByRole("textbox", { name: TEXT.titleBox }).first(),
   descriptionBox: (p: Page) => p.getByRole("textbox", { name: TEXT.descriptionBox }).first(),
-  thumbnailInput: (p: Page) => p.locator('input[type="file"][accept*="image"]').first(),
+  // seção "Miniatura" → botão "Enviar arquivo" (abre a janela de escolher arquivo)
+  thumbnailUploadButton: (p: Page) => p.getByRole("button", { name: TEXT.thumbnailUpload }).first(),
+  // depois de enviada, a miniatura aparece como imagem na seção (o botão vira opção/“Alterar”)
+  thumbnailPreview: (p: Page) => p.getByRole("button", { name: TEXT.thumbnailPreview }).first(),
   notForKids: (p: Page) => p.locator(RADIO.notForKids).or(p.getByRole("radio", { name: TEXT.notForKids })).first(),
   showMore: (p: Page) => p.getByRole("button", { name: TEXT.showMore }).first(),
   tagsInput: (p: Page) => p.getByRole("textbox", { name: TEXT.tags }).or(p.locator('input[aria-label="Tags"]')).first(),

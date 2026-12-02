@@ -87,6 +87,7 @@ export async function uploadVideo(uploadId: number): Promise<void> {
   let closed = false;
   let finished = false; // o botão final já foi clicado (pelo Gênio ou pelo dono)
   let attached = false; // o arquivo já foi anexado no Studio (aí vale deixar a janela aberta se der erro)
+  let thumbWarning: string | null = null; // miniatura não entrou (o dono resolve na revisão)
   try {
     step("abrir", "Abrindo o Chrome do canal…");
     ({ context, page } = await openProfile(ch.slug));
@@ -136,15 +137,23 @@ export async function uploadVideo(uploadId: number): Promise<void> {
     await humanPause();
 
     if (video.thumbnailPath && fs.existsSync(video.thumbnailPath)) {
-      step("miniatura", "Adicionando a miniatura…");
+      step("miniatura", "Adicionando a miniatura (Miniatura → Enviar arquivo)…");
       try {
-        await sel.thumbnailInput(p).setInputFiles(video.thumbnailPath, { timeout: 15_000 });
-        await pause(3000);
-        if (await pageHasText(p, TEXT.thumbnailNeedsVerify)) log("  aviso: o canal precisa verificar o telefone para miniaturas personalizadas");
-      } catch {
-        log("  aviso: não achei o campo de miniatura (canal sem verificação de telefone?) — seguindo sem miniatura");
+        const btn = sel.thumbnailUploadButton(p);
+        await btn.scrollIntoViewIfNeeded({ timeout: 15_000 });
+        // clica em "Enviar arquivo" e escolhe o arquivo na janela que abre
+        const [chooser] = await Promise.all([p.waitForEvent("filechooser", { timeout: 15_000 }), btn.click()]);
+        await chooser.setFiles(video.thumbnailPath);
+        await pause(4000);
+        if (await pageHasText(p, TEXT.thumbnailNeedsVerify)) thumbWarning = "O canal precisa verificar o telefone para usar miniatura personalizada.";
+        else if (await isVisible(sel.thumbnailPreview(p), 8000)) log("  miniatura adicionada ✓");
+        else log("  miniatura enviada (não consegui confirmar a imagem na tela — confira no screenshot)");
+      } catch (e) {
+        thumbWarning = `Não consegui adicionar a miniatura (${e instanceof Error ? e.message.split("\n")[0] : e}).`;
       }
+      if (thumbWarning) log(`  aviso: ${thumbWarning}`);
       await shooter.shot(p, "miniatura");
+      await shooter.aria(p, "miniatura");
     }
 
     step("descricao", "Preenchendo a descrição…");
@@ -229,6 +238,7 @@ export async function uploadVideo(uploadId: number): Promise<void> {
     await shooter.shot(p, "visibilidade-escolhida");
     await shooter.aria(p, "visibilidade-escolhida");
     if (dateWarning && !up.review) throw new StopError(`${dateWarning} Nada foi agendado.`);
+    if (thumbWarning && !up.review) throw new StopError(`${thumbWarning} Nada foi publicado.`);
 
     // 6) link do vídeo (aparece no painel do diálogo)
     let link: string | null = null;
@@ -266,7 +276,7 @@ export async function uploadVideo(uploadId: number): Promise<void> {
       setVideoUploadState(up.videoId, "awaiting_review");
       step(
         "revisao",
-        `${dateWarning ? `⚠ ${dateWarning} Corrija na janela. ` : ""}Tudo preenchido. Confira a janela do Chrome e clique em “${finalLabel}” quando estiver tudo certo. (O Gênio espera até 2 h.)`,
+        `${dateWarning ? `⚠ ${dateWarning} Corrija na janela. ` : ""}${thumbWarning ? `⚠ ${thumbWarning} Adicione a miniatura à mão na janela. ` : ""}Tudo preenchido. Confira a janela do Chrome e clique em “${finalLabel}” quando estiver tudo certo. (O Gênio espera até 2 h.)`,
       );
       const ok = await waitUntil(async () => !alive() || !(await isVisible(done)), REVIEW_WAIT_MS, 1500);
       if (!alive()) {
