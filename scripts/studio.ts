@@ -10,6 +10,9 @@ import { getStudioTask, setStudioTask, type StudioTaskKind } from "../lib/studio
 import { uploadVideo } from "../lib/studio/upload";
 import { refreshAnalytics } from "../lib/studio/analytics";
 import { getUpload, setVideoUploadState, updateUpload } from "../lib/studio/uploads";
+import { isQueuePaused, listQueue, startNextQueuedUpload } from "../lib/studio/queue";
+
+const QUEUE_GAP_MS = 45_000; // pausa entre um upload e o próximo
 
 async function main() {
   const kind = process.argv[2] as StudioTaskKind;
@@ -50,6 +53,17 @@ async function main() {
   } finally {
     const t = getStudioTask();
     if (!t || t.pid === process.pid) setStudioTask(null);
+  }
+  // fila automática: depois de uma pausa normal, começa o próximo vídeo (num processo novo)
+  if (kind !== "connect" && !isQueuePaused() && listQueue().some((q) => !q.blocked)) {
+    log(`Fila: próximo vídeo em ${QUEUE_GAP_MS / 1000} s…`);
+    await new Promise((r) => setTimeout(r, QUEUE_GAP_MS));
+    try {
+      const r = startNextQueuedUpload();
+      if (!r.started && r.reason) log(`Fila: não comecei o próximo (${r.reason}).`);
+    } catch (e) {
+      log(`Fila: erro ao começar o próximo (${e instanceof Error ? e.message : e}).`);
+    }
   }
   process.exit(0);
 }

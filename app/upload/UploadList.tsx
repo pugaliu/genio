@@ -11,7 +11,8 @@ import type { Video } from "@/lib/videos";
 import type { Channel } from "@/lib/channels";
 import type { StudioTask } from "@/lib/studio/runner";
 import type { Upload } from "@/lib/studio/uploads";
-import { ScheduledList, UploadPanel } from "./UploadPanel";
+import { QueueBar, ScheduledList, UploadPanel } from "./UploadPanel";
+import type { QueueItem } from "@/lib/studio/queue";
 
 type ThumbView = ThumbOption & { index: number; selected: boolean; url: string };
 type Detail = {
@@ -53,12 +54,16 @@ export function UploadList() {
   const [channels, setChannels] = useState<Channel[]>([]);
   const [uploads, setUploads] = useState<Record<number, Upload | null>>({});
   const [task, setTask] = useState<StudioTask | null>(null);
+  const [queue, setQueue] = useState<QueueItem[]>([]);
+  const [queuePaused, setQueuePaused] = useState(false);
   const [tab, setTab] = useState<"todo" | "scheduled">("todo");
 
   const load = useCallback(() => {
     fetch("/api/videos", { cache: "no-store" })
       .then((r) => r.json())
-      .then((d: { videos: Video[]; worker: WorkerInfo; channels: Channel[]; uploads: Record<number, Upload | null>; task: StudioTask | null }) => {
+      .then((d: { videos: Video[]; worker: WorkerInfo; channels: Channel[]; uploads: Record<number, Upload | null>; task: StudioTask | null; queue: QueueItem[]; queuePaused: boolean }) => {
+        setQueue(d.queue ?? []);
+        setQueuePaused(!!d.queuePaused);
         setVideos(d.videos);
         setWorker(d.worker);
         setChannels(d.channels ?? []);
@@ -96,6 +101,7 @@ export function UploadList() {
         ))}
       </div>
       {error && <p className="text-sm text-red-600">❌ {error}</p>}
+      <QueueBar queue={queue} paused={queuePaused} task={task} readyCount={videos.filter((v) => v.status === "ready").length} onChange={load} />
       {tab === "scheduled" ? (
         <ScheduledList videos={videos} channels={channels} />
       ) : (
@@ -104,7 +110,7 @@ export function UploadList() {
             .filter((v) => v.status !== "scheduled" && v.status !== "published")
             .map((v) => (
               <VideoCard key={v.id} video={v} worker={worker} open={open === v.id} onToggle={() => setOpen(open === v.id ? null : v.id)} onChange={load}>
-                <UploadPanel video={v} channels={channels} upload={uploads[v.id] ?? null} task={task} onChange={load} />
+                <UploadPanel video={v} channels={channels} upload={uploads[v.id] ?? null} task={task} queueItem={queue.find((q) => q.videoId === v.id)} onChange={load} />
               </VideoCard>
             ))}
         </ul>

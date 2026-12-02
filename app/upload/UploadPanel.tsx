@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import type { Channel } from "@/lib/channels";
 import type { StudioTask } from "@/lib/studio/runner";
+import type { QueueItem } from "@/lib/studio/queue";
 import type { Upload, UploadVisibility } from "@/lib/studio/uploads";
 import type { Video } from "@/lib/videos";
 
@@ -25,33 +26,32 @@ export function UploadPanel({
   channels,
   upload,
   task,
+  queueItem,
   onChange,
 }: {
   video: Video;
   channels: Channel[];
   upload: Upload | null;
   task: StudioTask | null;
+  queueItem?: QueueItem;
   onChange: () => void;
 }) {
   const connected = channels.filter((c) => c.ytChannelId);
   const [channelId, setChannelId] = useState<number | "">(video.channelId && connected.some((c) => c.id === video.channelId) ? video.channelId : (connected[0]?.id ?? ""));
-  const [visibility, setVisibility] = useState<UploadVisibility>("private");
+  const [visibility, setVisibility] = useState<UploadVisibility>("scheduled");
   const [when, setWhen] = useState(defaultWhen());
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const ch = channels.find((c) => c.id === channelId);
   const templateChannel = channels.find((c) => c.id === video.channelId);
 
-  async function start() {
-    if (!ch) return;
+  const [autoSlot, setAutoSlot] = useState(true);
+
+  async function post(url: string, body: unknown, method = "POST") {
     setBusy(true);
     setErr(null);
     try {
-      const r = await fetch(`/api/videos/${video.id}/upload`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ channelId: ch.id, visibility, scheduledAt: visibility === "scheduled" ? new Date(when).toISOString() : null }),
-      });
+      const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) setErr(d.error ?? `Erro ${r.status}`);
       onChange();
@@ -60,8 +60,45 @@ export function UploadPanel({
     }
   }
 
+  /** "Enviar agora": abre o Chrome já (precisa do navegador livre). */
+  const start = () =>
+    ch && post(`/api/videos/${video.id}/upload`, { channelId: ch.id, visibility, scheduledAt: visibility === "scheduled" ? new Date(when).toISOString() : null });
+
+  /** "Pôr na fila": a fila envia sozinha, um por vez. */
+  const enqueue = () =>
+    ch &&
+    post("/api/upload-queue", {
+      videoId: video.id,
+      channelId: ch.id,
+      visibility,
+      autoSlot: visibility === "scheduled" && autoSlot,
+      scheduledAt: visibility === "scheduled" && !autoSlot ? new Date(when).toISOString() : null,
+    });
+
+  // ── esperando na fila ──
+  if (video.status === "queued_upload") {
+    return (
+      <div className="mt-2 flex flex-wrap items-center gap-3 rounded-md bg-zinc-100 p-3 text-sm dark:bg-zinc-900">
+        <div className="flex-1">
+          <p className="font-medium">
+            🕒 Na fila de upload{queueItem ? ` (${queueItem.position}º)` : ""} → {ch?.ytChannelName ?? ch?.name ?? "canal"} ·{" "}
+            {video.visibility === "scheduled" && video.scheduledAt
+              ? `agendar para ${new Date(video.scheduledAt).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}${queueItem?.autoSlot ? " (próximo horário livre)" : ""}`
+              : VIS_LABEL[video.visibility]}
+          </p>
+          {queueItem?.blocked && <p className="text-xs text-amber-700 dark:text-amber-400">Esperando: {queueItem.blocked}</p>}
+          {video.error && <p className="text-xs text-amber-700 dark:text-amber-400">{video.error}</p>}
+        </div>
+        <button className="rounded-md border border-zinc-300 px-2.5 py-1 text-xs dark:border-zinc-700" disabled={busy} onClick={() => post(`/api/upload-queue?videoId=${video.id}`, undefined, "DELETE")}>
+          Tirar da fila
+        </button>
+        {err && <p className="w-full text-xs text-red-600">{err}</p>}
+      </div>
+    );
+  }
+
   // ── em andamento ──
-  if (video.status === "uploading" || video.status === "awaiting_review" || video.status === "queued_upload") {
+  if (video.status === "uploading" || video.status === "awaiting_review") {
     const review = video.status === "awaiting_review";
     return (
       <div className={`mt-2 rounded-md p-3 text-sm ${review ? "bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-200" : "bg-blue-50 text-blue-900 dark:bg-blue-950 dark:text-blue-200"}`}>
@@ -127,13 +164,27 @@ export function UploadPanel({
             </select>
           </label>
           {visibility === "scheduled" && (
+            <label className="flex items-center gap-1.5 self-center pt-3 text-xs" title={ch ? `Agenda do canal: ${ch.uploadTime}, 1 vídeo a cada ${ch.uploadEveryDays} dia(s) (Config → Canais)` : undefined}>
+              <input type="checkbox" checked={autoSlot} onChange={(e) => setAutoSlot(e.target.checked)} />
+              Próximo horário livre{ch ? ` (${ch.uploadTime})` : ""}
+            </label>
+          )}
+          {visibility === "scheduled" && !autoSlot && (
             <label className="text-xs">
               <span className="block text-zinc-500">Data e hora (horário do PC)</span>
               <input type="datetime-local" className={input} value={when} step={900} onChange={(e) => setWhen(e.target.value)} />
             </label>
           )}
-          <button className={btn} disabled={busy || !ch || !!task} onClick={start} title={task ? "Espere a tarefa do navegador em andamento terminar" : undefined}>
-            {busy ? "Abrindo…" : ch?.reviewBeforeSchedule ? "▶ Preencher no Studio (você confirma)" : "▶ Enviar para o YouTube"}
+          <button className={btn} disabled={busy || !ch} onClick={enqueue} title="A fila envia sozinha, um vídeo por vez">
+            {busy ? "…" : "＋ Pôr na fila"}
+          </button>
+          <button
+            className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm disabled:opacity-50 dark:border-zinc-700"
+            disabled={busy || !ch || !!task || (visibility === "scheduled" && autoSlot)}
+            onClick={start}
+            title={task ? "Espere a tarefa do navegador em andamento terminar" : visibility === "scheduled" && autoSlot ? "Para enviar agora, escolha a data (desmarque “próximo horário livre”) ou use a fila" : undefined}
+          >
+            ▶ Enviar agora
           </button>
         </div>
       )}
@@ -182,6 +233,54 @@ export function ScheduledList({ videos, channels }: { videos: Video[]; channels:
           </section>
         );
       })}
+    </div>
+  );
+}
+
+/** Barra da fila automática de upload (topo da aba Upload). */
+export function QueueBar({ queue, paused, task, readyCount, onChange }: { queue: QueueItem[]; paused: boolean; task: StudioTask | null; readyCount: number; onChange: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  async function call(method: string, body: unknown) {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await fetch("/api/upload-queue", { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) setMsg(d.error ?? `Erro ${r.status}`);
+      else if (d.added)
+        setMsg(
+          `${d.added.length} vídeo(s) na fila, cada um no próximo horário livre do canal do molde.` +
+            (d.skipped?.length ? ` Ficaram de fora: ${d.skipped.join("; ")}.` : ""),
+        );
+      onChange();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const sending = task?.kind === "upload";
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-md border border-zinc-200 p-3 text-sm dark:border-zinc-800">
+      <span className="font-medium">Fila de upload:</span>
+      <span className="text-zinc-600 dark:text-zinc-400">
+        {queue.length ? `${queue.length} vídeo(s) esperando` : "vazia"}
+        {sending ? " · enviando um agora" : ""}
+        {paused ? " · ⏸ pausada" : queue.length && !sending ? " · começa assim que o navegador estiver livre" : ""}
+      </span>
+      <div className="ml-auto flex gap-2">
+        {readyCount > 0 && (
+          <button className="rounded-md border border-zinc-300 px-2.5 py-1 text-xs disabled:opacity-50 dark:border-zinc-700" disabled={busy} onClick={() => call("POST", { allReady: true })} title="Cada vídeo pronto vai para o canal do seu molde, agendado no próximo horário livre">
+            ＋ Enfileirar todos os prontos ({readyCount})
+          </button>
+        )}
+        <button className="rounded-md border border-zinc-300 px-2.5 py-1 text-xs disabled:opacity-50 dark:border-zinc-700" disabled={busy} onClick={() => call("PATCH", { paused: !paused })}>
+          {paused ? "▶ Retomar a fila" : "⏸ Pausar a fila"}
+        </button>
+      </div>
+      {msg && <p className="w-full text-xs text-zinc-600 dark:text-zinc-400">{msg}</p>}
+      {paused && sending && <p className="w-full text-xs text-zinc-500">O vídeo que está sendo enviado termina; os próximos esperam.</p>}
     </div>
   );
 }

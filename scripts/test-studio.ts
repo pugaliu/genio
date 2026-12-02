@@ -10,6 +10,7 @@ import { CHANNEL_ID_IN_URL, LOGIN_URL } from "../lib/studio/selectors";
 import { reconcileStudio } from "../lib/studio/state";
 import { studioDateTime } from "../lib/studio/upload";
 import { createUpload, getUpload } from "../lib/studio/uploads";
+import { nextFreeSlot } from "../lib/studio/queue";
 
 async function main() {
   // 1) data/hora no formato do Studio (horário do PC)
@@ -22,6 +23,19 @@ async function main() {
   assert.equal(en.date, "Dec 2, 2026");
   assert.equal(en.time, "10:00 AM");
   console.log("✓ data/hora do Studio (pt e en)");
+
+  // 1b) próximo horário livre da fila (horário do PC)
+  const at = (d: Date) => `${d.toLocaleDateString("en-CA")} ${d.toTimeString().slice(0, 5)}`;
+  const night = new Date(2026, 11, 1, 21, 0);
+  const daily = { uploadTime: "10:00", uploadEveryDays: 1 };
+  assert.equal(at(nextFreeSlot(daily, [], night)), "2026-12-02 10:00");
+  assert.equal(at(nextFreeSlot(daily, ["2026-12-02"], night)), "2026-12-03 10:00");
+  assert.equal(at(nextFreeSlot(daily, ["2026-12-02", "2026-12-03"], night)), "2026-12-04 10:00");
+  assert.equal(at(nextFreeSlot({ uploadTime: "10:00", uploadEveryDays: 2 }, ["2026-12-02"], night)), "2026-12-04 10:00");
+  assert.equal(at(nextFreeSlot(daily, [], new Date(2026, 11, 1, 8, 0))), "2026-12-01 10:00", "ainda dá hoje (2 h antes)");
+  assert.equal(at(nextFreeSlot(daily, [], new Date(2026, 11, 1, 9, 30))), "2026-12-02 10:00", "menos de 1 h: vai para amanhã");
+  assert.equal(at(nextFreeSlot({ uploadTime: "18:30", uploadEveryDays: 1 }, ["2026-12-01"], new Date(2026, 11, 1, 8, 0))), "2026-12-02 18:30");
+  console.log("✓ próximo horário livre (agenda e frequência do canal)");
 
   // 2) URLs do Studio
   assert.equal(CHANNEL_ID_IN_URL.exec("https://studio.youtube.com/channel/UCBR8-60-B28hp2BmDPdntcQ/videos")?.[1], "UCBR8-60-B28hp2BmDPdntcQ");

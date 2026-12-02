@@ -17,6 +17,8 @@ export type Channel = {
   connectStatus: ConnectStatus;
   connectMessage: string | null;
   reviewBeforeSchedule: boolean;
+  uploadTime: string; // "HH:MM" (horário do PC) para o próximo horário livre
+  uploadEveryDays: number; // 1 vídeo a cada N dias
   dailyUploadBlockedUntil: string | null;
   templateName: string | null;
 };
@@ -31,6 +33,8 @@ type Row = {
   connect_status: ConnectStatus;
   connect_message: string | null;
   review_before_schedule: number;
+  upload_time: string;
+  upload_every_days: number;
   daily_upload_blocked_until: string | null;
   template_name: string | null;
 };
@@ -45,6 +49,8 @@ const fromRow = (r: Row): Channel => ({
   connectStatus: r.connect_status,
   connectMessage: r.connect_message,
   reviewBeforeSchedule: !!r.review_before_schedule,
+  uploadTime: r.upload_time ?? "10:00",
+  uploadEveryDays: r.upload_every_days ?? 1,
   dailyUploadBlockedUntil: r.daily_upload_blocked_until,
   templateName: r.template_name,
 });
@@ -89,13 +95,23 @@ export function createChannel(name: string): Channel {
   return getChannel(Number(r.lastInsertRowid))!;
 }
 
-export function updateChannel(id: number, p: Partial<{ name: string; reviewBeforeSchedule: boolean }>) {
+export function updateChannel(id: number, p: Partial<{ name: string; reviewBeforeSchedule: boolean; uploadTime: string; uploadEveryDays: number }>) {
   const sets: string[] = [];
   const vals: unknown[] = [];
   if (p.name !== undefined) {
     if (p.name.trim().length < 2) throw new Error("Dê um nome ao canal.");
     sets.push("name = ?");
     vals.push(p.name.trim());
+  }
+  if (p.uploadTime !== undefined) {
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(p.uploadTime)) throw new Error("Horário inválido (use HH:MM).");
+    sets.push("upload_time = ?");
+    vals.push(p.uploadTime);
+  }
+  if (p.uploadEveryDays !== undefined) {
+    if (!(Number.isInteger(p.uploadEveryDays) && p.uploadEveryDays >= 1 && p.uploadEveryDays <= 30)) throw new Error("Frequência inválida (1 a 30 dias).");
+    sets.push("upload_every_days = ?");
+    vals.push(p.uploadEveryDays);
   }
   if (p.reviewBeforeSchedule !== undefined) {
     sets.push("review_before_schedule = ?");

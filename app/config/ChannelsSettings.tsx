@@ -88,6 +88,31 @@ export function ChannelsSettings() {
                     <p className="mt-1 text-xs text-amber-600">Limite diário do YouTube: uploads parados até {new Date(c.dailyUploadBlockedUntil).toLocaleString("pt-BR")}.</p>
                   )}
                 </div>
+                <div className="flex items-center gap-1.5 text-xs" title="Usado em “próximo horário livre” da fila de upload (horário do PC).">
+                  <span className="text-zinc-500">Agenda:</span>
+                  <input
+                    type="time"
+                    step={900}
+                    className={`${input} w-28 py-1`}
+                    defaultValue={c.uploadTime}
+                    disabled={busy}
+                    onBlur={(e) => e.target.value && e.target.value !== c.uploadTime && act(() => send(`/api/channels/${c.id}`, "PATCH", { uploadTime: e.target.value }))}
+                  />
+                  <span className="text-zinc-500">a cada</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={30}
+                    className={`${input} w-16 py-1`}
+                    defaultValue={c.uploadEveryDays}
+                    disabled={busy}
+                    onBlur={(e) => {
+                      const n = Number(e.target.value);
+                      if (n !== c.uploadEveryDays && n >= 1 && n <= 30) act(() => send(`/api/channels/${c.id}`, "PATCH", { uploadEveryDays: n }));
+                    }}
+                  />
+                  <span className="text-zinc-500">dia(s)</span>
+                </div>
                 <label className="flex items-center gap-1.5 text-xs" title="O Gênio preenche tudo e espera você clicar no último botão (Programar/Salvar) na janela do Chrome.">
                   <input
                     type="checkbox"

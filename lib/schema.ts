@@ -251,4 +251,10 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE uploads ADD COLUMN scheduled_at TEXT;
   ALTER TABLE uploads ADD COLUMN youtube_url TEXT;
   `,
+  /* 7 — fila automática de upload: ordem da fila, horário livre automático e agenda padrão por canal */ `
+  ALTER TABLE videos ADD COLUMN upload_queued_at TEXT;       -- quando entrou na fila (ordem)
+  ALTER TABLE videos ADD COLUMN auto_slot INTEGER NOT NULL DEFAULT 0;  -- 1 = data escolhida pelo Gênio (próximo horário livre)
+  ALTER TABLE channels ADD COLUMN upload_time TEXT NOT NULL DEFAULT '10:00';  -- horário padrão de publicação (PC)
+  ALTER TABLE channels ADD COLUMN upload_every_days INTEGER NOT NULL DEFAULT 1;  -- 1 vídeo a cada N dias
+  `,
 ];

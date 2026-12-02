@@ -22,6 +22,7 @@ import {
 } from "../lib/night";
 import { allowSleep, keepAwake } from "./keepAwake";
 import { maybeStartDailyAnalytics } from "../lib/analytics";
+import { startNextQueuedUpload } from "../lib/studio/queue";
 import { CLAUDE_STEPS, nextStep, runJob, type RunJobOptions } from "./pipeline";
 
 const POLL_MS = 5_000;
@@ -177,6 +178,11 @@ async function main() {
     // Painel: lê o Analytics do Studio 1x por dia (processo separado; só se o navegador estiver livre)
     try {
       if (maybeStartDailyAnalytics()) log("📊 Atualização diária do Painel iniciada (Chrome de cada canal).");
+      // fila automática de upload: se o navegador estiver livre, começa o próximo vídeo
+      else {
+        const q = startNextQueuedUpload();
+        if (q.started) log(`⬆ Fila de upload: enviando o vídeo ${q.started}.`);
+      }
     } catch (e) {
       log(`Painel: não consegui iniciar a atualização diária (${e instanceof Error ? e.message : e})`);
     }

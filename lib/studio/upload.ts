@@ -314,7 +314,14 @@ export async function uploadVideo(uploadId: number): Promise<void> {
       const until = new Date(Date.now() + 24 * 3600_000);
       setDailyBlock(ch.id, until);
       updateUpload(up.id, { status: "aborted", error: message, message: `${message} O Gênio para os uploads deste canal até amanhã.` });
-      setVideoUploadState(up.videoId, "ready", { error: `Limite diário do YouTube: envie de novo depois de ${until.toLocaleString("pt-BR")}.` });
+      // veio da fila automática? volta para a fila e espera o canal liberar (o horário é refeito se tiver passado)
+      const fromQueue = !!(getDb().prepare("SELECT upload_queued_at FROM videos WHERE id = ?").get(up.videoId) as { upload_queued_at: string | null } | undefined)
+        ?.upload_queued_at;
+      setVideoUploadState(up.videoId, fromQueue ? "queued_upload" : "ready", {
+        error: fromQueue
+          ? `Limite diário do YouTube: continua na fila e sai depois de ${until.toLocaleString("pt-BR")}.`
+          : `Limite diário do YouTube: envie de novo depois de ${until.toLocaleString("pt-BR")}.`,
+      });
       log(`  [upload ${up.id}] limite diário — canal bloqueado até ${until.toISOString()}`);
     } else {
       const friendly = e instanceof StopError ? message : `Erro no Studio: ${message.split("\n")[0]} (veja os screenshots em ${shooter.dir})`;
