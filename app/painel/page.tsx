@@ -1,11 +1,14 @@
-import { EmptyTab } from "@/components/EmptyTab";
+import { PageHeader } from "@/components/EmptyTab";
+import { PainelView } from "./PainelView";
 
 export default function Page() {
   return (
-    <EmptyTab
-      title="Painel"
-      description="Views, inscritos, horas assistidas, receita e vendas — por canal e total."
-      phase="Fase 8"
-    />
+    <div>
+      <PageHeader
+        title="Painel"
+        description="Inscritos, visualizações, horas assistidas, receita e vendas — por canal e total. Lido do YouTube Studio pelo Chrome de cada canal, 1x por dia."
+      />
+      <PainelView />
+    </div>
   );
 }

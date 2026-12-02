@@ -10,7 +10,7 @@ import { getSetting, setSetting } from "../settings";
 export const STUDIO_TASK_KEY = "studio_task";
 export const STUDIO_LOG = path.join(UPLOAD_LOGS_DIR, "studio.log");
 
-export type StudioTaskKind = "connect" | "upload";
+export type StudioTaskKind = "connect" | "upload" | "analytics";
 export type StudioTask = { pid: number; kind: StudioTaskKind; targetId: number; startedAt: string };
 
 export function pidAlive(pid: number): boolean {
@@ -37,9 +37,9 @@ export function setStudioTask(t: StudioTask | null) {
 }
 
 export function busyMessage(t: StudioTask): string {
-  return t.kind === "connect"
-    ? "Já tem uma janela do Chrome aberta para conectar um canal. Termine (feche a janela) e tente de novo."
-    : "Já tem um upload em andamento. O Gênio faz um upload por vez.";
+  if (t.kind === "connect") return "Já tem uma janela do Chrome aberta para conectar um canal. Termine (feche a janela) e tente de novo.";
+  if (t.kind === "analytics") return "O Gênio está lendo o Painel dos canais no YouTube Studio (leva ~1 min por canal). Tente de novo em seguida.";
+  return "Já tem um upload em andamento. O Gênio faz um upload por vez.";
 }
 
 /** Inicia `tsx scripts/studio.ts <kind> <id>` sem janela. */

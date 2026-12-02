@@ -21,6 +21,7 @@ import {
   type NightRun,
 } from "../lib/night";
 import { allowSleep, keepAwake } from "./keepAwake";
+import { maybeStartDailyAnalytics } from "../lib/analytics";
 import { CLAUDE_STEPS, nextStep, runJob, type RunJobOptions } from "./pipeline";
 
 const POLL_MS = 5_000;
@@ -173,6 +174,12 @@ async function main() {
   const hb = setInterval(heartbeat, 10_000);
 
   while (!stop.signal.aborted) {
+    // Painel: lê o Analytics do Studio 1x por dia (processo separado; só se o navegador estiver livre)
+    try {
+      if (maybeStartDailyAnalytics()) log("📊 Atualização diária do Painel iniciada (Chrome de cada canal).");
+    } catch (e) {
+      log(`Painel: não consegui iniciar a atualização diária (${e instanceof Error ? e.message : e})`);
+    }
     const night = nightTick();
     // horário-limite da noite: não começa vídeo novo (o atual já terminou, senão não estaríamos aqui)
     if (night && deadlinePassed(night)) {
