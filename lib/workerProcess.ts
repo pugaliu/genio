@@ -26,3 +26,16 @@ export function startWorkerDetached(): { ok: true; pid: number } | { ok: false; 
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
 }
+
+// ───────────────────────── worker sempre ligado ─────────────────────────
+// Chamado pelas rotas que a interface consulta o tempo todo (menu, Produção): se o worker não está vivo,
+// liga em segundo plano. O próprio worker se recusa a abrir duas vezes; aqui só evitamos tentar a cada segundo.
+const g = globalThis as unknown as { __genioWorkerTry?: number };
+
+export function ensureWorker(alive: boolean): boolean {
+  if (alive) return false;
+  const now = Date.now();
+  if (g.__genioWorkerTry && now - g.__genioWorkerTry < 45_000) return false;
+  g.__genioWorkerTry = now;
+  return startWorkerDetached().ok;
+}

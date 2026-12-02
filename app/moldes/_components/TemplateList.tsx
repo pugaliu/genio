@@ -27,6 +27,9 @@ export function TemplateList() {
         <Link href="/moldes/auto" className={btnGhost}>
           ✨ Novo molde automático (Claude pesquisa)
         </Link>
+        <Link href="/moldes/produto" className={btnGhost}>
+          🛍 Novo molde de produto
+        </Link>
       </div>
 
       {error && <p className="text-sm text-red-600">❌ {error}</p>}
@@ -43,8 +46,11 @@ export function TemplateList() {
             <li key={t.id}>
               <Link
                 href={`/moldes/${t.id}`}
-                className="card block h-full p-4 card-hover"
+                className="card block h-full overflow-hidden card-hover"
               >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/style-previews/${t.visualStyle}.jpg`} alt="" className="aspect-[16/7] w-full object-cover" />
+                <div className="p-4">
                 <div className="flex items-start justify-between gap-2">
                   <h3 className="font-semibold">{t.name}</h3>
                   <span className="shrink-0 chip">
@@ -60,7 +66,9 @@ export function TemplateList() {
                   </div>
                   <div>📺 {channelName(t.channelId) ?? "sem canal ligado"}</div>
                   {t.productName && <div>🛒 {t.productName}</div>}
+                  {t.editStyle.learned.length > 0 && <div>🧠 {t.editStyle.learned.length} regra(s) aprendida(s)</div>}
                 </dl>
+                </div>
               </Link>
             </li>
           ))}

@@ -6,6 +6,7 @@ import type { Job, JobLog, WorkerInfo } from "@/lib/jobs";
 import { STEP_LABELS, STEPS, type StepId } from "@/lib/steps";
 import { VISUAL_STYLES } from "@/lib/templateSchema";
 import { NightPanel } from "./NightPanel";
+import { ChooseTemplate, RateEdit } from "./JobPanels";
 
 
 type TemplateOpt = { id: number; name: string; targetMinutes: number; visualStyle: string };
@@ -69,7 +70,7 @@ export function ProductionQueue() {
       ) : (
         <ul className="space-y-3">
           {data.jobs.map((j) => (
-            <JobCard key={j.id} job={j} open={open === j.id} onToggle={() => setOpen(open === j.id ? null : j.id)} onChange={load} />
+            <JobCard key={j.id} job={j} templates={data.templates} open={open === j.id} onToggle={() => setOpen(open === j.id ? null : j.id)} onChange={load} />
           ))}
         </ul>
       )}
@@ -89,7 +90,7 @@ function WorkerBar({ worker, queued, musicCount, onChange }: { worker: WorkerInf
     }
   };
   const state = !worker.alive
-    ? { dot: "bg-zinc-400", text: "Worker parado — abra um PowerShell nesta pasta e rode: npm run worker" }
+    ? { dot: "bg-amber-400", text: "Ligando o worker sozinho… (leva alguns segundos)" }
     : worker.status === "paused"
       ? {
           dot: "bg-amber-500",
@@ -268,7 +269,10 @@ function Stepper({ job }: { job: Job }) {
   );
 }
 
-function JobCard({ job, open, onToggle, onChange }: { job: Job; open: boolean; onToggle: () => void; onChange: () => void }) {
+function JobCard({ job, templates, open, onToggle, onChange }: { job: Job; templates: TemplateOpt[]; open: boolean; onToggle: () => void; onChange: () => void }) {
+  const [adjust, setAdjust] = useState(false);
+  const needsTemplate = !job.templateId && job.status !== "ready";
+  const canAdjust = !!job.templateId && job.stepsDone.length === 0 && (job.status === "queued" || job.status === "error");
   const [detail, setDetail] = useState<Detail | null>(null);
   const [busy, setBusy] = useState(false);
   const [redoStep, setRedoStep] = useState<StepId>("script");
@@ -322,24 +326,35 @@ function JobCard({ job, open, onToggle, onChange }: { job: Job; open: boolean; o
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-muted">#{job.id}</span>
-            <span className={`rounded px-1.5 py-0.5 text-xs ${st.cls}`}>{st.label}</span>
+            <span className={`rounded px-1.5 py-0.5 text-xs ${st.cls}`}>{needsTemplate ? "aguardando molde" : st.label}</span>
             {job.format === "short" && <span className="badge badge-info">▯ Short{job.sourceJobId ? ` de #${job.sourceJobId}` : ""}</span>}
             <h3 className="font-semibold">{job.title ?? job.topic ?? job.ideaTitle ?? "(ideia)"}</h3>
           </div>
           <p className="text-xs text-muted">
-            {job.templateName ?? "molde apagado"}
+            {job.templateName ?? (needsTemplate ? "sem molde" : "molde apagado")}
             {job.title && job.topic ? ` · tema: ${job.topic}` : ""}
             {job.targetMinutes ? (job.format === "short" ? ` · ${Math.round(job.targetMinutes * 60)} s` : ` · ${job.targetMinutes} min`) : ""}
             {job.visualStyle ? ` · estilo ${job.visualStyle}` : ""}
             {job.durationSec ? ` · vídeo de ${fmtDur(job.durationSec)}` : ""}
           </p>
-          <Stepper job={job} />
+          {needsTemplate ? (
+            <ChooseTemplate job={job} templates={templates} onDone={onChange} />
+          ) : adjust ? (
+            <ChooseTemplate job={job} templates={templates} onDone={() => { setAdjust(false); onChange(); }} onCancel={() => setAdjust(false)} />
+          ) : (
+            <Stepper job={job} />
+          )}
           {job.status === "error" && job.error && <p className="text-sm text-red-600 dark:text-red-400">{job.error}</p>}
         </div>
         <div className="flex flex-wrap gap-2">
           {(job.status === "error" || job.status === "cancelled") && (
             <button className={btn} disabled={busy} onClick={() => act({ action: "retry" })}>
               ↻ Tentar de novo
+            </button>
+          )}
+          {canAdjust && !adjust && (
+            <button className={btnGhost} disabled={busy} onClick={() => setAdjust(true)} title="Trocar molde, formato, duração ou estilo">
+              🎨 Ajustar
             </button>
           )}
           {(job.status === "queued" || job.status === "running") && (
@@ -360,6 +375,7 @@ function JobCard({ job, open, onToggle, onChange }: { job: Job; open: boolean; o
 
       {open && (
         <div className="space-y-4 border-t p-4 border-line">
+          {job.status === "ready" && <RateEdit job={job} />}
           {job.status === "ready" && (
             <video
               controls

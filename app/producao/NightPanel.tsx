@@ -80,7 +80,7 @@ export function NightPanel({ onChange }: { onChange?: () => void }) {
               )}
               {!worker.alive && (
                 <p className="text-red-600 dark:text-red-400">
-                  O worker não está rodando. Abra um PowerShell nesta pasta e rode: npm run worker
+                  O worker está sendo ligado sozinho; espere alguns segundos.
                 </p>
               )}
             </div>

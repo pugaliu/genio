@@ -14,17 +14,20 @@ export const Video: React.FC<VideoProps> = (props) => {
   const last = props.scenes.length - 1;
   const short = props.format === "short" || props.height > props.width;
   const framed = short && !style.nativeVertical;
+  const transition = props.edit?.transition ?? "fade";
+  const fadeFrames = transition === "corte" ? 0 : FADE_FRAMES;
+  const slide = transition === "slide" ? (short ? 140 : 220) : transition === "corte" ? 0 : style.slide;
   return (
     <AbsoluteFill style={{ background: style.background }}>
       {props.scenes.map((s, i) => (
         <Sequence
           key={s.id}
           from={s.startFrame}
-          durationInFrames={s.durationInFrames + (i === last ? 0 : FADE_FRAMES)}
+          durationInFrames={s.durationInFrames + (i === last ? 0 : fadeFrames)}
           premountFor={15}
           name={`${s.id} ${s.visual.type}`}
         >
-          <FadeIn frames={i === 0 ? 0 : FADE_FRAMES} slide={style.slide}>
+          <FadeIn frames={i === 0 ? 0 : fadeFrames} slide={slide}>
             {framed ? (
               <VerticalFrame scene={s} background={style.background}>
                 <style.Scene scene={s} video={props} />

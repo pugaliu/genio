@@ -20,7 +20,7 @@ export const AutoRequestSchema = z.object({
 export type AutoRequest = z.infer<typeof AutoRequestSchema>;
 
 // O que pedimos ao Claude (simples e sem limites rígidos; normalizamos depois).
-const DraftSchema = z.object({
+export const DraftSchema = z.object({
   name: z.string(),
   niche: z.string(),
   language: z.string(),
@@ -48,11 +48,11 @@ const DraftSchema = z.object({
   notes: z.string(),
   research: z.string(), // resumo do que o Claude viu nos links/na web (vai para as observações)
 });
-type Draft = z.infer<typeof DraftSchema>;
+export type Draft = z.infer<typeof DraftSchema>;
 
 const VOICE_LOCALES = new Set<string>(LANGUAGES.map((l) => l.code));
 
-function voiceMenu(voices: Voice[]): string {
+export function voiceMenu(voices: Voice[]): string {
   return voices
     .filter((v) => VOICE_LOCALES.has(v.locale))
     .map((v) => `${v.id} (${v.gender === "Male" ? "masc." : "fem."}; ${v.personalities})`)

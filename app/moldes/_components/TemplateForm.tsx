@@ -6,12 +6,14 @@ import {
   LANGUAGES,
   MOMENT_SUGGESTIONS,
   THUMBNAIL_PRESETS,
-  VISUAL_STYLES,
+
   type ChannelOption,
   type TemplateInput,
 } from "@/lib/templateSchema";
 import type { Voice } from "@/lib/voices";
 import { btn, btnGhost, input, Field, Section } from "./ui";
+import { EditStyleSection } from "./EditStyleSection";
+import { ProductIdeas } from "./ProductIdeas";
 
 type Props = {
   initial: TemplateInput;
@@ -176,7 +178,7 @@ export function TemplateForm({ initial, templateId, banner }: Props) {
         </div>
       </Section>
 
-      <Section title="Voz (edge-tts)">
+      <Section title="Voz">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Voz" hint={voices.length ? `${langVoices.length} vozes para ${t.language}` : "Carregando vozes…"}>
             <select className={input} value={t.voiceId} onChange={(e) => set("voiceId", e.target.value)}>
@@ -211,22 +213,17 @@ export function TemplateForm({ initial, templateId, banner }: Props) {
         </div>
       </Section>
 
-      <Section title="Visual e thumbnail">
-        <div className="grid gap-4 sm:grid-cols-3">
-          {VISUAL_STYLES.map((s) => (
-            <label
-              key={s.id}
-              className={`cursor-pointer rounded-lg border p-3 text-sm ${
-                t.visualStyle === s.id ? "border-accent ring-2 ring-accent/40 bg-accent-soft" : "border-line"
-              }`}
-            >
-              <input type="radio" name="visualStyle" className="mr-2" checked={t.visualStyle === s.id} onChange={() => set("visualStyle", s.id)} />
-              <strong>{s.label}</strong>
-              <p className="mt-1 text-xs text-muted">{s.hint}</p>
-            </label>
-          ))}
-        </div>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+      <EditStyleSection
+        t={t}
+        setT={(fn) => {
+          setSaved(false);
+          setT(fn);
+        }}
+        templateId={templateId}
+      />
+
+      <Section title="Thumbnail e legendas">
+        <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Estilo de thumbnail" hint={THUMBNAIL_PRESETS.find((p) => p.id === t.thumbnailStyle.preset)?.hint}>
             <select className={input} value={t.thumbnailStyle.preset} onChange={(e) => setThumb("preset", e.target.value)}>
               {THUMBNAIL_PRESETS.map((p) => (
@@ -275,6 +272,13 @@ export function TemplateForm({ initial, templateId, banner }: Props) {
       </Section>
 
       <Section title="Produto (opcional)">
+        <ProductIdeas
+          template={t}
+          onPick={(p) => {
+            setSaved(false);
+            setT((prev) => ({ ...prev, productName: p.name, productPitch: p.pitch, productMoment: p.moment || prev.productMoment }));
+          }}
+        />
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Nome do produto">
             <input className={input} value={t.productName} onChange={(e) => set("productName", e.target.value)} />

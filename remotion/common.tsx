@@ -8,18 +8,20 @@ export const SERIF = 'Georgia, "Times New Roman", serif';
 export const MONO = '"Cascadia Mono", Consolas, "Courier New", monospace';
 
 /** Zoom/pan lento numa imagem (Ken Burns). A direção muda conforme a cena. */
-export const KenBurns: React.FC<{ src: string; variant: number; duration: number; style?: React.CSSProperties }> = ({
+export const KenBurns: React.FC<{ src: string; variant: number; duration: number; style?: React.CSSProperties; intensity?: number }> = ({
   src,
   variant,
   duration,
   style,
+  intensity = 1,
 }) => {
   const frame = useCurrentFrame();
   const t = interpolate(frame, [0, Math.max(1, duration)], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const v = variant % 4;
-  const scale = v === 1 ? 1.16 - 0.1 * t : 1.06 + 0.1 * t;
-  const dx = v === 2 ? -3 + 6 * t : v === 3 ? 3 - 6 * t : 0;
-  const dy = v === 0 ? -1.5 * t : v === 1 ? 1.5 * t : 0;
+  const k = intensity;
+  const scale = v === 1 ? 1.06 + 0.1 * k - 0.1 * k * t : 1.06 + 0.1 * k * t;
+  const dx = (v === 2 ? -3 + 6 * t : v === 3 ? 3 - 6 * t : 0) * k;
+  const dy = (v === 0 ? -1.5 * t : v === 1 ? 1.5 * t : 0) * k;
   return (
     <AbsoluteFill style={{ overflow: "hidden", ...style }}>
       <Img

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { connection, type NextRequest } from "next/server";
 import { z } from "zod";
-import { cancelJob, deleteJob, getJob, getJobLogs, jobDir, redoFromStep, retryJob, STEPS } from "@/lib/jobs";
+import { cancelJob, configureJob, deleteJob, getJob, getJobLogs, jobDir, redoFromStep, retryJob, STEPS } from "@/lib/jobs";
 
 const notFound = () => Response.json({ error: "Job não encontrado." }, { status: 404 });
 
@@ -44,6 +44,13 @@ const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("retry") }),
   z.object({ action: z.literal("cancel") }),
   z.object({ action: z.literal("redo"), step: z.enum(STEPS) }),
+  z.object({
+    action: z.literal("configure"),
+    templateId: z.number().int().positive(),
+    format: z.enum(["long", "short"]),
+    targetMinutes: z.number().min(0.25).max(60).nullable(),
+    visualStyle: z.string().max(40).nullable(),
+  }),
 ]);
 
 export async function POST(req: NextRequest, ctx: RouteContext<"/api/jobs/[id]">) {
@@ -52,6 +59,13 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/jobs/[id]">
   const body = Action.safeParse(await req.json().catch(() => null));
   if (!body.success) return Response.json({ error: "Ação inválida." }, { status: 400 });
   const a = body.data;
+  if (a.action === "configure") {
+    try {
+      return Response.json({ job: configureJob(id, { templateId: a.templateId, format: a.format, targetMinutes: a.targetMinutes, visualStyle: a.visualStyle as never }) });
+    } catch (e) {
+      return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 400 });
+    }
+  }
   const job = a.action === "retry" ? retryJob(id) : a.action === "cancel" ? cancelJob(id) : redoFromStep(id, a.step);
   return Response.json({ job });
 }

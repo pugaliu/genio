@@ -137,7 +137,7 @@ export function getJob(id: number): Job | null {
 }
 
 export type CreateJobInput = {
-  templateId: number;
+  templateId?: number | null; // sem molde = fica "aguardando molde" (escolhido depois na Produção)
   topic?: string | null;
   ideaId?: number | null;
   targetMinutes?: number | null;
@@ -147,7 +147,7 @@ export type CreateJobInput = {
 };
 
 export function createJob(input: CreateJobInput): Job {
-  if (!getTemplate(input.templateId)) throw new Error("Molde não encontrado.");
+  if (input.templateId != null && !getTemplate(input.templateId)) throw new Error("Molde não encontrado.");
   const format: VideoFormat = input.format === "short" ? "short" : "long";
   if (!input.topic?.trim() && !input.ideaId && !input.sourceJobId) throw new Error("Informe um tema ou escolha uma ideia.");
   if (input.sourceJobId) {
@@ -165,7 +165,7 @@ export function createJob(input: CreateJobInput): Job {
     )
     .run(
       input.ideaId ?? null,
-      input.templateId,
+      input.templateId ?? null,
       input.topic?.trim() || null,
       input.targetMinutes ?? (format === "short" ? 0.75 : null),
       input.visualStyle ?? null,
@@ -335,14 +335,14 @@ export function getWorkerInfo(): WorkerInfo {
 /** Próximo job da fila (maior prioridade, mais antigo). */
 export function nextQueuedJob(): Job | null {
   const r = getDb()
-    .prepare(`${SELECT} WHERE j.status = 'queued' ORDER BY j.priority DESC, j.id LIMIT 1`)
+    .prepare(`${SELECT} WHERE j.status = 'queued' AND j.template_id IS NOT NULL ORDER BY j.priority DESC, j.id LIMIT 1`)
     .get() as Row | undefined;
   return r ? fromRow(r) : null;
 }
 
 /** Todos os jobs na fila, na ordem em que o worker pega (maior prioridade, mais antigo). */
 export function queuedJobs(): Job[] {
-  return (getDb().prepare(`${SELECT} WHERE j.status = 'queued' ORDER BY j.priority DESC, j.id`).all() as Row[]).map(fromRow);
+  return (getDb().prepare(`${SELECT} WHERE j.status = 'queued' AND j.template_id IS NOT NULL ORDER BY j.priority DESC, j.id`).all() as Row[]).map(fromRow);
 }
 
 /** Duração efetiva (min) e estilo efetivo de um job. */
@@ -352,4 +352,28 @@ export function effectiveSettings(job: Job): { minutes: number; style: VisualSty
     minutes: job.targetMinutes ?? (job.format === "short" ? 0.75 : (t?.targetMinutes ?? 10)),
     style: job.visualStyle ?? t?.visualStyle ?? "documentario",
   };
+}
+
+/**
+ * "Escolher molde" na Produção: define (ou troca) molde, formato, duração e estilo de um job que ainda não começou.
+ * Um job sem molde fica parado na fila ("aguardando molde") até isso.
+ */
+export function configureJob(
+  id: number,
+  p: { templateId: number; format: VideoFormat; targetMinutes: number | null; visualStyle: VisualStyleId | null },
+): Job {
+  const job = getJob(id);
+  if (!job) throw new Error("Job não encontrado.");
+  if (job.stepsDone.length || job.status === "running") throw new Error("Esse vídeo já começou a ser produzido; para mudar o molde, crie outro.");
+  if (!getTemplate(p.templateId)) throw new Error("Molde não encontrado.");
+  if (p.visualStyle && !VISUAL_STYLES.some((s) => s.id === p.visualStyle)) throw new Error("Estilo visual inválido.");
+  if (p.format === "short" && p.targetMinutes != null && (p.targetMinutes < 0.25 || p.targetMinutes > 3)) throw new Error("Shorts: entre 15 segundos e 3 minutos.");
+  if (p.format === "long" && p.targetMinutes != null && (p.targetMinutes < 1 || p.targetMinutes > 60)) throw new Error("Vídeo longo: de 1 a 60 minutos.");
+  getDb()
+    .prepare(
+      `UPDATE jobs SET template_id = ?, format = ?, target_minutes = ?, visual_style = ?, status = 'queued', error = NULL, updated_at = datetime('now') WHERE id = ?`,
+    )
+    .run(p.templateId, p.format, p.targetMinutes ?? (p.format === "short" ? 0.75 : null), p.visualStyle, id);
+  addJobLog(id, null, "info", `Molde escolhido: ${getTemplate(p.templateId)!.name} · ${p.format === "short" ? "Short vertical" : "vídeo longo"}.`);
+  return getJob(id)!;
 }

@@ -77,6 +77,7 @@ export type RenderScene = {
 export type VideoProps = {
   style: StyleId;
   format?: VideoFormat; // "short" = vertical 1080x1920, legendas grandes no centro
+  edit?: { transition: "fade" | "corte" | "slide"; zoom: "nenhum" | "suave" | "forte" }; // estilo de edição do molde
   fps: number;
   width: number;
   height: number;

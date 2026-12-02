@@ -35,6 +35,118 @@ export const THUMBNAIL_PRESETS = [
 ] as const;
 export type ThumbnailPresetId = (typeof THUMBNAIL_PRESETS)[number]["id"];
 
+// ───────────────────────── estilo de edição ─────────────────────────
+// O "jeito de editar" do molde: ritmo dos cortes, transição, zoom, quanto texto na tela, volume da música,
+// regras escritas pelo dono e regras APRENDIDAS com as avaliações de cada vídeo (👍/👎 + comentário).
+
+export const PACES = [
+  { id: "calmo", label: "Calmo", hint: "Cenas longas (25–45 palavras), respiros entre elas. Documentário contemplativo." },
+  { id: "medio", label: "Médio", hint: "Cenas de 15–35 palavras. Ritmo padrão do YouTube." },
+  { id: "rapido", label: "Rápido", hint: "Cortes a cada 2–5 s (8–20 palavras), quase sem pausa. Retenção alta." },
+] as const;
+export const TRANSITIONS = [
+  { id: "fade", label: "Dissolver" },
+  { id: "corte", label: "Corte seco" },
+  { id: "slide", label: "Deslizar" },
+] as const;
+export const ZOOMS = [
+  { id: "nenhum", label: "Sem zoom" },
+  { id: "suave", label: "Zoom suave" },
+  { id: "forte", label: "Zoom forte" },
+] as const;
+export const TEXT_MIX = [
+  { id: "pouco", label: "Pouco texto", hint: "Quase só imagens; textos só em momentos-chave." },
+  { id: "medio", label: "Equilibrado", hint: "Imagens com títulos, listas e números de vez em quando." },
+  { id: "muito", label: "Muito texto", hint: "Títulos, listas e números em boa parte das cenas (estilo aula)." },
+] as const;
+
+const enumOf = <T extends readonly { id: string }[]>(arr: T) => z.enum(arr.map((x) => x.id) as [T[number]["id"], ...T[number]["id"][]]);
+
+export const EditStyleSchema = z.object({
+  preset: z.string().trim().max(40),
+  pace: enumOf(PACES),
+  transition: enumOf(TRANSITIONS),
+  zoom: enumOf(ZOOMS),
+  textMix: enumOf(TEXT_MIX),
+  musicVolume: z.number().min(0).max(0.5).nullable(), // null = usa o da Config
+  rules: z.string().trim().max(3000), // regras de edição escritas pelo dono
+  learned: z.array(z.string().trim().min(3).max(300)).max(20), // aprendidas com as avaliações
+});
+export type EditStyle = z.infer<typeof EditStyleSchema>;
+
+/** Estilos de edição prontos (cada um define o visual + o jeito de editar). */
+export const EDIT_PRESETS = [
+  {
+    id: "documentario-classico",
+    label: "Documentário clássico",
+    hint: "Fotos com zoom lento, dissolve suave, pouco texto. Para história, ciência, mistérios.",
+    visualStyle: "documentario",
+    burnSubtitles: false,
+    edit: { pace: "calmo", transition: "fade", zoom: "suave", textMix: "pouco", musicVolume: 0.15 },
+  },
+  {
+    id: "youtube-dinamico",
+    label: "YouTube dinâmico",
+    hint: "Cortes rápidos, zoom forte, legenda na tela. Para curiosidades e listas que prendem.",
+    visualStyle: "documentario",
+    burnSubtitles: true,
+    edit: { pace: "rapido", transition: "corte", zoom: "forte", textMix: "medio", musicVolume: 0.2 },
+  },
+  {
+    id: "aula-slides",
+    label: "Aula em slides",
+    hint: "Slides limpos com títulos, listas e números. Para finanças, tutoriais, explicações.",
+    visualStyle: "keynote",
+    burnSubtitles: false,
+    edit: { pace: "medio", transition: "slide", zoom: "nenhum", textMix: "muito", musicVolume: 0.12 },
+  },
+  {
+    id: "hacker",
+    label: "Terminal hacker",
+    hint: "Texto sendo digitado, cortes secos. Para tecnologia, IA, segurança, programação.",
+    visualStyle: "terminal",
+    burnSubtitles: false,
+    edit: { pace: "medio", transition: "corte", zoom: "nenhum", textMix: "muito", musicVolume: 0.15 },
+  },
+  {
+    id: "scrapbook",
+    label: "Scrapbook / colagem",
+    hint: "Polaroides, recortes e post-its. Para arte, lifestyle, histórias de pessoas.",
+    visualStyle: "colagem",
+    burnSubtitles: true,
+    edit: { pace: "medio", transition: "slide", zoom: "suave", textMix: "medio", musicVolume: 0.18 },
+  },
+  {
+    id: "retro-gamer",
+    label: "Retrô 8-bit",
+    hint: "Pixel art, HUD de jogo, caixas de diálogo. Para games, nostalgia, tecnologia.",
+    visualStyle: "pixel",
+    burnSubtitles: true,
+    edit: { pace: "rapido", transition: "corte", zoom: "suave", textMix: "medio", musicVolume: 0.2 },
+  },
+  {
+    id: "livro-infantil",
+    label: "Livro de histórias",
+    hint: "Livro pop-up, página virando, letra de livro infantil. Para contos, lendas, histórias para crianças.",
+    visualStyle: "popup",
+    burnSubtitles: true,
+    edit: { pace: "calmo", transition: "fade", zoom: "suave", textMix: "pouco", musicVolume: 0.15 },
+  },
+  {
+    id: "historia-animada",
+    label: "História animada (palitinho)",
+    hint: "Boneco de palito animado em código, com cenários e ações. Para histórias de ficção e humor.",
+    visualStyle: "palitinho",
+    burnSubtitles: true,
+    edit: { pace: "medio", transition: "fade", zoom: "suave", textMix: "pouco", musicVolume: 0.15 },
+  },
+] as const;
+export type EditPresetId = (typeof EDIT_PRESETS)[number]["id"];
+
+export function defaultEditStyle(): EditStyle {
+  return { preset: "documentario-classico", pace: "medio", transition: "fade", zoom: "suave", textMix: "medio", musicVolume: null, rules: "", learned: [] };
+}
+
 // Sugestões para os campos de "momento" (o dono pode escrever outro).
 export const MOMENT_SUGGESTIONS = [
   "logo após o gancho (primeiros 60 s)",
@@ -81,6 +193,7 @@ export const TemplateInputSchema = z.object({
   visualStyle: z.enum(VISUAL_STYLES.map((s) => s.id) as [VisualStyleId, ...VisualStyleId[]]),
   scriptRules: ScriptRulesSchema,
   thumbnailStyle: ThumbnailStyleSchema,
+  editStyle: EditStyleSchema.default(defaultEditStyle),
   productName: text(200),
   productUrl: z.union([z.literal(""), z.url("Link do produto inválido (comece com https://).").max(500)]),
   productPitch: text(1000),
@@ -113,6 +226,7 @@ export function emptyTemplate(): TemplateInput {
       subscribeCtaMoment: "após o 1º capítulo",
     },
     thumbnailStyle: { preset: "impacto", notes: "" },
+    editStyle: defaultEditStyle(),
     productName: "",
     productUrl: "",
     productPitch: "",

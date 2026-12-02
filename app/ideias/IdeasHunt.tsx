@@ -101,10 +101,6 @@ export function IdeasHunt() {
     setSt((s) => (s?.result ? { ...s, result: { ...s.result, ideas: s.result.ideas.map((i) => (i.id === idea.id ? idea : i)) } } : s));
   }
 
-  async function setTemplate(id: number) {
-    setSt((s) => (s ? { ...s, templateId: id } : s));
-    await postJson("/api/ideas", { templateId: id }, "PATCH");
-  }
 
   async function removeSearch(id: number) {
     const r = await fetch(`/api/ideas?searchId=${id}`, { method: "DELETE" });
@@ -205,18 +201,9 @@ export function IdeasHunt() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3 text-sm">
-            <span className="font-medium">Molde para a fila:</span>
-            {st.templates.length ? (
-              <select className="field py-1" value={st.templateId ?? ""} onChange={(e) => setTemplate(Number(e.target.value))}>
-                {st.templates.map((t) => (
-                  <option key={t.id} value={t.id}>{t.name}</option>
-                ))}
-              </select>
-            ) : (
-              <span className="text-amber-600">
-                nenhum molde ainda — <Link href="/moldes" className="underline">crie um na aba Moldes</Link>
-              </span>
-            )}
+            <span className="text-muted">
+              As ideias vão para a <Link href="/producao" className="link">Produção</Link>, onde você escolhe o molde e o formato (vídeo longo ou Short).
+            </span>
             {discardedCount > 0 && (
               <label className="ml-auto flex items-center gap-1.5 text-xs text-muted">
                 <input type="checkbox" checked={showDiscarded} onChange={(e) => setShowDiscarded(e.target.checked)} />
@@ -232,7 +219,7 @@ export function IdeasHunt() {
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {ideas.map((idea, i) => (
-                <IdeaCardView key={idea.id} idea={idea} rank={i + 1} templateId={st.templateId} onChange={patchIdea} />
+                <IdeaCardView key={idea.id} idea={idea} rank={i + 1} onChange={patchIdea} />
               ))}
             </div>
           )}
@@ -264,15 +251,14 @@ export function IdeasHunt() {
   );
 }
 
-function IdeaCardView({ idea, rank, templateId, onChange }: { idea: IdeaCard; rank: number; templateId: number | null; onChange: (i: IdeaCard) => void }) {
+function IdeaCardView({ idea, rank, onChange }: { idea: IdeaCard; rank: number; onChange: (i: IdeaCard) => void }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
   async function addToQueue() {
-    if (!templateId) return;
     setBusy(true);
     setErr(null);
-    const { ok, data } = await postJson("/api/jobs", { templateId, ideaId: idea.id });
+    const { ok, data } = await postJson("/api/jobs", { ideaId: idea.id });
     setBusy(false);
     if (!ok) setErr(data.error ?? "Erro ao adicionar.");
     else onChange({ ...idea, status: "queued" });
@@ -332,7 +318,7 @@ function IdeaCardView({ idea, rank, templateId, onChange }: { idea: IdeaCard; ra
             <button className={btnGhostSm} disabled={busy} onClick={() => setStatus("new")}>Restaurar</button>
           ) : (
             <>
-              <button className={btnSm} disabled={busy || !templateId} onClick={addToQueue} title={templateId ? undefined : "Crie um molde primeiro"}>
+              <button className={btnSm} disabled={busy} onClick={addToQueue} title="Vai para a Produção; lá você escolhe o molde">
                 {busy ? "…" : "＋ Adicionar à fila"}
               </button>
               <button className={btnGhostSm} disabled={busy} onClick={() => setStatus("discarded")}>Descartar</button>

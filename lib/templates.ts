@@ -1,7 +1,10 @@
 // Moldes (um por canal): acesso ao banco. Tipos e validação ficam em templateSchema.ts.
 import { getDb } from "./db";
 import {
+  defaultEditStyle,
+  EditStyleSchema,
   emptyTemplate,
+  type EditStyle,
   THUMBNAIL_PRESETS,
   VISUAL_STYLES,
   type ChannelOption,
@@ -31,6 +34,7 @@ type Row = {
   visual_style: string;
   script_rules: string | null;
   thumbnail_style: string | null;
+  edit_style: string | null;
   product_name: string | null;
   product_url: string | null;
   product_pitch: string | null;
@@ -76,6 +80,10 @@ function fromRow(r: Row): Template {
     visualStyle: (VISUAL_STYLES.some((s) => s.id === r.visual_style) ? r.visual_style : "documentario") as VisualStyleId,
     scriptRules: { ...base.scriptRules, ...rules },
     thumbnailStyle: { preset, notes: thumb.notes ?? "" },
+    editStyle: (() => {
+      const e = EditStyleSchema.safeParse({ ...defaultEditStyle(), ...parseJson<Partial<EditStyle>>(r.edit_style, {}) });
+      return e.success ? e.data : defaultEditStyle();
+    })(),
     productName: r.product_name ?? "",
     productUrl: r.product_url ?? "",
     productPitch: r.product_pitch ?? "",
@@ -104,6 +112,7 @@ function toParams(t: TemplateInput) {
     visual_style: t.visualStyle,
     script_rules: JSON.stringify(t.scriptRules),
     thumbnail_style: JSON.stringify(t.thumbnailStyle),
+    edit_style: JSON.stringify(t.editStyle),
     product_name: t.productName,
     product_url: t.productUrl,
     product_pitch: t.productPitch,

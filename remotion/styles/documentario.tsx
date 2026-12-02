@@ -146,7 +146,8 @@ const MapLabel: React.FC<{ scene: RenderScene }> = ({ scene }) => {
   );
 };
 
-const Scene: React.FC<{ scene: RenderScene; video: VideoProps }> = ({ scene }) => {
+const Scene: React.FC<{ scene: RenderScene; video: VideoProps }> = ({ scene, video }) => {
+  const zoom = video.edit?.zoom === "nenhum" ? 0 : video.edit?.zoom === "forte" ? 2.2 : 1;
   const dur = scene.durationInFrames + 20;
   const t = scene.visual.type;
   const photo = t === "stock_image" || t === "map";
@@ -154,7 +155,7 @@ const Scene: React.FC<{ scene: RenderScene; video: VideoProps }> = ({ scene }) =
     <AbsoluteFill style={{ background: "#0b0c10" }}>
       {photo && scene.imageUrl ? (
         <>
-          <KenBurns src={scene.imageUrl} variant={scene.index} duration={dur} />
+          <KenBurns src={scene.imageUrl} variant={scene.index} duration={dur} intensity={zoom} />
           <Vignette />
         </>
       ) : (

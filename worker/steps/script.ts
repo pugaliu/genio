@@ -15,6 +15,7 @@ import {
   type Scene,
   type ScenesFile,
 } from "../../remotion/types";
+import type { EditStyle } from "../../lib/templateSchema";
 import { exists, readJson, writeJson, type StepContext } from "../context";
 import { languageLabel, type Research } from "./research";
 
@@ -87,6 +88,31 @@ export function planBlocks(n: number, minutes: number): number[][] {
   const blocks: number[][] = [];
   for (let i = 0; i < n; i += perBlock) blocks.push(Array.from({ length: Math.min(perBlock, n - i) }, (_, k) => i + k));
   return blocks;
+}
+
+/** Tamanho das cenas conforme o ritmo do estilo de edição do molde. */
+function sceneSizeLine(pace: EditStyle["pace"], story: boolean): string {
+  const unit = story ? "um acontecimento por cena" : "uma ideia por cena";
+  if (pace === "calmo") return `Cada cena: 25 a 45 palavras (${unit}, ~10 a 18 segundos) — ritmo calmo, contemplativo.`;
+  if (pace === "rapido") return `Cada cena: 8 a 20 palavras (${unit}, ~3 a 7 segundos) — cortes rápidos, muitas cenas.`;
+  return story ? `Cada cena: 10 a 30 palavras (${unit}, ~4 a 10 segundos).` : `Cada cena: 15 a 35 palavras (${unit}, ~6 a 14 segundos).`;
+}
+
+/** O "estilo de edição" do molde: mistura de texto/imagem, regras do dono e regras aprendidas com as avaliações. */
+function editStyleLines(e: EditStyle, story: boolean): string[] {
+  const mix =
+    e.textMix === "muito"
+      ? "Mistura visual: muito texto na tela — use text_card, list e stat em boa parte das cenas (estilo aula)."
+      : e.textMix === "pouco"
+        ? "Mistura visual: pouco texto na tela — quase só imagens; text_card/list/stat só em momentos-chave."
+        : "Mistura visual: equilibrada — imagens com títulos, listas e números de vez em quando.";
+  return [
+    "",
+    "## Estilo de edição deste molde (siga à risca)",
+    story ? "" : `- ${mix}`,
+    e.rules ? `- Regras do dono: ${e.rules}` : "",
+    ...(e.learned.length ? ["- Aprendido com as avaliações dos vídeos anteriores deste molde (prioridade alta):", ...e.learned.map((l) => `  • ${l}`)] : []),
+  ];
 }
 
 function styleGuidance(style: string): string {
@@ -191,6 +217,7 @@ export async function script(ctx: StepContext) {
       t.scriptRules.structure ? `Estrutura/ritmo: ${t.scriptRules.structure}` : "",
       t.notes ? `Observações do dono: ${t.notes}` : "",
       ...specials,
+      ...editStyleLines(t.editStyle, story),
       chapters.includes(n - 1) ? "- O último capítulo fecha o vídeo com uma conclusão forte (sem 'é isso, pessoal')." : "",
       prevScenes.length ? `\nO bloco anterior terminou assim (continue naturalmente, sem repetir):\n${prevScenes.map((s) => `“${s.narration}”`).join("\n")}` : "",
       "",
@@ -198,7 +225,7 @@ export async function script(ctx: StepContext) {
       short
         ? `O Short INTEIRO: NO MÁXIMO ${totalWords} palavras (~${seconds} s), em ${Math.max(4, Math.round(seconds / 6))} a ${Math.max(5, Math.round(seconds / 4.5))} cenas. Cada cena: 6 a 14 palavras (~3 a 5 segundos), ritmo rápido. Passar do tamanho estraga o Short.`
         : `Cada capítulo: cerca de ${wordsPerChapter} palavras de narração no total (somando as cenas). Isso é importante: o vídeo precisa ter ~${ctx.minutes} min.`,
-      short ? "" : story ? "Cada cena: 10 a 30 palavras (um acontecimento por cena, ~4 a 10 segundos)." : "Cada cena: 15 a 45 palavras (uma ideia por cena, ~6 a 18 segundos).",
+      short ? "" : sceneSizeLine(t.editStyle.pace, story),
       short ? "- SHORT: a primeira frase é o gancho (prende em 1–2 segundos, sem 'olá'); uma ideia só; termina com virada ou frase de impacto que dá vontade de rever." : "",
       "",
       "## Narração (vai para uma voz sintética)",

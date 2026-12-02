@@ -175,7 +175,7 @@ function VideoCard({
               <button className={btnGhost} disabled={busy} onClick={generateMissing}>
                 ✨ Gerar thumbnail e metadados
               </button>
-              {worker && !worker.alive && <span>(ligue o worker: npm run worker)</span>}
+              {worker && !worker.alive && <span>(ligando o worker…)</span>}
             </div>
           )}
           {children}

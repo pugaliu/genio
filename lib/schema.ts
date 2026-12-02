@@ -261,4 +261,17 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE jobs ADD COLUMN format TEXT NOT NULL DEFAULT 'long';
   ALTER TABLE jobs ADD COLUMN source_job_id INTEGER REFERENCES jobs(id) ON DELETE SET NULL;
   `,
+  /* 9 — estilo de edição do molde + avaliações de cada vídeo (o molde "aprende" com elas) */ `
+  ALTER TABLE templates ADD COLUMN edit_style TEXT;           -- JSON (EditStyle)
+  CREATE TABLE template_feedback (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    template_id INTEGER NOT NULL REFERENCES templates(id) ON DELETE CASCADE,
+    job_id      INTEGER REFERENCES jobs(id) ON DELETE SET NULL,
+    rating      INTEGER NOT NULL CHECK (rating IN (-1, 1)),
+    comment     TEXT,
+    applied     INTEGER NOT NULL DEFAULT 0,                   -- já virou regra aprendida
+    created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX idx_feedback_template ON template_feedback(template_id, id);
+  `,
 ];

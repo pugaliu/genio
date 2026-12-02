@@ -47,6 +47,7 @@ export function buildProps(ctx: StepContext, baseUrl: string): VideoProps {
   return {
     style: ctx.style,
     format: ctx.format,
+    edit: { transition: ctx.template.editStyle.transition, zoom: ctx.template.editStyle.zoom },
     fps: timeline.fps,
     width: ctx.format === "short" ? 1080 : 1920,
     height: ctx.format === "short" ? 1920 : 1080,
@@ -86,7 +87,7 @@ async function pickMusic(jobId: number, durationSec: number): Promise<string[]> 
 async function mixAudio(ctx: StepContext, silent: string, out: string, durationSec: number) {
   const narration = path.join(ctx.dir, "narration.wav");
   const tracks = await pickMusic(ctx.job.id, durationSec);
-  const vol = Number(getSetting(SETTING_KEYS.musicVolume) ?? "0.18") || 0.18;
+  const vol = ctx.template.editStyle.musicVolume ?? (Number(getSetting(SETTING_KEYS.musicVolume) ?? "0.18") || 0.18);
   const fmt = "aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo";
   const D = durationSec.toFixed(3);
   const args = ["-i", silent, "-i", narration];

@@ -2,11 +2,13 @@
 import { connection } from "next/server";
 import { z } from "zod";
 import { createJob, getWorkerInfo, listJobs } from "@/lib/jobs";
+import { ensureWorker } from "@/lib/workerProcess";
 import { listTemplates, VISUAL_STYLES } from "@/lib/templates";
 import { listMusic } from "@/lib/music";
 
 export async function GET() {
   await connection();
+  ensureWorker(getWorkerInfo().alive);
   return Response.json({
     jobs: listJobs(),
     worker: getWorkerInfo(),
@@ -16,7 +18,7 @@ export async function GET() {
 }
 
 const Body = z.object({
-  templateId: z.number().int().positive(),
+  templateId: z.number().int().positive().nullable().optional(), // sem molde: escolhido depois na Produção
   topic: z.string().trim().max(500).optional(),
   ideaId: z.number().int().positive().optional(),
   targetMinutes: z.number().min(0.25).max(60).nullable().optional(),

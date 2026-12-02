@@ -3,11 +3,13 @@ import { connection } from "next/server";
 import { z } from "zod";
 import { getWorkerInfo } from "@/lib/jobs";
 import { getNightInfo, markNightSeen, startNight, stopNight } from "@/lib/night";
-import { startWorkerDetached } from "@/lib/workerProcess";
+import { ensureWorker, startWorkerDetached } from "@/lib/workerProcess";
 
 export async function GET() {
   await connection();
-  return Response.json({ ...getNightInfo(), worker: getWorkerInfo() });
+  const worker = getWorkerInfo();
+  ensureWorker(worker.alive); // app aberto = worker ligado (sem precisar de PowerShell)
+  return Response.json({ ...getNightInfo(), worker });
 }
 
 const Body = z.discriminatedUnion("action", [
