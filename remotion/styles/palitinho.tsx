@@ -8,6 +8,7 @@ import { loadFont as loadHand } from "@remotion/google-fonts/PatrickHand";
 import { Captions, fitFont, useLayout } from "../common";
 import type { RenderScene, StickScene, VideoProps } from "../types";
 import type { StyleDef } from "./index";
+import { BarnInterior, FarmOutdoor, FlashbackOverlay, HeadAccessory, Scarecrow, ThreatFigure, type Look } from "./farm";
 
 const { fontFamily: HAND } = loadHand("normal", { weights: ["400"], subsets: ["latin", "latin-ext"] });
 const { fontFamily: BANG } = loadBangers("normal", { weights: ["400"], subsets: ["latin", "latin-ext"] });
@@ -175,10 +176,11 @@ const Figure: React.FC<{
   headFill?: string;
   face: Face;
   bandana?: boolean;
+  look?: Look;
   t: number;
   width?: number;
   opacity?: number;
-}> = ({ b, dir, color = INK, headFill = "#ffffff", face, bandana, t, width = 9, opacity = 1 }) => {
+}> = ({ b, dir, color = INK, headFill = "#ffffff", face, bandana, look, t, width = 9, opacity = 1 }) => {
   const line = (pts: [number, number][]) => pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(" ");
   const [hx, hy] = b.head;
   const ex = hx + dir * 12;
@@ -189,7 +191,8 @@ const Figure: React.FC<{
       <path d={line([b.hip, b.neck])} />
       <path d={line([b.sh, b.re, b.rh])} />
       <circle cx={hx} cy={hy} r={HEAD_R} fill={headFill} strokeWidth={width * 0.8} />
-      {bandana && (
+      {look && look !== "bandana" && <HeadAccessory hx={b.head[0]} hy={b.head[1]} dir={dir} look={look} r={HEAD_R} />}
+      {bandana && (!look || look === "bandana") && (
         <g stroke="none" fill="#e0352b">
           <path d={`M${hx - HEAD_R + 2} ${hy - 10} Q ${hx} ${hy - 26} ${hx + HEAD_R - 2} ${hy - 10} L ${hx + HEAD_R - 4} ${hy - 1} Q ${hx} ${hy - 15} ${hx - HEAD_R + 4} ${hy - 1} Z`} />
           <path
@@ -424,10 +427,10 @@ const Building: React.FC<{ x: number; w: number; h: number; color: string; seed:
 /** Cenário (atrás dos personagens). `scroll` desloca as camadas quando o boneco corre. */
 const Backdrop: React.FC<{ setting: Setting; time: Time; f: number; scroll: number }> = ({ setting, time, f, scroll }) => {
   const night = time === "noite";
-  const indoor = ["casa", "quarto", "mercado", "abrigo", "hospital", "escola"].includes(setting);
+  const indoor = ["casa", "quarto", "mercado", "abrigo", "hospital", "escola", "celeiro"].includes(setting);
   if (indoor) {
-    const wall = { casa: "#f2d9b0", quarto: "#cfe0f5", mercado: "#f0f0e6", abrigo: "#9aa0a6", hospital: "#e3f2ee", escola: "#f5e7c8" }[setting as "casa"];
-    const floor = { casa: "#a8743f", quarto: "#b88a5c", mercado: "#d0d0c8", abrigo: "#6d7177", hospital: "#cfd8d6", escola: "#b07a48" }[setting as "casa"];
+    const wall = { casa: "#f2d9b0", quarto: "#cfe0f5", mercado: "#f0f0e6", abrigo: "#9aa0a6", hospital: "#e3f2ee", escola: "#f5e7c8", celeiro: "#8a5a36" }[setting as "casa"];
+    const floor = { casa: "#a8743f", quarto: "#b88a5c", mercado: "#d0d0c8", abrigo: "#6d7177", hospital: "#cfd8d6", escola: "#b07a48", celeiro: "#c9a25a" }[setting as "casa"];
     return (
       <g>
         <rect x={-W} y={-1400} width={W * 3} height={H + 1400} fill={wall} />
@@ -505,13 +508,14 @@ const Backdrop: React.FC<{ setting: Setting; time: Time; f: number; scroll: numb
             </text>
           </g>
         )}
+        {setting === "celeiro" && <BarnInterior ground={GROUND} t={f / 30} />}
         {night && <rect x={-W} y={-1400} width={W * 3} height={H + 2000} fill="rgba(10,14,40,0.35)" />}
       </g>
     );
   }
 
   // externos
-  const groundColor = { rua: "#6b6b70", cidade: "#5e5e63", estrada: "#55565b", floresta: "#4f8a3c", telhado: "#7d6a5a", praia: "#ecd59a" }[setting as "rua"] ?? "#6b6b70";
+  const groundColor = { rua: "#6b6b70", cidade: "#5e5e63", estrada: "#55565b", floresta: "#4f8a3c", telhado: "#7d6a5a", praia: "#ecd59a", fazenda: "#6f9a3f", milharal: "#6b5a3a" }[setting as "rua"] ?? "#6b6b70";
   const par = (k: number) => -((scroll * k) % (W * 1.0));
   return (
     <g>
@@ -594,6 +598,7 @@ const Backdrop: React.FC<{ setting: Setting; time: Time; f: number; scroll: numb
           ))}
         </g>
       )}
+      {(setting === "fazenda" || setting === "milharal") && <FarmOutdoor setting={setting} ground={GROUND} night={night} par={par} t={f / 30} />}
       {night && <rect x={-W} y={-1400} width={W * 3} height={H + 2000} fill="rgba(8,12,40,0.38)" />}
     </g>
   );
@@ -688,7 +693,8 @@ const StickWorld: React.FC<{ scene: RenderScene; s: StickScene }> = ({ scene, s 
   const { vertical } = useLayout();
   const t = frame / fps;
   const dur = scene.durationInFrames / fps;
-  const outdoor = !["casa", "quarto", "mercado", "abrigo", "hospital", "escola"].includes(s.setting);
+  const outdoor = !["casa", "quarto", "mercado", "abrigo", "hospital", "escola", "celeiro"].includes(s.setting);
+  const threat = s.threat ?? "zumbi";
   const running = s.action === "correr" || s.action === "fugir";
   const driving = s.action === "dirigir";
   const scroll = (running ? 22 : driving ? 30 : 0) * frame;
@@ -784,7 +790,11 @@ const StickWorld: React.FC<{ scene: RenderScene; s: StickScene }> = ({ scene, s 
                 const zx = 1270 + ((i * 97 + t * (14 + i * 3)) % 430);
                 return (
                   <g key={`zw${i}`} transform={`translate(${zx} 540) scale(0.42) translate(${-zx} ${-GROUND})`}>
-                    <Figure b={solve(zombiePose(t, i * 1.3, false), zx, i % 2 ? 1 : -1)} dir={i % 2 ? 1 : -1} color={ZINK} headFill="#9fc495" face="zumbi" t={t} />
+                    {threat === "zumbi" ? (
+                      <Figure b={solve(zombiePose(t, i * 1.3, false), zx, i % 2 ? 1 : -1)} dir={i % 2 ? 1 : -1} color={ZINK} headFill="#9fc495" face="zumbi" t={t} />
+                    ) : (
+                      <ThreatFigure kind={threat} x={zx} ground={GROUND} t={t} phase={i * 1.3} depth={1} dir={i % 2 ? 1 : -1} />
+                    )}
                   </g>
                 );
               })}
@@ -799,7 +809,11 @@ const StickWorld: React.FC<{ scene: RenderScene; s: StickScene }> = ({ scene, s 
           .filter((z) => z.depth < 1)
           .map((z, i) => (
             <g key={`zb${i}`} transform={`translate(${z.zx} ${GROUND}) scale(${z.depth}) translate(${-z.zx} ${-GROUND - 40})`}>
-              <Figure b={solve(zombiePose(t, z.phase, z.attacking), z.zx, -1)} dir={-1} color={ZINK} headFill="#9fc495" face="zumbi" t={t} opacity={0.9} />
+              {threat === "zumbi" ? (
+                <Figure b={solve(zombiePose(t, z.phase, z.attacking), z.zx, -1)} dir={-1} color={ZINK} headFill="#9fc495" face="zumbi" t={t} opacity={0.9} />
+              ) : (
+                <ThreatFigure kind={threat} x={z.zx} ground={GROUND + 40} t={t} phase={z.phase} depth={1} dir={-1} />
+              )}
             </g>
           ))}
         {/* boneco */}
@@ -822,7 +836,7 @@ const StickWorld: React.FC<{ scene: RenderScene; s: StickScene }> = ({ scene, s 
             }
           >
             {has("mochila") && <Backpack b={body} dir={dir} />}
-            <Figure b={body} dir={dir} face={faceFor(s.action, s.mood)} bandana t={t} />
+            <Figure b={body} dir={dir} face={faceFor(s.action, s.mood)} bandana look={s.look} t={t} />
             {showBat && <Bat b={body} />}
             {showLight && <Flashlight b={body} dir={dir} night={night || s.setting === "abrigo"} />}
             {holding && <HandItem b={body} kind={holding} />}
@@ -838,12 +852,16 @@ const StickWorld: React.FC<{ scene: RenderScene; s: StickScene }> = ({ scene, s 
             })}
           </g>
         )}
-        {cover && (["floresta", "praia"].includes(s.setting) ? <Bush x={coverX} /> : outdoor ? <Car x={coverX + 60} wreck color="#8a8f99" /> : <Crate x={coverX} />)}
+        {cover && (["floresta", "praia", "milharal", "fazenda"].includes(s.setting) ? <Bush x={coverX} /> : outdoor ? <Car x={coverX + 60} wreck color="#8a8f99" /> : <Crate x={coverX} />)}
         {/* zumbis na frente */}
         {zombies
           .filter((z) => z.depth === 1)
           .map((z, i) => (
-            <Figure key={`zf${i}`} b={solve(zombiePose(t, z.phase, z.attacking), z.zx, -1)} dir={-1} color={ZINK} headFill="#9fc495" face="zumbi" t={t} />
+            threat === "zumbi" ? (
+              <Figure key={`zf${i}`} b={solve(zombiePose(t, z.phase, z.attacking), z.zx, -1)} dir={-1} color={ZINK} headFill="#9fc495" face="zumbi" t={t} />
+            ) : (
+              <ThreatFigure key={`zf${i}`} kind={threat} x={z.zx} ground={GROUND} t={t} phase={z.phase} depth={1} dir={-1} />
+            )
           ))}
         {/* efeitos */}
         {s.action === "lutar" && <Burst x={heroX + 220} y={GROUND - 330} text="POW!" k={pow} />}
@@ -916,7 +934,7 @@ const Hud: React.FC<{ s: StickScene }> = ({ s }) => {
       }}
     >
       <span style={{ fontSize: 36 }}>{night ? "🌙" : "☀️"}</span>
-      {s.clock ? `DIA 1 · ${s.clock}` : TIME_LABEL[s.time]}
+      {s.label ? `${s.label.toUpperCase()}${s.clock ? ` · ${s.clock}` : ""}` : s.clock ? s.clock : TIME_LABEL[s.time]}
     </div>
   );
 };
@@ -936,11 +954,53 @@ const Sign: React.FC<{ scene: RenderScene }> = ({ scene }) => {
   );
 };
 
+/** Cena do NARRADOR: o Espantalho no milharal, falando com o público (boca mexe enquanto há narração). */
+const NarratorScene: React.FC<{ scene: RenderScene; s: StickScene }> = ({ scene, s }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const { vertical } = useLayout();
+  const t = frame / fps;
+  const talking = frame < scene.speechFrames;
+  const zoom = interpolate(frame, [0, scene.durationInFrames], [1, 1.08]);
+  const time = s.time === "manha" || s.time === "tarde" ? "entardecer" : s.time;
+  return (
+    <svg width="100%" height="100%" viewBox={vertical ? `520 ${H + 70 - 1564} 880 1564` : `0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice" style={{ position: "absolute", inset: 0 }}>
+      <g transform={`translate(960 ${GROUND - 300}) scale(${zoom}) translate(-960 ${-(GROUND - 300)})`}>
+        <Backdrop setting="milharal" time={time} f={frame} scroll={0} />
+        <Scarecrow x={960} ground={GROUND - 20} scale={1.05} t={t} talking={talking} crows={2} />
+        {Array.from({ length: 3 }, (_, i) => (
+          <g key={i} transform={`translate(${((frame * (2 + i) + i * 600) % 2400) - 200} ${160 + i * 70})`}>
+            <path d={`M-20 0 q 10 ${-10 - Math.sin(t * 12 + i) * 8} 20 0 q 10 ${-10 - Math.sin(t * 12 + i) * 8} 20 0`} stroke="#111" strokeWidth={5} fill="none" />
+          </g>
+        ))}
+      </g>
+      <defs>
+        <radialGradient id="nvig" cx="0.5" cy="0.45" r="0.7">
+          <stop offset="0.55" stopColor="rgba(0,0,0,0)" />
+          <stop offset="1" stopColor="rgba(0,0,10,0.6)" />
+        </radialGradient>
+      </defs>
+      <rect x={-W} y={-1400} width={W * 3} height={H + 2000} fill="url(#nvig)" />
+    </svg>
+  );
+};
+
 const Scene: React.FC<{ scene: RenderScene; video: VideoProps }> = ({ scene }) => {
   const s = scene.visual.stick ?? null;
+  const { vertical } = useLayout();
+  const frame = useCurrentFrame();
+  if (s?.narrator)
+    return (
+      <AbsoluteFill style={{ background: "#141a33" }}>
+        <NarratorScene scene={scene} s={s} />
+      </AbsoluteFill>
+    );
   return (
     <AbsoluteFill style={{ background: "#9fd3ff" }}>
-      <StickWorld scene={scene} s={s ?? DEFAULT_STICK} />
+      <AbsoluteFill style={s?.flashback ? { filter: "sepia(0.8) contrast(1.08) brightness(0.92) saturate(0.8)" } : undefined}>
+        <StickWorld scene={scene} s={s ?? DEFAULT_STICK} />
+      </AbsoluteFill>
+      {s?.flashback && <FlashbackOverlay narratorTalking={frame < scene.speechFrames} vertical={vertical} />}
       {s ? <Hud s={s} /> : <Sign scene={scene} />}
     </AbsoluteFill>
   );

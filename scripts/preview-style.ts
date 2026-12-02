@@ -14,7 +14,15 @@ const arg = (n: string) => {
 };
 
 function stickDemo(): VideoProps {
-  const demos: [StickScene, string][] = [
+  const farm = process.argv.includes("--farm");
+  const farmDemos: [StickScene, string][] = [
+    [{ setting: "milharal", action: "parado", time: "noite", zombies: 0, props: [], mood: "tenso", narrator: true }, "Eu estava aqui, no meio do milharal, quando tudo começou."],
+    [{ setting: "fazenda", action: "andar", time: "entardecer", zombies: 1, threat: "vulto", look: "chapeu", props: ["lanterna"], mood: "tenso", flashback: true, label: "1987", clock: "18:40" }, "O velho Tonico voltava para casa."],
+    [{ setting: "celeiro", action: "esconder", time: "noite", zombies: 1, threat: "fantasma", look: "menina", props: [], mood: "panico", flashback: true, clock: "23:10" }, "A menina se escondeu no celeiro."],
+    [{ setting: "milharal", action: "assustado", time: "noite", zombies: 4, threat: "corvo", look: "idoso", props: [], mood: "panico", flashback: true, say: "Quem está aí?" }, "Os corvos não paravam de gritar."],
+    [{ setting: "fazenda", action: "fugir", time: "noite", zombies: 2, threat: "lobo", look: "chapeu", props: ["lanterna"], mood: "panico", flashback: true }, "Ele correu da matilha."],
+  ];
+  const demos: [StickScene, string][] = farm ? farmDemos : [
     [{ setting: "quarto", action: "acordar", time: "amanhecer", zombies: 0, props: [], mood: "calmo", clock: "06:40" }, "Ele acordou como em qualquer outro dia."],
     [{ setting: "rua", action: "assustado", time: "manha", zombies: 3, props: ["mochila"], mood: "panico", say: "ISSO NÃO É NORMAL!", clock: "07:15" }, "Mas a rua estava cheia deles."],
     [{ setting: "cidade", action: "fugir", time: "manha", zombies: 4, props: ["mochila", "taco"], mood: "panico", clock: "07:20" }, "Correu como nunca."],

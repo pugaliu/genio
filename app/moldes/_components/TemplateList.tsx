@@ -49,7 +49,7 @@ export function TemplateList() {
                 className="card block h-full overflow-hidden card-hover"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/style-previews/${t.visualStyle}.jpg`} alt="" className="aspect-[16/7] w-full object-cover" />
+                <img src={`/style-previews/${t.editStyle.preset === "espantalho-narrador" ? "espantalho" : t.visualStyle}.jpg`} alt="" className="aspect-[16/7] w-full object-cover" />
                 <div className="p-4">
                 <div className="flex items-start justify-between gap-2">
                   <h3 className="font-semibold">{t.name}</h3>

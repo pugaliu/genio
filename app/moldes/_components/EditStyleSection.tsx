@@ -18,6 +18,7 @@ type Feedback = { id: number; jobTitle: string | null; rating: 1 | -1; comment: 
 /** Cartão de preset com a prévia animada (toca ao passar o mouse; o selecionado toca sempre). */
 function PresetCard({ p, selected, onPick }: { p: (typeof EDIT_PRESETS)[number]; selected: boolean; onPick: () => void }) {
   const [hover, setHover] = useState(false);
+  const pv = "preview" in p ? p.preview : p.visualStyle;
   const play = hover || selected;
   return (
     <button
@@ -29,10 +30,10 @@ function PresetCard({ p, selected, onPick }: { p: (typeof EDIT_PRESETS)[number];
     >
       <div className="relative aspect-video bg-black">
         {play ? (
-          <video src={`/style-previews/${p.visualStyle}.mp4`} poster={`/style-previews/${p.visualStyle}.jpg`} autoPlay muted loop playsInline className="h-full w-full object-cover" />
+          <video src={`/style-previews/${pv}.mp4`} poster={`/style-previews/${pv}.jpg`} autoPlay muted loop playsInline className="h-full w-full object-cover" />
         ) : (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={`/style-previews/${p.visualStyle}.jpg`} alt="" className="h-full w-full object-cover" />
+          <img src={`/style-previews/${pv}.jpg`} alt="" className="h-full w-full object-cover" />
         )}
         {selected && <span className="badge badge-info absolute left-2 top-2 bg-white/90 dark:bg-black/70">✓ escolhido</span>}
         {!play && <span className="absolute bottom-2 right-2 rounded-full bg-black/60 px-2 py-0.5 text-[10px] text-white">▶ prévia</span>}

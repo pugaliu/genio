@@ -10,6 +10,8 @@ import {
   STICK_MOODS,
   STICK_PROPS,
   STICK_SETTINGS,
+  STICK_LOOKS,
+  STICK_THREATS,
   STICK_TIMES,
   VISUAL_TYPES,
   type Scene,
@@ -45,6 +47,11 @@ const SceneOutSchema = z.object({
         props: z.array(z.enum(STICK_PROPS)).max(4),
         mood: z.enum(STICK_MOODS),
         say: opt(48),
+        label: opt(20),
+        threat: z.enum(STICK_THREATS).optional(),
+        look: z.enum(STICK_LOOKS).optional(),
+        narrator: z.boolean().optional(),
+        flashback: z.boolean().optional(),
         clock: z.string().trim().regex(/^\d{2}:\d{2}$/).optional(),
       })
       .optional(),
@@ -128,6 +135,11 @@ function styleGuidance(style: string): string {
       "- say: OPCIONAL, uma fala curtíssima do boneco num balão (até 40 caracteres, ex.: 'Ah, não…'). Use em ~1 de cada 3 cenas, nunca repetindo a narração.",
       "- Varie as ações e cenários: a animação fica viva quando cada cena mostra algo diferente acontecendo, coerente com a narração.",
       "- searchTerms: use ['stick figure'] (não há fotos neste estilo).",
+      `- threat: o que aparece no lugar dos zumbis (${STICK_THREATS.join(", ")}); a quantidade vem de 'zombies'. Em suspense rural prefira vulto, fantasma, lobo ou corvo.`,
+      `- look: aparência do protagonista da cena (${STICK_LOOKS.join(", ")}); mantenha o mesmo personagem com o mesmo look ao longo da história.`,
+      "- label: etiqueta curta opcional antes do relógio (ex.: '1987', 'DIA 2', 'A LENDA').",
+      "- narrator: true = cena do NARRADOR (o Espantalho no milharal falando com o público; não mostra a ação). flashback: true = cena de lembrança contada pelo narrador (sépia, filme antigo).",
+      "  Use narrator/flashback SOMENTE se as regras do molde pedirem um narrador; nesse caso, toda cena da história é flashback e o narrador aparece na abertura, nas viradas e no fim.",
     ].join("\n");
   if (style === "colagem" || style === "popup")
     return `Estilo visual: ${style === "colagem" ? "colagem/scrapbook (fotos polaroide, recortes, post-its)" : "livro pop-up (ilustração que levanta da página)"}. Use stock_image em ~60% das cenas; text_card, list, quote e stat para dar ritmo.`;

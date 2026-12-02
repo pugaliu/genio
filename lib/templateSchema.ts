@@ -133,6 +133,15 @@ export const EDIT_PRESETS = [
     edit: { pace: "calmo", transition: "fade", zoom: "suave", textMix: "pouco", musicVolume: 0.15 },
   },
   {
+    id: "espantalho-narrador",
+    label: "Espantalho narrador",
+    hint: "Um espantalho conta a história no milharal; as cenas aparecem como flashback animado. Para suspense e lendas da roça.",
+    visualStyle: "palitinho",
+    preview: "espantalho",
+    burnSubtitles: true,
+    edit: { pace: "medio", transition: "fade", zoom: "suave", textMix: "pouco", musicVolume: 0.12 },
+  },
+  {
     id: "historia-animada",
     label: "História animada (palitinho)",
     hint: "Boneco de palito animado em código, com cenários e ações. Para histórias de ficção e humor.",

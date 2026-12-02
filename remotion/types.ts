@@ -18,7 +18,9 @@ export type SceneVisual = {
 };
 
 // ───────────────────────── animação de palitinho ─────────────────────────
-export const STICK_SETTINGS = ["quarto", "casa", "rua", "cidade", "mercado", "telhado", "floresta", "estrada", "abrigo", "hospital", "escola", "praia"] as const;
+export const STICK_SETTINGS = ["quarto", "casa", "rua", "cidade", "mercado", "telhado", "floresta", "estrada", "abrigo", "hospital", "escola", "praia", "fazenda", "celeiro", "milharal"] as const;
+export const STICK_THREATS = ["zumbi", "vulto", "fantasma", "lobo", "corvo"] as const; // o que aparece no lugar dos zumbis
+export const STICK_LOOKS = ["bandana", "chapeu", "menina", "idoso"] as const; // aparência do protagonista
 export const STICK_ACTIONS = [
   "parado", "andar", "correr", "fugir", "esconder", "espiar", "lutar", "pular", "comer", "dormir", "acordar",
   "assustado", "comemorar", "pensar", "falar", "procurar", "barricar", "cair", "dirigir", "acenar",
@@ -35,6 +37,11 @@ export type StickScene = {
   mood: (typeof STICK_MOODS)[number];
   say?: string; // fala curta do boneco num balão (até ~40 caracteres)
   clock?: string; // relógio da história, ex.: "07:30"
+  label?: string; // etiqueta antes do relógio, ex.: "DIA 1", "1987", "A LENDA"
+  threat?: (typeof STICK_THREATS)[number]; // tipo de ameaça (padrão: zumbi); a quantidade vem de "zombies"
+  look?: (typeof STICK_LOOKS)[number]; // aparência do protagonista (padrão: bandana)
+  narrator?: boolean; // cena do NARRADOR (o espantalho no milharal falando com o público)
+  flashback?: boolean; // cena de lembrança contada pelo narrador (sépia, filme antigo, narrador no canto)
 };
 
 /** Uma cena do scenes.json */

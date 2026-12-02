@@ -9,7 +9,7 @@ import { ffmpeg } from "../lib/proc";
 import { getBundle, serveDir } from "../lib/remotion";
 import type { RenderScene, StickScene, StyleId, VideoProps } from "../remotion/types";
 
-const ALL: StyleId[] = ["documentario", "keynote", "terminal", "colagem", "pixel", "popup", "palitinho"];
+const ALL: string[] = ["documentario", "keynote", "terminal", "colagem", "pixel", "popup", "palitinho", "espantalho"];
 const OUT = path.join(ROOT_DIR, "public", "style-previews");
 const SRC = path.join(DATA_DIR, "cache", "style-preview-src");
 const FPS = 30;
@@ -59,9 +59,18 @@ function scene(i: number, visual: RenderScene["visual"], narration: string, img:
   };
 }
 
-function demoProps(style: StyleId, base: string): VideoProps {
+function demoProps(name: string, base: string): VideoProps {
+  const style: StyleId = name === "espantalho" ? "palitinho" : (name as StyleId);
   let scenes: RenderScene[];
-  if (style === "palitinho") {
+  if (name === "espantalho") {
+    const st: [StickScene, string][] = [
+      [{ setting: "milharal", action: "parado", time: "noite", zombies: 0, props: [], mood: "tenso", narrator: true }, "Eu vi tudo daqui do milharal."],
+      [{ setting: "fazenda", action: "andar", time: "entardecer", zombies: 1, threat: "vulto", look: "chapeu", props: ["lanterna"], mood: "tenso", flashback: true, label: "1987", clock: "18:40" }, "O velho Tonico voltava pra casa…"],
+      [{ setting: "celeiro", action: "esconder", time: "noite", zombies: 1, threat: "fantasma", look: "menina", props: [], mood: "panico", flashback: true, clock: "23:10" }, "…e a menina se escondeu no celeiro."],
+      [{ setting: "milharal", action: "parado", time: "noite", zombies: 0, props: [], mood: "tenso", narrator: true }, "Mas ninguém acreditou em mim."],
+    ];
+    scenes = st.map(([stick, n], i) => scene(i, { type: "stick", searchTerms: [], stick }, n, null, base));
+  } else if (style === "palitinho") {
     const st: [StickScene, string][] = [
       [{ setting: "rua", action: "assustado", time: "manha", zombies: 3, props: ["mochila"], mood: "panico", say: "Ah, não!", clock: "07:15" }, "A rua estava cheia deles."],
       [{ setting: "cidade", action: "fugir", time: "tarde", zombies: 3, props: ["mochila", "taco"], mood: "panico", clock: "14:20" }, "Ele correu como nunca."],
@@ -97,7 +106,7 @@ async function main() {
   fs.mkdirSync(SRC, { recursive: true });
   await ensureImage("img1", "oil painting landscape");
   await ensureImage("img2", "colorful pigments");
-  const styles = (arg("styles")?.split(",") as StyleId[] | undefined) ?? ALL;
+  const styles = arg("styles")?.split(",") ?? ALL;
   const { renderMedia, renderStill, selectComposition } = await import("@remotion/renderer");
   const server = await serveDir(SRC);
   try {
