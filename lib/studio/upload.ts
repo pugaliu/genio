@@ -86,6 +86,7 @@ export async function uploadVideo(uploadId: number): Promise<void> {
   let page: Page | null = null;
   let closed = false;
   let finished = false; // o botão final já foi clicado (pelo Gênio ou pelo dono)
+  let attached = false; // o arquivo já foi anexado no Studio (aí vale deixar a janela aberta se der erro)
   try {
     step("abrir", "Abrindo o Chrome do canal…");
     ({ context, page } = await openProfile(ch.slug));
@@ -113,44 +114,44 @@ export async function uploadVideo(uploadId: number): Promise<void> {
 
     // 2) diálogo de envio + arquivo
     step("enviar", "Abrindo “Enviar vídeos” e anexando o arquivo…");
-    await p.goto(`${STUDIO_URL}/channel/${activeId}/videos/upload?d=ud`, { waitUntil: "domcontentloaded", timeout: 60_000 });
-    let input = sel.videoFileInput(p);
-    try {
-      await input.waitFor({ state: "attached", timeout: 30_000 });
-    } catch {
-      // caminho alternativo: botão Criar → Enviar vídeos
-      await sel.createButton(p).click();
-      await humanPause();
-      await sel.uploadMenuItem(p).first().click();
-      input = sel.videoFileInput(p);
-      await input.waitFor({ state: "attached", timeout: 30_000 });
-    }
+    // botão Criar → Enviar vídeos (o atalho ?d=ud na URL não abre mais o diálogo)
+    await sel.createButton(p).click();
+    await humanPause();
+    await sel.uploadMenuItem(p).click();
+    const input = sel.videoFileInput(p);
+    await input.waitFor({ state: "attached", timeout: 30_000 });
+    await shooter.shot(p, "dialogo-envio");
     await checkLimit();
     await input.setInputFiles(video.videoPath);
+    attached = true;
     const title = sel.titleBox(p);
     await title.waitFor({ state: "visible", timeout: 120_000 });
     await checkLimit();
     await shooter.shot(p, "arquivo-anexado");
 
-    // 3) detalhes
-    step("detalhes", "Preenchendo título e descrição…");
+    // 3) detalhes — na ordem do Studio: título → miniatura → descrição → "não é para crianças" → (Mostrar mais) → Avançar
+    step("titulo", "Preenchendo o título…");
     await humanPause();
     await title.fill(video.title.trim());
     await humanPause();
-    const desc = sel.descriptionBox(p);
-    await desc.fill(video.description ?? "");
-    await humanPause();
 
     if (video.thumbnailPath && fs.existsSync(video.thumbnailPath)) {
-      step("thumbnail", "Enviando a thumbnail…");
+      step("miniatura", "Adicionando a miniatura…");
       try {
         await sel.thumbnailInput(p).setInputFiles(video.thumbnailPath, { timeout: 15_000 });
         await pause(3000);
-        if (await pageHasText(p, TEXT.thumbnailNeedsVerify)) log("  aviso: o canal precisa verificar o telefone para thumbnails personalizadas");
+        if (await pageHasText(p, TEXT.thumbnailNeedsVerify)) log("  aviso: o canal precisa verificar o telefone para miniaturas personalizadas");
       } catch {
-        log("  aviso: não achei o campo de thumbnail (canal sem verificação de telefone?) — seguindo sem thumbnail");
+        log("  aviso: não achei o campo de miniatura (canal sem verificação de telefone?) — seguindo sem miniatura");
       }
+      await shooter.shot(p, "miniatura");
     }
+
+    step("descricao", "Preenchendo a descrição…");
+    const desc = sel.descriptionBox(p);
+    await desc.scrollIntoViewIfNeeded();
+    await desc.fill(video.description ?? "");
+    await humanPause();
 
     step("criancas", "Marcando “não é conteúdo para crianças”…");
     const kids = sel.notForKids(p);
@@ -309,7 +310,7 @@ export async function uploadVideo(uploadId: number): Promise<void> {
       const friendly = e instanceof StopError ? message : `Erro no Studio: ${message.split("\n")[0]} (veja os screenshots em ${shooter.dir})`;
       fail(finished ? `${friendly} (o botão final já tinha sido clicado: confira no Studio)` : friendly);
       // no modo revisão a janela fica aberta para o dono terminar à mão ou ver o que houve
-      if (up.review && context && !closed && !finished) {
+      if (up.review && attached && context && !closed && !finished) {
         updateUpload(up.id, { message: `${friendly} A janela do Chrome ficou aberta: termine à mão se quiser e feche a janela.` });
         await waitUntil(() => closed, 60 * 60_000, 2000);
       }

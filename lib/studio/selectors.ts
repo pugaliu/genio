@@ -12,9 +12,10 @@ export const TEXT = {
   create: /^(Create|Criar)$/i,
   uploadVideos: /^(Upload videos|Enviar vídeos|Fazer upload de vídeos)$/i,
   titleBox: /(Add a title|title that describes|Adicione um título|título que descreva)/i,
-  descriptionBox: /(Tell viewers|Conte aos espectadores|Diga aos espectadores)/i,
+  descriptionBox: /(Tell viewers|Fale sobre seu vídeo|Conte aos espectadores|Diga aos espectadores)/i,
   notForKids: /(No, it's not made for kids|Não, não é conteúdo para crianças|Não é conteúdo para crianças)/i,
-  showMore: /^(Show more|Mostrar mais|Mostrar tudo)$/i,
+  // o nome acessível do botão "Mostrar mais" é "Exibir configurações avançadas" (en: "Show advanced settings")
+  showMore: /^(Show more|Mostrar mais|Mostrar tudo|Exibir configurações avançadas|Show advanced settings)$/i,
   tags: /^(Tags|Tag)$/i,
   next: /^(Next|Próxima|Próximo|Avançar)$/i,
   schedule: /^(Schedule|Programar|Agendar)$/i,
@@ -35,7 +36,8 @@ export const RADIO = {
 
 export const sel = {
   createButton: (p: Page) => p.getByRole("button", { name: TEXT.create }),
-  uploadMenuItem: (p: Page) => p.getByRole("menuitem", { name: TEXT.uploadVideos }).or(p.getByText(TEXT.uploadVideos)),
+  // item do menu "Criar" (só dentro do menu: o Painel também tem um botão "Enviar vídeos" que fica coberto pelo menu)
+  uploadMenuItem: (p: Page) => p.getByRole("menuitem", { name: TEXT.uploadVideos }).first(),
   videoFileInput: (p: Page) => p.locator('input[type="file"][name="Filedata"]').or(p.locator('input[type="file"]:not([accept*="image"])')).first(),
   titleBox: (p: Page) => p.getByRole("textbox", { name: TEXT.titleBox }).first(),
   descriptionBox: (p: Page) => p.getByRole("textbox", { name: TEXT.descriptionBox }).first(),

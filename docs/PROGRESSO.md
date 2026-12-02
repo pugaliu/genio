@@ -55,7 +55,16 @@ FASE 5 CONCLUIDA — pipeline completo (pesquisa, roteiro em capítulos, voz, im
 
 FASE 6 CONCLUIDA — thumbnails (3 opções por vídeo, 4 layouts, renderStill) e metadados (3 títulos, descrição com capítulos, link do produto, créditos das imagens e hashtags, tags) gerados pelo worker e tudo editável na aba Upload (inclui trocar imagem/texto da thumbnail, enviar imagem própria e remontar a descrição sem Claude). Pendente: nada exige ação do dono; o agendamento/envio pelo Chrome fica para a Fase 7. Limitação conhecida: o Claude escolhe a imagem da thumbnail pelo nome do arquivo (não vê a foto), então vale conferir e trocar na aba Upload se precisar.
 
-## Fase 9 — Modo noturno (01/12/2026)
+## Fase 7 — Upload pelo navegador (01/12/2026, em andamento)
+
+- `playwright-core` (usa o Google Chrome instalado, não baixa navegador). Config verifica Chrome e Playwright.
+- Config → **Canais do YouTube**: um perfil de Chrome por canal em `data/browser-profiles/<slug>/`. **Conectar canal** abre um Chrome NORMAL (sem automação, porque o Google costuma recusar login em navegador automatizado) no Studio; o dono faz login, escolhe o canal e fecha a janela; o Gênio guarda o ID (pela URL do Studio) e o nome (página pública do canal). Opção "Revisar antes de agendar" por canal (ligada por padrão).
+- Upload (`lib/studio/upload.ts`, processo separado `scripts/studio.ts`, um por vez): Playwright com o perfil do canal → confere o ID do canal no Studio (canal errado = para sem enviar) → Criar → Enviar vídeos → título → miniatura → descrição → não é para crianças → Mostrar mais (tags, conteúdo alterado/sintético do molde) → Avançar ×3 → visibilidade (Agendar com data/hora no formato do Studio, ou Privado/Não listado/Público) → espera o envio a 100% → no modo revisão espera o dono clicar no botão final. Screenshots + árvore de acessibilidade em `data/logs/upload/<id>-video<id>/`; erro = "precisa de atenção" sem repetir; aviso de limite diário = canal parado até o dia seguinte. Seletores (pt e en) em `lib/studio/selectors.ts`.
+- Aba Upload: painel de envio por vídeo (canal, visibilidade, data/hora), progresso ao vivo, aba **Agendados** por canal.
+- Testado de verdade: canal de teste conectado ("Espantalho Assustado"); vídeo curto (1:52) enviado como **Privado** em modo revisão → https://youtu.be/-xesjSWITv4. Ajustes feitos com os screenshots: o atalho de URL do diálogo de envio não funciona mais (usa Criar → Enviar vídeos), texto da descrição em pt ("Fale sobre seu vídeo…"), nome do botão "Mostrar mais" ("Exibir configurações avançadas").
+- Falta: confirmar tags e conteúdo sintético depois do ajuste do "Mostrar mais" e testar um **agendamento** (data/hora).
+
+ (01/12/2026)
 
 - Botão **🌙 Produzir durante a noite** no topo da aba Produção (com opção “não começar vídeo novo depois das HH:MM”). Cada noite é um registro em `night_runs` (migração 4) com os jobs, eventos (pausas, retomadas, fim de cada job, segunda chance) e o resumo. Lógica em `lib/night.ts`, API em `app/api/night`.
 - Worker (`worker/index.ts`): processa a fila inteira; no limite do Claude Pro pausa sozinho e retoma no horário (como antes), e **durante a pausa adianta as etapas que não usam o Claude** (voz, imagens, render) dos outros jobs, parando antes da thumbnail/metadados (`runJob(..., { stopBeforeClaude })`). Fila vazia → dá **uma segunda chance** a cada job que falhou na noite (continua de onde parou; molde apagado não insiste) → encerra e grava o resumo. Horário-limite → não começa vídeo novo, encerra e para a fila.
