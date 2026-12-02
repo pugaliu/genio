@@ -1,7 +1,8 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
-import { Nav } from "@/components/Nav";
+import { MobileNav, Nav } from "@/components/Nav";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -19,19 +20,45 @@ export const metadata: Metadata = {
   description: "Automação pessoal de canais no YouTube",
 };
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f6f6fb" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b0a12" },
+  ],
+};
+
+function Logo() {
+  return (
+    <Link href="/ideias" className="group flex items-center gap-2.5" aria-label="Gênio — início">
+      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 to-fuchsia-600 text-lg shadow-lg shadow-violet-600/25 transition-transform group-hover:scale-105">
+        🧞
+      </span>
+      <span className="flex flex-col leading-none">
+        <span className="text-[17px] font-bold tracking-tight">Gênio</span>
+        <span className="mt-0.5 hidden text-[11px] text-muted sm:block">ideia → vídeo → YouTube</span>
+      </span>
+    </Link>
+  );
+}
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="pt-BR" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col">
-        <div className="border-b border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950">
-          <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:gap-8">
-            <span className="text-lg font-bold tracking-tight">🧞 Gênio</span>
-            <Suspense fallback={<nav className="h-8" />}>
+      <body className="flex min-h-full flex-col">
+        <header className="sticky top-0 z-40 border-b border-line bg-background/75 backdrop-blur-xl">
+          <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-6 px-4">
+            <Logo />
+            <Suspense fallback={<nav className="h-9" />}>
               <Nav />
             </Suspense>
           </div>
-        </div>
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>
+        </header>
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-28 pt-6 sm:pt-8 md:pb-12">{children}</main>
+        <Suspense fallback={null}>
+          <MobileNav />
+        </Suspense>
       </body>
     </html>
   );

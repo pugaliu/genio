@@ -104,7 +104,7 @@ export default function AutoMoldePage() {
             {running ? "Pesquisando…" : "✨ Gerar molde"}
           </button>
           {running && (
-            <span className="text-sm text-zinc-500">
+            <span className="text-sm text-muted">
               O Claude está pesquisando as referências na web ({elapsed} s). Costuma levar de 1 a 4 minutos.
             </span>
           )}

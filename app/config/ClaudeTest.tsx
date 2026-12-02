@@ -7,7 +7,7 @@ type Status = { pause: { until: string; reason: string | null } | null; usage: C
 type TestResult = { titles: string[]; durationMs: number; attempts: number; model: string };
 
 const btn =
-  "rounded-md bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900";
+  "btn btn-primary";
 
 export function ClaudeTest() {
   const [topic, setTopic] = useState("aquarismo para iniciantes");
@@ -79,14 +79,14 @@ export function ClaudeTest() {
           value={topic}
           onChange={(e) => setTopic(e.target.value)}
           placeholder="Tema do vídeo"
-          className="min-w-64 flex-1 rounded-md border border-zinc-300 bg-transparent px-3 py-1.5 text-sm dark:border-zinc-700"
+          className="field min-w-64 flex-1 py-1.5"
         />
         <button type="submit" disabled={running || topic.trim().length < 2} className={btn}>
           {running ? "Pensando…" : "Testar: pedir 3 títulos"}
         </button>
       </form>
 
-      {running && <p className="text-sm text-zinc-500">Chamando o Claude (costuma levar 5–20 s)…</p>}
+      {running && <p className="text-sm text-muted">Chamando o Claude (costuma levar 5–20 s)…</p>}
       {error && <p className="text-sm text-red-600 dark:text-red-400">❌ {error}</p>}
       {result && (
         <div className="rounded-lg border border-emerald-300 p-4 dark:border-emerald-800">
@@ -95,7 +95,7 @@ export function ClaudeTest() {
               <li key={t}>{t}</li>
             ))}
           </ol>
-          <p className="mt-2 text-xs text-zinc-500">
+          <p className="mt-2 text-xs text-muted">
             ✅ {(result.durationMs / 1000).toFixed(1)} s · modelo {result.model} · {result.attempts}{" "}
             {result.attempts === 1 ? "tentativa" : "tentativas"}
           </p>
@@ -103,7 +103,7 @@ export function ClaudeTest() {
       )}
 
       {today && (
-        <p className="text-xs text-zinc-500">
+        <p className="text-xs text-muted">
           Consumo de hoje: {today.calls} chamadas ({today.ok} ok, {today.failed} com falha, {today.limited} por limite) ·{" "}
           {(today.inputTokens + today.outputTokens).toLocaleString("pt-BR")} tokens ·{" "}
           {Math.round(today.durationMs / 1000)} s. Logs em <code>data/logs/claude/</code>.

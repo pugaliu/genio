@@ -13,11 +13,11 @@ type State = {
   result: HuntResult | null;
 };
 
-const input = "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900";
-const btn = "rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900";
-const btnSm = "rounded-md bg-zinc-900 px-2.5 py-1 text-xs font-medium text-white disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900";
-const btnGhostSm = "rounded-md border border-zinc-300 px-2.5 py-1 text-xs disabled:opacity-50 dark:border-zinc-700";
-const chip = "rounded-full bg-zinc-100 px-2 py-0.5 text-xs text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300";
+const input = "field w-full py-2";
+const btn = "btn btn-primary";
+const btnSm = "btn btn-primary btn-sm";
+const btnGhostSm = "btn btn-secondary btn-sm";
+const chip = "chip";
 
 const EXAMPLES = [
   "cace 15 ideias do nicho aquarismo, em inglês, últimos 30 dias",
@@ -117,7 +117,7 @@ export function IdeasHunt() {
     return showDiscarded ? list : list.filter((i) => i.status !== "discarded");
   }, [st?.result, showDiscarded]);
 
-  if (!st) return <p className="text-sm text-zinc-500">Carregando…</p>;
+  if (!st) return <p className="text-sm text-muted">Carregando…</p>;
 
   const res = st.result;
   const discardedCount = res?.ideas.filter((i) => i.status === "discarded").length ?? 0;
@@ -150,10 +150,10 @@ export function IdeasHunt() {
             {busy === "hunt" ? "Caçando…" : "🔎 Caçar ideias"}
           </button>
         </div>
-        <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
           <span>Exemplos:</span>
           {EXAMPLES.map((ex) => (
-            <button key={ex} type="button" className="rounded-full border border-zinc-300 px-2 py-0.5 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800" onClick={() => setText(ex)}>
+            <button key={ex} type="button" className="rounded-full border px-2 py-0.5 border-line hover:bg-surface-2" onClick={() => setText(ex)}>
               {ex}
             </button>
           ))}
@@ -164,13 +164,13 @@ export function IdeasHunt() {
       </form>
 
       {busy === "hunt" && (
-        <p className="text-sm text-zinc-500">O Claude está entendendo o pedido e depois o Gênio busca no YouTube… (≈ 20–60 s na primeira vez; pedidos repetidos vêm do cache na hora)</p>
+        <p className="text-sm text-muted">O Claude está entendendo o pedido e depois o Gênio busca no YouTube… (≈ 20–60 s na primeira vez; pedidos repetidos vêm do cache na hora)</p>
       )}
       {error && <p className="rounded-md bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">{error}</p>}
 
       {res && (
         <section className="space-y-4">
-          <div className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-zinc-200 p-4 text-sm dark:border-zinc-800">
+          <div className="card flex flex-wrap items-start justify-between gap-3 p-4 text-sm">
             <div className="space-y-2">
               <p className="font-medium">{res.search.params.summary || res.search.queryText}</p>
               <div className="flex flex-wrap gap-1.5">
@@ -186,7 +186,7 @@ export function IdeasHunt() {
                 </span>
                 <span className={chip}>≥ {fmt(res.search.params.minViews)} views</span>
               </div>
-              <p className="text-xs text-zinc-500">
+              <p className="text-xs text-muted">
                 {res.fromCache.results
                   ? `Do cache (busca de ${new Date(res.search.createdAt).toLocaleString("pt-BR")}) — não gastou cota nem o Claude.`
                   : `Busca nova: gastou ${res.search.quotaUnits} unidades de cota${res.fromCache.params ? " (parâmetros do cache, sem Claude)" : " + 1 chamada ao Claude"}.`}
@@ -207,7 +207,7 @@ export function IdeasHunt() {
           <div className="flex flex-wrap items-center gap-3 text-sm">
             <span className="font-medium">Molde para a fila:</span>
             {st.templates.length ? (
-              <select className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900" value={st.templateId ?? ""} onChange={(e) => setTemplate(Number(e.target.value))}>
+              <select className="field py-1" value={st.templateId ?? ""} onChange={(e) => setTemplate(Number(e.target.value))}>
                 {st.templates.map((t) => (
                   <option key={t.id} value={t.id}>{t.name}</option>
                 ))}
@@ -218,7 +218,7 @@ export function IdeasHunt() {
               </span>
             )}
             {discardedCount > 0 && (
-              <label className="ml-auto flex items-center gap-1.5 text-xs text-zinc-500">
+              <label className="ml-auto flex items-center gap-1.5 text-xs text-muted">
                 <input type="checkbox" checked={showDiscarded} onChange={(e) => setShowDiscarded(e.target.checked)} />
                 mostrar descartadas ({discardedCount})
               </label>
@@ -226,7 +226,7 @@ export function IdeasHunt() {
           </div>
 
           {ideas.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-zinc-300 p-8 text-center text-sm text-zinc-500 dark:border-zinc-700">
+            <p className="card border-dashed p-8 text-center text-sm text-muted">
               Nenhum vídeo passou nos filtros. Tente um período maior, outro termo, ou peça vídeos mais curtos / com menos views.
             </p>
           ) : (
@@ -241,18 +241,18 @@ export function IdeasHunt() {
 
       {st.recent.length > 0 && (
         <section>
-          <h2 className="mb-2 text-sm font-semibold text-zinc-600 dark:text-zinc-400">Buscas recentes (abrir não gasta cota)</h2>
-          <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 text-sm dark:divide-zinc-800 dark:border-zinc-800">
+          <h2 className="mb-2 text-sm font-semibold text-muted">Buscas recentes (abrir não gasta cota)</h2>
+          <ul className="card divide-y text-sm divide-line">
             {st.recent.map((s) => (
-              <li key={s.id} className={`flex items-center gap-3 px-3 py-2 ${res?.search.id === s.id ? "bg-zinc-50 dark:bg-zinc-900" : ""}`}>
+              <li key={s.id} className={`flex items-center gap-3 px-3 py-2 ${res?.search.id === s.id ? "surface-2" : ""}`}>
                 <button type="button" className="flex-1 truncate text-left hover:underline" onClick={() => load(s.id)}>
                   {s.queryText}
                 </button>
-                <span className="shrink-0 text-xs text-zinc-500">
+                <span className="shrink-0 text-xs text-muted">
                   {s.resultCount} ideias · {new Date(s.createdAt).toLocaleDateString("pt-BR")}
                   {s.expired && " · antiga"}
                 </span>
-                <button type="button" className="shrink-0 text-xs text-zinc-400 hover:text-red-600" title="Apagar do histórico" onClick={() => removeSearch(s.id)}>
+                <button type="button" className="shrink-0 text-xs hover:text-red-600 text-muted" title="Apagar do histórico" onClick={() => removeSearch(s.id)}>
                   ✕
                 </button>
               </li>
@@ -287,8 +287,8 @@ function IdeaCardView({ idea, rank, templateId, onChange }: { idea: IdeaCard; ra
   }
 
   return (
-    <article className={`flex flex-col overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-800 ${idea.status === "discarded" ? "opacity-50" : ""}`}>
-      <a href={idea.url} target="_blank" rel="noreferrer" className="relative block aspect-video bg-zinc-200 dark:bg-zinc-800">
+    <article className={`flex flex-col overflow-hidden card card-hover ${idea.status === "discarded" ? "opacity-50" : ""}`}>
+      <a href={idea.url} target="_blank" rel="noreferrer" className="relative block aspect-video surface-2">
         {idea.thumbnailUrl && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={idea.thumbnailUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
@@ -303,7 +303,7 @@ function IdeaCardView({ idea, rank, templateId, onChange }: { idea: IdeaCard; ra
         <a href={idea.url} target="_blank" rel="noreferrer" className="line-clamp-2 text-sm font-semibold hover:underline" title={idea.title}>
           {idea.title}
         </a>
-        <p className="text-xs text-zinc-600 dark:text-zinc-400">
+        <p className="text-xs text-muted">
           {idea.channelId ? (
             <a href={`https://www.youtube.com/channel/${idea.channelId}`} target="_blank" rel="noreferrer" className="hover:underline">{idea.channelTitle}</a>
           ) : (
@@ -312,16 +312,16 @@ function IdeaCardView({ idea, rank, templateId, onChange }: { idea: IdeaCard; ra
           · {idea.channelSubscribers == null ? "inscritos ocultos" : `${fmt(idea.channelSubscribers)} inscritos`}
         </p>
         <dl className="grid grid-cols-3 gap-1 text-center text-xs">
-          <div className="rounded bg-zinc-50 py-1 dark:bg-zinc-900">
-            <dt className="text-zinc-500">views</dt>
+          <div className="rounded py-1 surface-2">
+            <dt className="text-muted">views</dt>
             <dd className="font-semibold">{fmt(idea.views)}</dd>
           </div>
-          <div className="rounded bg-zinc-50 py-1 dark:bg-zinc-900" title={idea.channelVideoCount ? `${idea.channelVideoCount} vídeos no canal` : undefined}>
-            <dt className="text-zinc-500">média canal</dt>
+          <div className="rounded py-1 surface-2" title={idea.channelVideoCount ? `${idea.channelVideoCount} vídeos no canal` : undefined}>
+            <dt className="text-muted">média canal</dt>
             <dd className="font-semibold">{fmt(idea.channelAvgViews)}</dd>
           </div>
-          <div className="rounded bg-zinc-50 py-1 dark:bg-zinc-900">
-            <dt className="text-zinc-500">publicado</dt>
+          <div className="rounded py-1 surface-2">
+            <dt className="text-muted">publicado</dt>
             <dd className="font-semibold">{ago(idea.publishedAt)}</dd>
           </div>
         </dl>

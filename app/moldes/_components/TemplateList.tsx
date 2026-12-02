@@ -30,9 +30,9 @@ export function TemplateList() {
       </div>
 
       {error && <p className="text-sm text-red-600">❌ {error}</p>}
-      {!data && !error && <p className="text-sm text-zinc-500">Carregando…</p>}
+      {!data && !error && <p className="text-sm text-muted">Carregando…</p>}
       {data && data.templates.length === 0 && (
-        <div className="rounded-lg border border-dashed border-zinc-300 p-10 text-center text-sm text-zinc-500 dark:border-zinc-700">
+        <div className="card border-dashed p-10 text-center text-sm text-muted">
           Nenhum molde ainda. Crie um à mão ou deixe o Claude montar a partir de uma descrição e de links de referência.
         </div>
       )}
@@ -43,16 +43,16 @@ export function TemplateList() {
             <li key={t.id}>
               <Link
                 href={`/moldes/${t.id}`}
-                className="block h-full rounded-lg border border-zinc-200 p-4 hover:border-zinc-400 dark:border-zinc-800 dark:hover:border-zinc-600"
+                className="card block h-full p-4 card-hover"
               >
                 <div className="flex items-start justify-between gap-2">
                   <h3 className="font-semibold">{t.name}</h3>
-                  <span className="shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 text-xs text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+                  <span className="shrink-0 chip">
                     {t.mode === "auto" ? "automático" : "manual"}
                   </span>
                 </div>
-                <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{t.niche || "sem nicho"}</p>
-                <dl className="mt-3 space-y-0.5 text-xs text-zinc-500">
+                <p className="mt-1 text-sm text-muted">{t.niche || "sem nicho"}</p>
+                <dl className="mt-3 space-y-0.5 text-xs text-muted">
                   <div>🌐 {LANGUAGES.find((l) => l.code === t.language)?.label ?? t.language} · ⏱️ {t.targetMinutes} min</div>
                   <div>
                     🎙️ {t.voiceId.replace(/^[a-z]{2}-[A-Z]{2}-/, "").replace(/Neural$/, "")} ({t.voiceRate}) · 🎬{" "}

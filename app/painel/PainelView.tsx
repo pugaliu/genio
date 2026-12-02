@@ -7,9 +7,9 @@ import type { StudioTask } from "@/lib/studio/runner";
 
 type State = { channels: ChannelStats[]; lastRun: string | null; sales: Sale[]; task: StudioTask | null; error?: string };
 
-const input = "rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900";
-const btn = "rounded-md bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900";
-const btnGhost = "rounded-md border border-zinc-300 px-3 py-1.5 text-sm disabled:opacity-50 dark:border-zinc-700";
+const input = "field py-1.5";
+const btn = "btn btn-primary";
+const btnGhost = "btn btn-secondary";
 
 const int = new Intl.NumberFormat("pt-BR");
 const compact = new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 });
@@ -19,10 +19,10 @@ const fmtH = (n: number | null) => (n == null ? "—" : new Intl.NumberFormat("p
 
 function Tile({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <div className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
-      <p className="text-xs text-zinc-500">{label}</p>
+    <div className="card p-3">
+      <p className="text-xs text-muted">{label}</p>
       <p className="mt-0.5 text-2xl font-semibold tabular-nums tracking-tight">{value}</p>
-      {sub && <p className="mt-0.5 text-xs text-zinc-500">{sub}</p>}
+      {sub && <p className="mt-0.5 text-xs text-muted">{sub}</p>}
     </div>
   );
 }
@@ -64,7 +64,7 @@ export function PainelView() {
     setBusy(false);
   }
 
-  if (!st) return <p className="text-sm text-zinc-500">{msg ?? "Carregando…"}</p>;
+  if (!st) return <p className="text-sm text-muted">{msg ?? "Carregando…"}</p>;
 
   const connected = st.channels.filter((c) => c.connected);
   const sum = (f: (c: ChannelStats) => number | null) => {
@@ -81,21 +81,21 @@ export function PainelView() {
         <button className={btn} disabled={busy || !!st.task || !connected.length} onClick={refresh}>
           {updating ? "Atualizando…" : "↻ Atualizar agora"}
         </button>
-        <span className="text-zinc-500">
+        <span className="text-muted">
           {st.lastRun ? `Última atualização iniciada em ${new Date(st.lastRun).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}.` : "Ainda não atualizado."} Atualiza sozinho 1x por dia.
         </span>
         {st.task && !updating && <span className="text-xs text-amber-600">O navegador está ocupado ({st.task.kind === "upload" ? "upload" : "conectar canal"}); o Painel atualiza depois.</span>}
       </div>
-      {msg && <p className="rounded-md bg-zinc-50 p-3 text-sm text-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">{msg}</p>}
+      {msg && <p className="rounded-md p-3 text-sm text-foreground/85 surface-2">{msg}</p>}
 
       {!connected.length ? (
-        <p className="rounded-lg border border-dashed border-zinc-300 p-8 text-center text-sm text-zinc-500 dark:border-zinc-700">
+        <p className="card border-dashed p-8 text-center text-sm text-muted">
           Nenhum canal conectado. Vá em <Link href="/config" className="underline">Config → Canais do YouTube</Link> e clique em “Conectar canal”.
         </p>
       ) : (
         <>
           <section>
-            <h2 className="mb-2 text-sm font-semibold text-zinc-600 dark:text-zinc-400">Total ({connected.length} canal{connected.length > 1 ? "is" : ""})</h2>
+            <h2 className="mb-2 text-sm font-semibold text-muted">Total ({connected.length} canal{connected.length > 1 ? "is" : ""})</h2>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
               <Tile label="Inscritos" value={fmtN(sum((c) => c.subscribers))} />
               <Tile label="Visualizações (28 dias)" value={fmtN(sum((c) => c.views28))} />
@@ -110,11 +110,11 @@ export function PainelView() {
               <div className="mb-2 flex flex-wrap items-baseline gap-2">
                 <h2 className="font-semibold">{c.name}</h2>
                 {c.ytChannelId && (
-                  <a className="text-xs text-zinc-500 underline" href={`https://studio.youtube.com/channel/${c.ytChannelId}/analytics`} target="_blank" rel="noreferrer">
+                  <a className="text-xs underline text-muted" href={`https://studio.youtube.com/channel/${c.ytChannelId}/analytics`} target="_blank" rel="noreferrer">
                     abrir no Studio
                   </a>
                 )}
-                <span className="text-xs text-zinc-500">
+                <span className="text-xs text-muted">
                   {c.readAt ? `lido em ${new Date(c.readAt).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}` : "ainda sem leitura"}
                 </span>
                 {c.lastAttemptOk === false && (
@@ -175,12 +175,12 @@ function SalesSection({ channels, sales, onChange }: { channels: ChannelStats[];
   }
 
   return (
-    <section className="rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+    <section className="card p-4">
       <h2 className="font-semibold">Vendas (registro manual)</h2>
-      <p className="mt-1 text-xs text-zinc-500">Anote as vendas do produto divulgado nos vídeos. Entram nos totais acima (por canal e geral).</p>
+      <p className="mt-1 text-xs text-muted">Anote as vendas do produto divulgado nos vídeos. Entram nos totais acima (por canal e geral).</p>
       <form onSubmit={add} className="mt-3 flex flex-wrap items-end gap-2">
         <label className="text-xs">
-          <span className="block text-zinc-500">Canal</span>
+          <span className="block text-muted">Canal</span>
           <select className={input} value={channelId} onChange={(e) => setChannelId(e.target.value ? Number(e.target.value) : "")}>
             {channels.map((c) => (
               <option key={c.channelId} value={c.channelId}>{c.name}</option>
@@ -189,19 +189,19 @@ function SalesSection({ channels, sales, onChange }: { channels: ChannelStats[];
           </select>
         </label>
         <label className="text-xs">
-          <span className="block text-zinc-500">Data</span>
+          <span className="block text-muted">Data</span>
           <input type="date" className={input} value={date} onChange={(e) => setDate(e.target.value)} required />
         </label>
         <label className="text-xs">
-          <span className="block text-zinc-500">Qtd.</span>
+          <span className="block text-muted">Qtd.</span>
           <input type="number" min={1} className={`${input} w-20`} value={quantity} onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))} />
         </label>
         <label className="text-xs">
-          <span className="block text-zinc-500">Valor total (R$)</span>
+          <span className="block text-muted">Valor total (R$)</span>
           <input className={`${input} w-28`} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="97,00" inputMode="decimal" required />
         </label>
         <label className="min-w-40 flex-1 text-xs">
-          <span className="block text-zinc-500">Observação</span>
+          <span className="block text-muted">Observação</span>
           <input className={`${input} w-full`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="opcional" />
         </label>
         <button className={btnGhost} disabled={busy}>+ Registrar venda</button>
@@ -210,7 +210,7 @@ function SalesSection({ channels, sales, onChange }: { channels: ChannelStats[];
       {sales.length > 0 && (
         <table className="mt-4 w-full text-sm">
           <thead>
-            <tr className="text-left text-xs text-zinc-500">
+            <tr className="text-left text-xs text-muted">
               <th className="py-1 font-normal">Data</th>
               <th className="py-1 font-normal">Canal</th>
               <th className="py-1 text-right font-normal">Qtd.</th>
@@ -219,16 +219,16 @@ function SalesSection({ channels, sales, onChange }: { channels: ChannelStats[];
               <th />
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
+          <tbody className="divide-y divide-line">
             {sales.map((s) => (
               <tr key={s.id}>
                 <td className="py-1.5">{new Date(`${s.date}T12:00:00`).toLocaleDateString("pt-BR")}</td>
                 <td className="py-1.5">{nameOf(s.channelId)}</td>
                 <td className="py-1.5 text-right tabular-nums">{s.quantity}</td>
                 <td className="py-1.5 text-right tabular-nums">{money.format(s.amount)}</td>
-                <td className="py-1.5 pl-3 text-zinc-500">{s.note}</td>
+                <td className="py-1.5 pl-3 text-muted">{s.note}</td>
                 <td className="py-1.5 text-right">
-                  <button className="text-xs text-zinc-400 hover:text-red-600" onClick={() => remove(s.id)} title="Apagar">✕</button>
+                  <button className="text-xs hover:text-red-600 text-muted" onClick={() => remove(s.id)} title="Apagar">✕</button>
                 </td>
               </tr>
             ))}

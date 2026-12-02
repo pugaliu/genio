@@ -69,7 +69,7 @@ export function NightPanel({ onChange }: { onChange?: () => void }) {
             <span className="text-lg">🌙</span>
             <div className="flex-1 text-sm">
               <p className="font-semibold">Modo noturno ligado desde {fmtTime(active.startedAt)}</p>
-              <p className="text-zinc-600 dark:text-zinc-400">
+              <p className="text-muted">
                 {activeSummary.headline}
                 {active.endsBy ? ` Não começa vídeo novo depois de ${fmt(active.endsBy)}.` : " Vai até a fila acabar."}
               </p>
@@ -95,11 +95,11 @@ export function NightPanel({ onChange }: { onChange?: () => void }) {
           <SummaryLists s={activeSummary} live />
         </div>
       ) : (
-        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+        <div className="card flex flex-wrap items-center gap-3 p-4">
           <span className="text-lg">🌙</span>
           <div className="min-w-0 flex-1 text-sm">
             <p className="font-semibold">Produzir durante a noite</p>
-            <p className="text-xs text-zinc-500">
+            <p className="text-xs text-muted">
               Processa a fila inteira, um vídeo por vez. Se o limite do Claude Pro acabar, pausa sozinho e retoma quando voltar (adiantando
               voz, imagens e render no meio-tempo). Tenta de novo uma vez o que falhar, não deixa o PC dormir e de manhã mostra um resumo.
             </p>
@@ -114,7 +114,7 @@ export function NightPanel({ onChange }: { onChange?: () => void }) {
                 disabled={!useDeadline}
                 onChange={(e) => setDeadline(e.target.value)}
               />
-              <span className="text-zinc-500">(o que estiver em andamento termina)</span>
+              <span className="text-muted">(o que estiver em andamento termina)</span>
             </label>
           </div>
           <button
@@ -127,13 +127,13 @@ export function NightPanel({ onChange }: { onChange?: () => void }) {
           </button>
         </div>
       )}
-      {msg && <p className="text-sm text-zinc-600 dark:text-zinc-400">{msg}</p>}
+      {msg && <p className="text-sm text-muted">{msg}</p>}
 
       {last?.summary &&
         (unseen || showLast ? (
           <MorningSummary s={last.summary} unseen={!!unseen} busy={busy} onSeen={() => act({ action: "seen", id: last.id })} onHide={() => setShowLast(false)} />
         ) : (
-          <button className="text-xs text-zinc-500 underline" onClick={() => setShowLast(true)}>
+          <button className="text-xs underline text-muted" onClick={() => setShowLast(true)}>
             Ver o resumo da última noite ({fmt(last.summary.finishedAt)})
           </button>
         ))}
@@ -144,12 +144,12 @@ export function NightPanel({ onChange }: { onChange?: () => void }) {
 function MorningSummary({ s, unseen, busy, onSeen, onHide }: { s: NightSummary; unseen: boolean; busy: boolean; onSeen: () => void; onHide: () => void }) {
   const how = { running: "ainda rodando", done: "a fila terminou", deadline: "parou no horário-limite", stopped: "parado por você" }[s.status];
   return (
-    <div className="space-y-3 rounded-lg border border-zinc-300 p-4 dark:border-zinc-700">
+    <div className="card space-y-3 p-4">
       <div className="flex flex-wrap items-start gap-3">
         <div className="flex-1">
           <h2 className="font-semibold">☀️ Resumo da noite</h2>
           <p className="text-sm">{s.headline}</p>
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-muted">
             {fmt(s.startedAt)} → {fmt(s.finishedAt)} ({how}, {fmtMin(s.elapsedMin)}) · pausas pelo limite do Claude: {s.pauses.count}
             {s.pauses.count ? ` (${fmtMin(s.pauses.totalMin)} parado)` : ""} · chamadas ao Claude: {s.claude.calls}
           </p>
@@ -176,9 +176,9 @@ function SummaryLists({ s, live = false }: { s: NightSummary; live?: boolean }) 
         <Section title={`✅ Prontos (${s.ready.length})`} extra={<Link href="/upload" className="text-xs underline">ver na aba Upload</Link>}>
           {s.ready.map((l) => (
             <li key={l.id}>
-              <span className="text-zinc-400">#{l.id}</span> {l.title}
-              {l.durationSec ? <span className="text-zinc-500"> · {fmtDur(l.durationSec)}</span> : null}
-              {l.retried && <span className="text-zinc-500"> · deu certo na segunda tentativa</span>}
+              <span className="text-muted">#{l.id}</span> {l.title}
+              {l.durationSec ? <span className="text-muted"> · {fmtDur(l.durationSec)}</span> : null}
+              {l.retried && <span className="text-muted"> · deu certo na segunda tentativa</span>}
             </li>
           ))}
         </Section>
@@ -194,9 +194,9 @@ function SummaryLists({ s, live = false }: { s: NightSummary; live?: boolean }) 
         <Section title={live ? `⏳ Na fila / em andamento (${s.pending.length})` : `⏸ Não terminados (${s.pending.length})`}>
           {s.pending.map((l) => (
             <li key={l.id}>
-              <span className="text-zinc-400">#{l.id}</span> {l.title}
-              {l.stepLabel && <span className="text-zinc-500"> · em {l.stepLabel}</span>}
-              {!live && l.reason && <span className="text-zinc-500"> — {l.reason}</span>}
+              <span className="text-muted">#{l.id}</span> {l.title}
+              {l.stepLabel && <span className="text-muted"> · em {l.stepLabel}</span>}
+              {!live && l.reason && <span className="text-muted"> — {l.reason}</span>}
             </li>
           ))}
         </Section>
@@ -205,14 +205,14 @@ function SummaryLists({ s, live = false }: { s: NightSummary; live?: boolean }) 
         <Section title={`Cancelados (${s.cancelled.length})`}>
           {s.cancelled.map((l) => (
             <li key={l.id}>
-              <span className="text-zinc-400">#{l.id}</span> {l.title}
+              <span className="text-muted">#{l.id}</span> {l.title}
             </li>
           ))}
         </Section>
       )}
-      {!live && !s.failed.length && !s.pending.length && !s.ready.length && <p className="text-zinc-500">Nenhum vídeo foi processado.</p>}
+      {!live && !s.failed.length && !s.pending.length && !s.ready.length && <p className="text-muted">Nenhum vídeo foi processado.</p>}
       {!live && (s.failed.length > 0 || s.pending.length > 0) && (
-        <p className="text-xs text-zinc-500">
+        <p className="text-xs text-muted">
           Para tentar de novo, use “↻ Tentar de novo” no job (lá embaixo) — ele continua de onde parou, sem refazer o que já ficou pronto.
         </p>
       )}
@@ -224,12 +224,12 @@ function FailedLine({ l }: { l: NightJobLine }) {
   return (
     <li className="space-y-0.5">
       <div>
-        <span className="text-zinc-400">#{l.id}</span> {l.title}
-        {l.stepLabel && <span className="text-zinc-500"> · parou em {l.stepLabel}</span>}
-        {l.retried && <span className="text-zinc-500"> · falhou também na segunda tentativa</span>}
+        <span className="text-muted">#{l.id}</span> {l.title}
+        {l.stepLabel && <span className="text-muted"> · parou em {l.stepLabel}</span>}
+        {l.retried && <span className="text-muted"> · falhou também na segunda tentativa</span>}
       </div>
       {l.reason && <div className="text-red-700 dark:text-red-400">Por quê: {l.reason}</div>}
-      {l.error && <div className="truncate font-mono text-xs text-zinc-500" title={l.error}>{l.error}</div>}
+      {l.error && <div className="truncate font-mono text-xs text-muted" title={l.error}>{l.error}</div>}
     </li>
   );
 }
@@ -238,7 +238,7 @@ function Section({ title, extra, children }: { title: string; extra?: React.Reac
   return (
     <div>
       <div className="flex items-center gap-2">
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">{title}</h3>
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">{title}</h3>
         {extra}
       </div>
       <ul className="mt-1 space-y-1">{children}</ul>

@@ -1,8 +1,11 @@
-export function PageHeader({ title, description }: { title: string; description: string }) {
+export function PageHeader({ title, description, actions }: { title: string; description: string; actions?: React.ReactNode }) {
   return (
-    <header className="mb-6">
-      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-      <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{description}</p>
+    <header className="mb-6 flex flex-wrap items-end justify-between gap-4 animate-fade-up">
+      <div className="min-w-0">
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{title}</h1>
+        <p className="mt-1.5 max-w-3xl text-sm text-muted">{description}</p>
+      </div>
+      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </header>
   );
 }
@@ -11,7 +14,7 @@ export function EmptyTab({ title, description, phase }: { title: string; descrip
   return (
     <div>
       <PageHeader title={title} description={description} />
-      <div className="rounded-lg border border-dashed border-zinc-300 p-10 text-center text-sm text-zinc-500 dark:border-zinc-700">
+      <div className="card border-dashed p-10 text-center text-sm text-muted">
         Em construção — chega na <strong>{phase}</strong>.
       </div>
     </div>

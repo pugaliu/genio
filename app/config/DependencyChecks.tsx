@@ -21,12 +21,12 @@ function CheckRow({ c }: { c: CheckResult }) {
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4">
           <span className="font-medium">{c.label}</span>
-          <span className={`font-mono text-sm ${c.ok ? "text-zinc-500" : "text-red-600 dark:text-red-400"}`}>
+          <span className={`font-mono text-sm ${c.ok ? "text-muted" : "text-red-600 dark:text-red-400"}`}>
             {c.ok ? c.version : c.detail}
           </span>
         </div>
-        {c.ok && c.detail && <p className="mt-0.5 break-all font-mono text-xs text-zinc-500">{c.detail}</p>}
-        {!c.ok && c.hint && <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">👉 {c.hint}</p>}
+        {c.ok && c.detail && <p className="mt-0.5 break-all font-mono text-xs text-muted">{c.detail}</p>}
+        {!c.ok && c.hint && <p className="mt-1 text-sm text-muted">👉 {c.hint}</p>}
       </div>
     </li>
   );
@@ -36,10 +36,10 @@ function Group({ title, items }: { title: string; items: CheckResult[] }) {
   const allOk = items.every((c) => c.ok);
   return (
     <div>
-      <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-zinc-500">
+      <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">
         {title} {allOk ? "— tudo certo ✅" : "— atenção ⚠️"}
       </h3>
-      <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+      <ul className="card divide-y divide-line">
         {items.map((c) => (
           <CheckRow key={c.id} c={c} />
         ))}
@@ -81,18 +81,18 @@ export function DependencyChecks() {
         <button
           onClick={load}
           disabled={loading}
-          className="rounded-md bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900"
+          className="btn btn-primary"
         >
           {loading ? "Verificando…" : "Verificar de novo"}
         </button>
       </div>
       {error && <p className="text-sm text-red-600">Erro ao verificar: {error}</p>}
-      {!data && loading && <p className="text-sm text-zinc-500">Verificando programas instalados…</p>}
+      {!data && loading && <p className="text-sm text-muted">Verificando programas instalados…</p>}
       {data && (
         <>
           <Group title="Programas" items={data.tools} />
           <Group title="Gênio" items={data.app} />
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-muted">
             Última verificação: {new Date(data.checkedAt).toLocaleString("pt-BR")}
           </p>
         </>

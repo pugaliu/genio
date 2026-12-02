@@ -12,8 +12,8 @@ type Settings = {
   musicVolume: number;
 };
 
-const input = "w-full rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900";
-const btn = "rounded-md bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900";
+const input = "field w-full py-1.5";
+const btn = "btn btn-primary";
 
 export function ProductionSettings() {
   const [s, setS] = useState<Settings | null>(null);
@@ -52,9 +52,9 @@ export function ProductionSettings() {
   }
 
   return (
-    <section className="rounded-lg border border-zinc-200 p-6 dark:border-zinc-800">
+    <section className="card p-6">
       <h2 className="text-lg font-semibold">Produção</h2>
-      <p className="mt-1 text-sm text-zinc-500">Imagens e música de fundo usadas na produção dos vídeos.</p>
+      <p className="mt-1 text-sm text-muted">Imagens e música de fundo usadas na produção dos vídeos.</p>
       <form onSubmit={save} className="mt-4 grid gap-4 sm:grid-cols-2">
         <label className="text-sm">
           <span className="font-medium">Chave do Pexels (opcional, grátis)</span>
@@ -67,7 +67,7 @@ export function ProductionSettings() {
         <label className="text-sm sm:col-span-2">
           <span className="font-medium">Pasta de músicas</span>
           <input className={input} value={s.musicDir} onChange={(e) => setS({ ...s, musicDir: e.target.value })} placeholder={s.defaultMusicDir} />
-          <span className="mt-1 block text-xs text-zinc-500">
+          <span className="mt-1 block text-xs text-muted">
             Em uso: {s.effectiveMusicDir} — {s.musicTracks} faixa(s).{" "}
             {s.musicTracks === 0 && "Baixe faixas na Biblioteca de Áudio do YouTube Studio e coloque nessa pasta."}
           </span>

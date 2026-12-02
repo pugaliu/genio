@@ -80,22 +80,22 @@ export function UploadList() {
     return () => clearInterval(t);
   }, [load]);
 
-  if (!videos) return <p className="text-sm text-zinc-500">{error ? `❌ ${error}` : "Carregando…"}</p>;
+  if (!videos) return <p className="text-sm text-muted">{error ? `❌ ${error}` : "Carregando…"}</p>;
   if (!videos.length)
     return (
-      <div className="rounded-lg border border-dashed border-zinc-300 p-10 text-center text-sm text-zinc-500 dark:border-zinc-700">
+      <div className="card border-dashed p-10 text-center text-sm text-muted">
         Nenhum vídeo pronto ainda. Os vídeos aparecem aqui quando terminam na aba Produção.
       </div>
     );
 
   return (
     <div className="space-y-4">
-      <p className="rounded-md bg-zinc-50 p-3 text-xs text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
+      <p className="rounded-md p-3 text-xs text-muted surface-2">
         Revise título, descrição, tags e thumbnail; depois escolha canal, visibilidade e data. O Gênio abre o Chrome do canal e preenche tudo no YouTube Studio (um vídeo por vez).
       </p>
-      <div className="flex gap-1 border-b border-zinc-200 text-sm dark:border-zinc-800">
+      <div className="flex gap-1 border-b text-sm border-line">
         {(["todo", "scheduled"] as const).map((t) => (
-          <button key={t} onClick={() => setTab(t)} className={`-mb-px border-b-2 px-3 py-1.5 ${tab === t ? "border-zinc-900 font-medium dark:border-zinc-100" : "border-transparent text-zinc-500"}`}>
+          <button key={t} onClick={() => setTab(t)} className={`-mb-px border-b-2 px-3 py-1.5 ${tab === t ? "border-accent font-medium text-accent-ink" : "border-transparent text-muted"}`}>
             {t === "todo" ? `Para enviar (${videos.filter((v) => v.status !== "scheduled" && v.status !== "published").length})` : `Agendados (${videos.filter((v) => v.status === "scheduled" || v.status === "published").length})`}
           </button>
         ))}
@@ -153,19 +153,19 @@ function VideoCard({
   };
 
   return (
-    <li className="rounded-lg border border-zinc-200 dark:border-zinc-800">
+    <li className="card">
       <div className="flex flex-wrap items-start gap-4 p-4">
-        <div className="aspect-video w-48 shrink-0 overflow-hidden rounded bg-zinc-200 dark:bg-zinc-800">
+        <div className="aspect-video w-48 shrink-0 overflow-hidden rounded surface-2">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {thumbUrl ? <img src={thumbUrl} alt="thumbnail" className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-xs text-zinc-500">sem thumbnail</div>}
+          {thumbUrl ? <img src={thumbUrl} alt="thumbnail" className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-xs text-muted">sem thumbnail</div>}
         </div>
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-zinc-400">job #{video.jobId}</span>
+            <span className="text-xs text-muted">job #{video.jobId}</span>
             <span className={`rounded px-1.5 py-0.5 text-xs ${video.status === "needs_attention" ? "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300" : video.status === "awaiting_review" || video.status === "uploading" ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300" : "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300"}`}>{STATUS_LABEL[video.status]}</span>
           </div>
           <h3 className="font-semibold">{video.title ?? video.jobTitle}</h3>
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-muted">
             {video.templateName ?? "molde apagado"} · {fmtDur(video.durationSec)} · {video.tags.length} tags
             {video.titleOptions.length ? ` · ${video.titleOptions.length} opções de título` : ""}
           </p>
@@ -192,7 +192,7 @@ function VideoCard({
 // ───────────────────────── editor ─────────────────────────
 
 function Counter({ n, max }: { n: number; max: number }) {
-  return <span className={`text-xs ${n > max ? "text-red-600" : "text-zinc-500"}`}>{n}/{max}</span>;
+  return <span className={`text-xs ${n > max ? "text-red-600" : "text-muted"}`}>{n}/{max}</span>;
 }
 
 function VideoEditor({ videoId, worker, onChange }: { videoId: number; worker: WorkerInfo | null; onChange: () => void }) {
@@ -235,7 +235,7 @@ function VideoEditor({ videoId, worker, onChange }: { videoId: number; worker: W
     };
   }, [videoId, apply]);
 
-  if (!d) return <div className="border-t border-zinc-200 p-4 text-sm text-zinc-500 dark:border-zinc-800">Carregando…</div>;
+  if (!d) return <div className="border-t p-4 text-sm border-line text-muted">Carregando…</div>;
   const v = d.video;
   const editable = v.status === "ready" || v.status === "needs_attention";
   const tags = tagsText.split(",").map((t) => t.trim()).filter(Boolean);
@@ -270,7 +270,7 @@ function VideoEditor({ videoId, worker, onChange }: { videoId: number; worker: W
   };
 
   return (
-    <div className="grid gap-6 border-t border-zinc-200 p-4 lg:grid-cols-2 dark:border-zinc-800">
+    <div className="grid gap-6 border-t p-4 lg:grid-cols-2 border-line">
       <div className="space-y-4">
         <video controls preload="metadata" className="w-full rounded bg-black" src={`/api/jobs/${v.jobId}/video`} />
 
@@ -290,7 +290,7 @@ function VideoEditor({ videoId, worker, onChange }: { videoId: number; worker: W
           />
           {v.titleOptions.length > 0 && (
             <div className="space-y-1">
-              <span className="text-xs text-zinc-500">Opções do Claude (clique para usar):</span>
+              <span className="text-xs text-muted">Opções do Claude (clique para usar):</span>
               {v.titleOptions.map((t, i) => (
                 <button
                   key={i}
@@ -299,7 +299,7 @@ function VideoEditor({ videoId, worker, onChange }: { videoId: number; worker: W
                     setTitle(t);
                     setDirty(true);
                   }}
-                  className={`block w-full rounded border px-2 py-1 text-left text-sm ${t === title ? "border-zinc-900 bg-zinc-100 dark:border-zinc-100 dark:bg-zinc-800" : "border-zinc-200 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"}`}
+                  className={`block w-full rounded border px-2 py-1 text-left text-sm ${t === title ? "border-accent bg-accent-soft" : "hover:bg-surface-2 border-line"}`}
                 >
                   {i + 1}. {t}
                 </button>
@@ -323,7 +323,7 @@ function VideoEditor({ videoId, worker, onChange }: { videoId: number; worker: W
             }}
           />
           <div className="flex flex-wrap items-center gap-2">
-            <p className="flex-1 text-xs text-zinc-500">Inclui o link do produto, os capítulos (tempos das cenas) e os créditos das imagens. Mantenha os capítulos começando em 0:00.</p>
+            <p className="flex-1 text-xs text-muted">Inclui o link do produto, os capítulos (tempos das cenas) e os créditos das imagens. Mantenha os capítulos começando em 0:00.</p>
             <button
               className="text-xs underline disabled:opacity-50"
               disabled={!editable}
@@ -417,9 +417,9 @@ function Thumbnails({ detail, editable, reload, onRegenerate }: { detail: Detail
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <span className="text-sm font-medium">Thumbnail</span>
-        <span className="text-xs text-zinc-500">1280×720, clique para escolher</span>
+        <span className="text-xs text-muted">1280×720, clique para escolher</span>
       </div>
-      {detail.thumbnails.length === 0 && <p className="text-sm text-zinc-500">Sem thumbnails ainda.</p>}
+      {detail.thumbnails.length === 0 && <p className="text-sm text-muted">Sem thumbnails ainda.</p>}
       <div className="grid grid-cols-2 gap-3">
         {detail.thumbnails.map((t) => (
           <div key={t.file} className={`overflow-hidden rounded border-2 ${t.selected ? "border-blue-500" : "border-transparent"}`}>
@@ -427,7 +427,7 @@ function Thumbnails({ detail, editable, reload, onRegenerate }: { detail: Detail
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={t.url} alt={t.text} className="aspect-video w-full object-cover" />
             </button>
-            <div className="flex items-center gap-1 bg-zinc-50 px-2 py-1 text-xs dark:bg-zinc-900">
+            <div className="flex items-center gap-1 px-2 py-1 text-xs surface-2">
               <span className="flex-1 truncate">
                 {t.selected ? "✔ " : ""}
                 {t.custom ? "imagem enviada" : `${t.preset} · “${t.text}”`}
@@ -472,7 +472,7 @@ function Thumbnails({ detail, editable, reload, onRegenerate }: { detail: Detail
           </button>
         </div>
       )}
-      {busy && <p className="text-xs text-zinc-500">Trabalhando… (renderizar leva de 5 s a 1 min)</p>}
+      {busy && <p className="text-xs text-muted">Trabalhando… (renderizar leva de 5 s a 1 min)</p>}
       {editing != null && (
         <ThumbEditor
           key={editing}
@@ -557,14 +557,14 @@ function ThumbEditor({
   const field = (label: string, k: "text" | "highlight" | "subText" | "bigNumber" | "leftLabel" | "rightLabel", max: number, hint?: string) => (
     <label className="block text-xs">
       <span className="mb-0.5 block font-medium">
-        {label} {hint && <span className="font-normal text-zinc-500">— {hint}</span>}
+        {label} {hint && <span className="font-normal text-muted">— {hint}</span>}
       </span>
       <input className={input} maxLength={max} value={o[k]} onChange={(e) => set(k, e.target.value)} />
     </label>
   );
 
   return (
-    <div className="space-y-3 rounded-lg border border-zinc-300 p-3 dark:border-zinc-700">
+    <div className="card space-y-3 p-3">
       <div className="flex items-center justify-between">
         <span className="text-sm font-semibold">{index >= 0 ? `Editar opção ${index + 1}` : "Nova variação"}</span>
         <button className="text-xs underline" onClick={onClose}>
@@ -599,7 +599,7 @@ function ThumbEditor({
               key={c}
               title={c}
               onClick={() => set("accent", c)}
-              className={`h-7 w-7 rounded-full border-2 ${o.accent === c ? "border-blue-500" : "border-zinc-300 dark:border-zinc-700"}`}
+              className={`h-7 w-7 rounded-full border-2 ${o.accent === c ? "border-blue-500" : "border-line"}`}
               style={{ background: c }}
             />
           ))}
@@ -609,15 +609,15 @@ function ThumbEditor({
         {(["imageScene", ...(o.preset === "comparacao" ? ["image2Scene"] : [])] as ("imageScene" | "image2Scene")[]).map((k) => (
           <div key={k}>
             <span className="mb-1 block font-medium">{k === "imageScene" ? (o.preset === "comparacao" ? "Imagem esquerda" : "Imagem de fundo") : "Imagem direita"}</span>
-            <button onClick={() => setPickFor(pickFor === k ? null : k)} className="block w-40 overflow-hidden rounded border border-zinc-300 dark:border-zinc-700">
+            <button onClick={() => setPickFor(pickFor === k ? null : k)} className="block w-40 overflow-hidden rounded border border-line">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              {o[k] ? <img src={imgUrl(o[k])!} alt="" className="aspect-video w-full object-cover" /> : <div className="flex aspect-video items-center justify-center text-zinc-500">escolher</div>}
+              {o[k] ? <img src={imgUrl(o[k])!} alt="" className="aspect-video w-full object-cover" /> : <div className="flex aspect-video items-center justify-center text-muted">escolher</div>}
             </button>
           </div>
         ))}
       </div>
       {pickFor && (
-        <div className="max-h-64 overflow-y-auto rounded border border-zinc-200 p-2 dark:border-zinc-800">
+        <div className="max-h-64 overflow-y-auto rounded border p-2 border-line">
           <div className="grid grid-cols-4 gap-2">
             {images.map((im) => (
               <button

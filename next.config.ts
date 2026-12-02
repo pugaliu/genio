@@ -6,6 +6,8 @@ const nextConfig: NextConfig = {
   // data/ tem banco, perfis do Chrome e logs gerados em tempo de execução: nunca empacotar/rastrear.
   outputFileTracingExcludes: { "*": ["./data/**/*"] },
   cacheComponents: true,
+  // o indicador "N" do modo dev cobria a barra de abas do celular
+  devIndicators: false,
   partialPrefetching: true,
   turbopack: {
     rules: {

@@ -4,10 +4,10 @@ import { useEffect, useState } from "react";
 
 type KeyState = { hasKey: boolean; masked: string | null; quota: { used: number; limit: number }; ok?: boolean; error?: string };
 
-const input = "w-full rounded-md border border-zinc-300 bg-white px-3 py-1.5 font-mono text-sm dark:border-zinc-700 dark:bg-zinc-900";
-const btn = "rounded-md bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900";
-const btnGhost = "rounded-md border border-zinc-300 px-3 py-1.5 text-sm disabled:opacity-50 dark:border-zinc-700";
-const link = "text-blue-600 underline dark:text-blue-400";
+const input = "field w-full py-1.5 font-mono";
+const btn = "btn btn-primary";
+const btnGhost = "btn btn-secondary";
+const link = "link";
 
 export function YouTubeKeySettings() {
   const [s, setS] = useState<KeyState | null>(null);
@@ -43,9 +43,9 @@ export function YouTubeKeySettings() {
   if (!s) return null;
 
   return (
-    <section className="rounded-lg border border-zinc-200 p-6 dark:border-zinc-800">
+    <section className="card p-6">
       <h2 className="text-lg font-semibold">YouTube Data API (aba Ideias)</h2>
-      <p className="mt-1 text-sm text-zinc-500">
+      <p className="mt-1 text-sm text-muted">
         Chave grátis, só de leitura, usada apenas para caçar ideias. O upload <strong>não</strong> usa a API (é pelo seu Chrome).
       </p>
 
@@ -55,7 +55,7 @@ export function YouTubeKeySettings() {
         ) : (
           <span className="text-amber-600">● Nenhuma chave salva — a aba Ideias não funciona sem ela.</span>
         )}
-        <span className="ml-3 text-zinc-500">
+        <span className="ml-3 text-muted">
           Cota usada hoje: {s.quota.used.toLocaleString("pt-BR")} / {s.quota.limit.toLocaleString("pt-BR")} unidades (cada caçada ≈ 100–300)
         </span>
       </div>
@@ -83,7 +83,7 @@ export function YouTubeKeySettings() {
 
       <details className="mt-4 text-sm" open={!s.hasKey}>
         <summary className="cursor-pointer font-medium">Como conseguir a chave (grátis, ~5 minutos)</summary>
-        <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-zinc-700 dark:text-zinc-300">
+        <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-foreground/85">
           <li>
             Abra o <a className={link} href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noreferrer">Google Cloud → Novo projeto</a> e entre com sua conta Google.
             Se aparecer “Teste gratuito / Ativar”, <strong>ignore</strong> — não precisa de cartão.
@@ -100,7 +100,7 @@ export function YouTubeKeySettings() {
           </li>
           <li>Copie a chave (começa com <code>AIza</code>), cole acima e clique em <strong>Testar e salvar</strong>.</li>
         </ol>
-        <p className="mt-2 text-xs text-zinc-500">
+        <p className="mt-2 text-xs text-muted">
           A chave fica só no seu PC (data/genio.db). Não compartilhe. Se vazar, apague-a em Credenciais e crie outra.
         </p>
       </details>

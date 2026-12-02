@@ -22,7 +22,7 @@ export function TemplateEditor() {
   }, [id]);
 
   if (error) return <p className="text-sm text-red-600">❌ {error}</p>;
-  if (!tpl) return <p className="text-sm text-zinc-500">Carregando…</p>;
+  if (!tpl) return <p className="text-sm text-muted">Carregando…</p>;
 
   const { id: tid, createdAt, updatedAt, ...input } = tpl;
   return (

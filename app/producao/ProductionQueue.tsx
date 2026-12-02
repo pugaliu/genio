@@ -13,12 +13,12 @@ type ListData = { jobs: Job[]; worker: WorkerInfo; templates: TemplateOpt[]; mus
 type Detail = { job: Job; logs: JobLog[]; summary: { angle: string | null; sceneCount: number | null; imageCount: number | null } };
 
 const STATUS: Record<Job["status"], { label: string; cls: string }> = {
-  queued: { label: "na fila", cls: "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300" },
+  queued: { label: "na fila", cls: "text-foreground/85 surface-2" },
   running: { label: "produzindo", cls: "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300" },
   paused: { label: "pausado", cls: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300" },
   error: { label: "erro", cls: "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300" },
   ready: { label: "pronto", cls: "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300" },
-  cancelled: { label: "cancelado", cls: "bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400" },
+  cancelled: { label: "cancelado", cls: "text-muted surface-2" },
 };
 
 const fmtDur = (s: number | null) => (s == null ? "" : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`);
@@ -52,7 +52,7 @@ export function ProductionQueue() {
     return () => clearInterval(t);
   }, [load]);
 
-  if (!data) return <p className="text-sm text-zinc-500">{error ? `❌ ${error}` : "Carregando…"}</p>;
+  if (!data) return <p className="text-sm text-muted">{error ? `❌ ${error}` : "Carregando…"}</p>;
 
   const queued = data.jobs.filter((j) => j.status === "queued").length;
 
@@ -63,7 +63,7 @@ export function ProductionQueue() {
       <NewJobForm templates={data.templates} onCreated={load} />
       {error && <p className="text-sm text-red-600">❌ {error}</p>}
       {data.jobs.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-zinc-300 p-10 text-center text-sm text-zinc-500 dark:border-zinc-700">
+        <div className="card border-dashed p-10 text-center text-sm text-muted">
           A fila está vazia. Adicione um vídeo acima (ou pela aba Ideias).
         </div>
       ) : (
@@ -101,7 +101,7 @@ function WorkerBar({ worker, queued, musicCount, onChange }: { worker: WorkerInf
         ? { dot: "bg-blue-500 animate-pulse", text: `Produzindo o job #${worker.currentJobId}` }
         : { dot: "bg-green-500", text: worker.queueRunning ? "Worker pronto — produz assim que entrar algo na fila" : "Worker pronto — fila parada" };
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+    <div className="card flex flex-wrap items-center gap-3 p-4">
       <span className={`h-2.5 w-2.5 rounded-full ${state.dot}`} />
       <span className="flex-1 text-sm">{state.text}</span>
       {worker.queueRunning ? (
@@ -132,7 +132,7 @@ function NewJobForm({ templates, onCreated }: { templates: TemplateOpt[]; onCrea
   const tpl = templates.find((t) => t.id === templateId);
 
   if (!templates.length)
-    return <p className="text-sm text-zinc-500">Crie um molde na aba Moldes antes de produzir.</p>;
+    return <p className="text-sm text-muted">Crie um molde na aba Moldes antes de produzir.</p>;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -157,7 +157,7 @@ function NewJobForm({ templates, onCreated }: { templates: TemplateOpt[]; onCrea
   };
 
   return (
-    <form onSubmit={submit} className="space-y-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+    <form onSubmit={submit} className="card space-y-3 p-4">
       <h2 className="text-sm font-semibold">Novo vídeo</h2>
       <div className="grid gap-3 sm:grid-cols-[1fr_2fr]">
         <select className={input} value={templateId} onChange={(e) => setTemplateId(e.target.value ? Number(e.target.value) : "")} required>
@@ -205,9 +205,9 @@ function NewJobForm({ templates, onCreated }: { templates: TemplateOpt[]; onCrea
         <button className={btn} disabled={busy || !templateId || !topic.trim()}>
           + Adicionar à fila
         </button>
-        {msg && <span className="text-zinc-600 dark:text-zinc-400">{msg}</span>}
+        {msg && <span className="text-muted">{msg}</span>}
       </div>
-      <p className="text-xs text-zinc-500">Dica: teste um molde novo primeiro com 2 min antes de mandar um vídeo longo.</p>
+      <p className="text-xs text-muted">Dica: teste um molde novo primeiro com 2 min antes de mandar um vídeo longo.</p>
     </form>
   );
 }
@@ -226,7 +226,7 @@ function Stepper({ job }: { job: Job }) {
             ? "border-red-300 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-300"
             : current && job.status === "running"
               ? "border-blue-300 bg-blue-50 text-blue-800 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-300"
-              : "border-zinc-200 text-zinc-400 dark:border-zinc-800";
+              : "border-line text-muted";
         return (
           <li key={s} className={`relative overflow-hidden rounded border px-2 py-0.5 text-xs ${cls}`}>
             {current && job.status === "running" && pct != null && (
@@ -282,15 +282,15 @@ function JobCard({ job, open, onToggle, onChange }: { job: Job; open: boolean; o
 
   const st = STATUS[job.status];
   return (
-    <li className="rounded-lg border border-zinc-200 dark:border-zinc-800">
+    <li className="card">
       <div className="flex flex-wrap items-start gap-3 p-4">
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-zinc-400">#{job.id}</span>
+            <span className="text-xs text-muted">#{job.id}</span>
             <span className={`rounded px-1.5 py-0.5 text-xs ${st.cls}`}>{st.label}</span>
             <h3 className="font-semibold">{job.title ?? job.topic ?? job.ideaTitle ?? "(ideia)"}</h3>
           </div>
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-muted">
             {job.templateName ?? "molde apagado"}
             {job.title && job.topic ? ` · tema: ${job.topic}` : ""}
             {job.targetMinutes ? ` · ${job.targetMinutes} min` : ""}
@@ -318,7 +318,7 @@ function JobCard({ job, open, onToggle, onChange }: { job: Job; open: boolean; o
       </div>
 
       {open && (
-        <div className="space-y-4 border-t border-zinc-200 p-4 dark:border-zinc-800">
+        <div className="space-y-4 border-t p-4 border-line">
           {job.status === "ready" && (
             <video controls preload="metadata" className="w-full max-w-3xl rounded bg-black" src={`/api/jobs/${job.id}/video?v=${job.updatedAt}`} />
           )}
@@ -328,20 +328,20 @@ function JobCard({ job, open, onToggle, onChange }: { job: Job; open: boolean; o
             </p>
           )}
           {detail && (detail.summary.sceneCount != null || detail.summary.imageCount != null) && (
-            <p className="text-xs text-zinc-500">
+            <p className="text-xs text-muted">
               {detail.summary.sceneCount != null && `${detail.summary.sceneCount} cenas`}
               {detail.summary.imageCount != null && ` · ${detail.summary.imageCount} imagens com crédito`}
               {` · arquivos em data/jobs/${job.id}/`}
             </p>
           )}
-          <div className="max-h-80 overflow-y-auto rounded bg-zinc-50 p-3 font-mono text-xs dark:bg-zinc-900">
+          <div className="max-h-80 overflow-y-auto rounded p-3 font-mono text-xs surface-2">
             {!detail ? (
               "Carregando log…"
             ) : (
               detail.logs.map((l) => (
                 <div key={l.id} className={l.level === "error" ? "text-red-600" : l.level === "warn" ? "text-amber-700 dark:text-amber-400" : ""}>
-                  <span className="text-zinc-400">{localTime(l.createdAt).slice(-8)} </span>
-                  {l.step && <span className="text-zinc-500">[{STEP_LABELS[l.step as StepId] ?? l.step}] </span>}
+                  <span className="text-muted">{localTime(l.createdAt).slice(-8)} </span>
+                  {l.step && <span className="text-muted">[{STEP_LABELS[l.step as StepId] ?? l.step}] </span>}
                   {l.message}
                 </div>
               ))

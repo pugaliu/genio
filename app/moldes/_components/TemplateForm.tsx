@@ -217,12 +217,12 @@ export function TemplateForm({ initial, templateId, banner }: Props) {
             <label
               key={s.id}
               className={`cursor-pointer rounded-lg border p-3 text-sm ${
-                t.visualStyle === s.id ? "border-zinc-900 ring-1 ring-zinc-900 dark:border-zinc-100 dark:ring-zinc-100" : "border-zinc-300 dark:border-zinc-700"
+                t.visualStyle === s.id ? "border-accent ring-2 ring-accent/40 bg-accent-soft" : "border-line"
               }`}
             >
               <input type="radio" name="visualStyle" className="mr-2" checked={t.visualStyle === s.id} onChange={() => set("visualStyle", s.id)} />
               <strong>{s.label}</strong>
-              <p className="mt-1 text-xs text-zinc-500">{s.hint}</p>
+              <p className="mt-1 text-xs text-muted">{s.hint}</p>
             </label>
           ))}
         </div>
@@ -247,7 +247,7 @@ export function TemplateForm({ initial, templateId, banner }: Props) {
             <input type="checkbox" className="mt-1" checked={t.syntheticContent} onChange={(e) => set("syntheticContent", e.target.checked)} />
             <span>
               Conteúdo sintético realista
-              <span className="block text-xs text-zinc-500">
+              <span className="block text-xs text-muted">
                 Marca a divulgação de “conteúdo alterado ou sintético” no YouTube Studio ao enviar.
               </span>
             </span>
@@ -308,7 +308,7 @@ export function TemplateForm({ initial, templateId, banner }: Props) {
         ))}
       </datalist>
 
-      <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-zinc-200 bg-white/90 py-3 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/90">
+      <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t bg-background/85 py-3 backdrop-blur-xl border-line">
         <button type="submit" disabled={saving} className={btn}>
           {saving ? "Salvando…" : templateId ? "Salvar alterações" : "Salvar molde"}
         </button>
