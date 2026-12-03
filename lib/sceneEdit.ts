@@ -216,14 +216,29 @@ export function editNarration(jobId: number, sceneId: string, text: string) {
   const clean = text.replace(/\s+/g, " ").trim();
   if (!clean) throw new SceneEditError("A frase não pode ficar vazia (para tirar a cena, use “Tirar cena”).");
   if (clean.length > 3000) throw new SceneEditError("Frase longa demais (máx. 3000 caracteres).");
-  const { file, scene, index } = loadScene(dir, sceneId);
-  if (scene.narration === clean) return;
-  file.scenes[index] = { ...scene, narration: clean };
-  writeJson(path.join(dir, "scenes.json"), file);
-  for (const name of [`${sceneId}.mp3`, `${sceneId}.wav`, `${sceneId}.words.json`, path.join("wav", `${sceneId}.wav`)]) {
-    fs.rmSync(path.join(dir, "audio", name), { force: true });
-  }
+  const index = setNarrationInDir(dir, sceneId, clean);
+  if (index < 0) return;
   markEdited(dir, sceneId, `Cena ${index + 1}: frase editada`, { voice: true });
+}
+
+/**
+ * Troca a frase de uma cena direto na pasta do job e apaga só o áudio dela (a etapa Voz refaz).
+ * Sem checar o status do job: usado também pela nota de qualidade (Fase 27) no meio da produção.
+ * Devolve o índice da cena ou -1 se nada mudou.
+ */
+export function setNarrationInDir(dir: string, sceneId: string, text: string, pace?: number): number {
+  const clean = text.replace(/\s+/g, " ").trim();
+  const { file, scene, index } = loadScene(dir, sceneId);
+  const newPace = pace && pace >= 1 && pace <= 5 ? Math.round(pace) : scene.pace;
+  if (!clean || (scene.narration === clean && newPace === scene.pace)) return -1;
+  file.scenes[index] = { ...scene, narration: clean, ...(newPace ? { pace: newPace } : {}) };
+  writeJson(path.join(dir, "scenes.json"), file);
+  if (scene.narration !== clean || newPace !== scene.pace) {
+    for (const name of [`${sceneId}.mp3`, `${sceneId}.wav`, `${sceneId}.words.json`, path.join("wav", `${sceneId}.wav`)]) {
+      fs.rmSync(path.join(dir, "audio", name), { force: true });
+    }
+  }
+  return index;
 }
 
 // ───────────────────────── tirar a cena ─────────────────────────
@@ -259,6 +274,15 @@ export function editStick(jobId: number, sceneId: string, patch: StickPatch) {
   if (patch.setting && !(STICK_SETTINGS as readonly string[]).includes(patch.setting)) throw new SceneEditError("Cenário inválido.");
   if (patch.action && !(STICK_ACTIONS as readonly string[]).includes(patch.action)) throw new SceneEditError("Ação inválida.");
   if (patch.mood && !(STICK_MOODS as readonly string[]).includes(patch.mood)) throw new SceneEditError("Humor inválido.");
+  const changed = applyStick(dir, file, index, patch);
+  if (!changed) return;
+  markEdited(dir, sceneId, `Cena ${index + 1}: ${changed}`, {});
+}
+
+/** Aplica cenário/ação/humor (já validados) e grava; devolve o resumo da mudança ou null. Também usado pela Fase 27. */
+export function applyStick(dir: string, file: ScenesFile, index: number, patch: StickPatch): string | null {
+  const scene = file.scenes[index];
+  if (scene.visual.type !== "stick" || !scene.visual.stick) return null;
   const before = scene.visual.stick;
   const after: StickScene = {
     ...before,
@@ -266,16 +290,23 @@ export function editStick(jobId: number, sceneId: string, patch: StickPatch) {
     action: patch.action ?? before.action,
     mood: patch.mood ?? before.mood,
   };
-  if (after.setting === before.setting && after.action === before.action && after.mood === before.mood) return;
+  if (after.setting === before.setting && after.action === before.action && after.mood === before.mood) return null;
   file.scenes[index] = { ...scene, visual: { ...scene.visual, stick: after } };
   writeJson(path.join(dir, "scenes.json"), file);
-  const what = [
+  return [
     after.setting !== before.setting ? `cenário ${after.setting}` : "",
     after.action !== before.action ? `ação ${after.action}` : "",
     after.mood !== before.mood ? `humor ${after.mood}` : "",
-  ].filter(Boolean);
-  markEdited(dir, sceneId, `Cena ${index + 1}: ${what.join(", ")}`, {});
+  ]
+    .filter(Boolean)
+    .join(", ");
 }
+
+export const isStickValue = {
+  setting: (v: string) => (STICK_SETTINGS as readonly string[]).includes(v),
+  action: (v: string) => (STICK_ACTIONS as readonly string[]).includes(v),
+  mood: (v: string) => (STICK_MOODS as readonly string[]).includes(v),
+};
 
 // ───────────────────────── imagem ─────────────────────────
 
@@ -312,7 +343,7 @@ const busy = new Set<number>(); // uma troca de imagem por job de cada vez
  * Grava a nova imagem da cena em images/<cena>.jpg. Se outras cenas repetiam a imagem antiga (mesmo arquivo),
  * elas ganham uma cópia própria antes — só a cena escolhida muda.
  */
-async function replaceImage(dir: string, sceneId: string, src: string, credit: Omit<Credit, "scenes" | "file"> | null) {
+export async function replaceImage(dir: string, sceneId: string, src: string, credit: Omit<Credit, "scenes" | "file"> | null) {
   const imgDir = path.join(dir, "images");
   fs.mkdirSync(imgDir, { recursive: true });
   const rel = `images/${sceneId}.jpg`;
@@ -450,9 +481,9 @@ export async function sceneFrame(jobId: number, sceneId: string): Promise<string
 // ───────────────────────── renderizar de novo ─────────────────────────
 
 /** Arquivos derivados da linha do tempo (refeitos pela etapa Voz; o áudio de cada cena que não mudou fica). */
-const VOICE_DERIVED = ["timeline.json", "narration.wav", "subtitles.json", "subtitles.srt", path.join("audio", "wav")];
+export const VOICE_DERIVED = ["timeline.json", "narration.wav", "subtitles.json", "subtitles.srt", path.join("audio", "wav")];
 /** Saídas do render (os pedaços em render/ ficam: o render reaproveita os que não mudaram). */
-const RENDER_DERIVED = ["video.mp4", "video_silent.mp4", "props.json"];
+export const RENDER_DERIVED = ["video.mp4", "video_silent.mp4", "props.json"];
 
 /**
  * Recoloca o job na fila para aplicar as edições: Voz (só se alguma frase mudou ou cena saiu) e Render.

@@ -13,7 +13,7 @@ import {
 } from "@/lib/templateSchema";
 import { Field, input, Section } from "./ui";
 
-type Feedback = { id: number; jobTitle: string | null; rating: 1 | -1; comment: string | null; applied: boolean; createdAt: string };
+type Feedback = { id: number; jobTitle: string | null; rating: 1 | -1; comment: string | null; applied: boolean; source?: "owner" | "auto"; createdAt: string };
 
 /** Cartão de preset com a prévia animada (toca ao passar o mouse; o selecionado toca sempre). */
 function PresetCard({ p, selected, onPick }: { p: (typeof EDIT_PRESETS)[number]; selected: boolean; onPick: () => void }) {
@@ -93,8 +93,10 @@ export function EditStyleSection({
       editStyle: { ...prev.editStyle, preset: p.id, ...p.edit },
     }));
   };
-  const likes = feedback.filter((f) => f.rating > 0).length;
-  const dislikes = feedback.length - likes;
+  const owner = feedback.filter((f) => f.source !== "auto");
+  const likes = owner.filter((f) => f.rating > 0).length;
+  const dislikes = owner.length - likes;
+  const autos = feedback.length - owner.length;
 
   return (
     <Section title="Estilo de edição">
@@ -158,7 +160,7 @@ export function EditStyleSection({
           <p className="text-sm font-medium">
             🧠 Aprendido com as avaliações{" "}
             <span className="text-xs font-normal text-muted">
-              ({likes} 👍 · {dislikes} 👎)
+              ({likes} 👍 · {dislikes} 👎{autos ? ` · ${autos} 🤖 notas do Claude` : ""})
             </span>
           </p>
           {e.learned.length ? (
@@ -181,7 +183,7 @@ export function EditStyleSection({
               <ul className="mt-2 space-y-1">
                 {feedback.map((f) => (
                   <li key={f.id}>
-                    {f.rating > 0 ? "👍" : "👎"} {f.jobTitle ?? "vídeo"}
+                    {f.source === "auto" ? "🤖" : f.rating > 0 ? "👍" : "👎"} {f.jobTitle ?? "vídeo"}
                     {f.comment ? ` — “${f.comment}”` : ""}
                   </li>
                 ))}

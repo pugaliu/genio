@@ -1,5 +1,5 @@
 // Etapas do pipeline, em ordem. Sem banco: pode ser importado pela interface (client).
-export const STEPS = ["research", "script", "voice", "visuals", "render", "thumbnail", "metadata"] as const;
+export const STEPS = ["research", "script", "voice", "visuals", "render", "thumbnail", "metadata", "quality"] as const;
 export type StepId = (typeof STEPS)[number];
 export const STEP_LABELS: Record<StepId, string> = {
   research: "Pesquisa",
@@ -9,4 +9,5 @@ export const STEP_LABELS: Record<StepId, string> = {
   render: "Render",
   thumbnail: "Thumbnail",
   metadata: "Metadados",
+  quality: "Nota de qualidade",
 };

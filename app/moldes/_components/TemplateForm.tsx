@@ -14,6 +14,7 @@ import type { Voice } from "@/lib/voices";
 import { btn, btnGhost, input, Field, Section } from "./ui";
 import { EditStyleSection } from "./EditStyleSection";
 import { CaptionSection } from "./CaptionSection";
+import { QualitySection } from "./QualitySection";
 import { ProductIdeas } from "./ProductIdeas";
 
 type Props = {
@@ -224,6 +225,14 @@ export function TemplateForm({ initial, templateId, banner }: Props) {
       />
 
       <CaptionSection
+        t={t}
+        setT={(fn) => {
+          setSaved(false);
+          setT(fn);
+        }}
+      />
+
+      <QualitySection
         t={t}
         setT={(fn) => {
           setSaved(false);

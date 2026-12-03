@@ -11,13 +11,14 @@ import { script } from "./steps/script";
 import { thumbnail } from "./steps/thumbnail";
 import { visuals } from "./steps/visuals";
 import { voice } from "./steps/voice";
+import { quality } from "./steps/quality";
 
-const STEP_FNS: Record<StepId, (ctx: StepContext) => Promise<void>> = { research, script, voice, visuals, render, thumbnail, metadata };
+const STEP_FNS: Record<StepId, (ctx: StepContext) => Promise<void>> = { research, script, voice, visuals, render, thumbnail, metadata, quality: (ctx) => quality(ctx) };
 
 export type JobOutcome = "ready" | "error" | "cancelled" | "paused" | "interrupted" | "waiting";
 
 /** Etapas que chamam o Claude (não rodam enquanto o limite do Pro estiver estourado). */
-export const CLAUDE_STEPS: ReadonlySet<StepId> = new Set<StepId>(["research", "script", "thumbnail", "metadata"]);
+export const CLAUDE_STEPS: ReadonlySet<StepId> = new Set<StepId>(["research", "script", "thumbnail", "metadata", "quality"]);
 
 /** Próxima etapa que falta num job (null = todas feitas). */
 export function nextStep(stepsDone: readonly StepId[]): StepId | null {

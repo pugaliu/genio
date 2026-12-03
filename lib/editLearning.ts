@@ -7,13 +7,22 @@ import { getDb } from "./db";
 import { getJob } from "./jobs";
 import { getTemplate, updateTemplate } from "./templates";
 
-export type Feedback = { id: number; jobId: number | null; jobTitle: string | null; rating: 1 | -1; comment: string | null; applied: boolean; createdAt: string };
+export type Feedback = {
+  id: number;
+  jobId: number | null;
+  jobTitle: string | null;
+  rating: 1 | -1;
+  comment: string | null;
+  applied: boolean;
+  source: "owner" | "auto"; // auto = nota de qualidade do Claude (Fase 27)
+  createdAt: string;
+};
 
 export function listFeedback(templateId: number, limit = 30): Feedback[] {
   return (
     getDb()
       .prepare(
-        `SELECT f.id, f.job_id AS jobId, j.title AS jobTitle, f.rating, f.comment, f.applied, f.created_at AS createdAt
+        `SELECT f.id, f.job_id AS jobId, j.title AS jobTitle, f.rating, f.comment, f.applied, f.source, f.created_at AS createdAt
            FROM template_feedback f LEFT JOIN jobs j ON j.id = f.job_id
           WHERE f.template_id = ? ORDER BY f.id DESC LIMIT ?`,
       )
@@ -31,6 +40,27 @@ export function addFeedback(jobId: number, rating: 1 | -1, comment: string | nul
   return { templateId: job.templateId, feedbackId: Number(r.lastInsertRowid) };
 }
 
+/**
+ * Fase 27: a nota de qualidade automática também vira avaliação (source = auto). Substitui a avaliação
+ * automática anterior do mesmo vídeo que ainda não virou regra (avaliar de novo não conta em dobro).
+ */
+export function addAutoFeedback(jobId: number, templateId: number, rating: 1 | -1, comment: string): number {
+  const db = getDb();
+  db.prepare("DELETE FROM template_feedback WHERE job_id = ? AND source = 'auto' AND applied = 0").run(jobId);
+  const r = db
+    .prepare("INSERT INTO template_feedback (template_id, job_id, rating, comment, source) VALUES (?, ?, ?, ?, 'auto')")
+    .run(templateId, jobId, rating, comment.trim().slice(0, 1000) || null);
+  return Number(r.lastInsertRowid);
+}
+
+/** Avaliações ainda não aplicadas (por origem). */
+export function pendingFeedbackCount(templateId: number, source?: "owner" | "auto"): number {
+  const row = getDb()
+    .prepare(`SELECT COUNT(*) AS n FROM template_feedback WHERE template_id = ? AND applied = 0${source ? " AND source = ?" : ""}`)
+    .get(...(source ? [templateId, source] : [templateId])) as { n: number };
+  return row.n;
+}
+
 const Learned = z.object({
   learned: z.array(z.string().trim().min(3).max(300)).max(12),
   changes: z.string().trim().max(600),
@@ -42,10 +72,10 @@ export async function learnFromFeedback(templateId: number): Promise<{ learned: 
   if (!t) throw new Error("Molde não encontrado.");
   const pending = getDb()
     .prepare(
-      `SELECT f.id, f.rating, f.comment, j.title FROM template_feedback f LEFT JOIN jobs j ON j.id = f.job_id
+      `SELECT f.id, f.rating, f.comment, f.source, j.title FROM template_feedback f LEFT JOIN jobs j ON j.id = f.job_id
         WHERE f.template_id = ? AND f.applied = 0 ORDER BY f.id`,
     )
-    .all(templateId) as { id: number; rating: number; comment: string | null; title: string | null }[];
+    .all(templateId) as { id: number; rating: number; comment: string | null; source: string; title: string | null }[];
   if (!pending.length) return null;
 
   const e = t.editStyle;
@@ -60,13 +90,19 @@ export async function learnFromFeedback(templateId: number): Promise<{ learned: 
     ...(e.learned.length ? e.learned.map((l) => `- ${l}`) : ["(nenhuma)"]),
     "",
     "## Novas avaliações",
-    ...pending.map((p) => `- ${p.rating > 0 ? "👍 gostou" : "👎 não gostou"} de “${p.title ?? "vídeo"}”${p.comment ? `: ${p.comment}` : " (sem comentário)"}`),
+    ...pending.map((p) =>
+      p.source === "auto"
+        ? `- 🤖 avaliação automática do Claude de “${p.title ?? "vídeo"}”: ${p.comment ?? "(sem detalhes)"}`
+        : `- ${p.rating > 0 ? "👍 gostou" : "👎 não gostou"} de “${p.title ?? "vídeo"}”${p.comment ? `: ${p.comment}` : " (sem comentário)"}`,
+    ),
     "",
     "## Como responder",
     "- learned: a lista COMPLETA e atualizada (no máximo 12), em português, cada regra curta, concreta e aplicável ao próximo roteiro/edição",
     "  (ex.: 'Abrir com a cena de maior ação, não com o personagem dormindo', 'Usar no máximo 1 fala em balão a cada 3 cenas').",
     "- Junte regras parecidas, remova as que as novas avaliações contradizem, mantenha o que continua valendo.",
     "- Um 👍 sem comentário reforça o que já existe; não invente regra nova só por ele.",
+    "- 🤖 avaliações automáticas (nota de qualidade feita pelo Claude) valem MENOS que as do dono: nunca contradiga o dono por causa delas;",
+    "  só vire regra o que se repete em mais de um vídeo ou é um erro claro (ex.: gancho fraco toda vez).",
     "- changes: 1–2 frases dizendo o que mudou na lista.",
   ]
     .filter((l) => l !== "")

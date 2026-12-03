@@ -112,7 +112,7 @@ Já existe: edge-tts, Kokoro e Piper. Falta:
 
 > Execute a Fase 26: (1) pesquise os modelos de voz open-source mais populares e confira licença comercial, português, controle de emoção e se rodam neste PC; anote os 5 melhores com o estilo de cada um em docs/VOZES.md (baixar modelos pesados só se couber; senão vai para PENDENTE). Candidatos: Chatterbox Multilingual, Kokoro, Orpheus, XTTS-v2, F5-TTS, Fish Speech, Dia. (2) Biblioteca de vozes com amostras. (3) Entonação por frase: o roteiro marca a emoção (30+ situações) e o Gênio ajusta voz, velocidade, pausas e ênfase. (4) Uma voz por personagem. Nada de clonar voz de pessoa real.
 
-## Fase 27 — Nota de qualidade com corte (parcial)
+## Fase 27 — Nota de qualidade com corte (feita em 03/12/2026, ver PROGRESSO)
 
 Já existe: avaliação 👍/👎 do dono que vira regra aprendida. Falta:
 

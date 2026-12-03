@@ -5,6 +5,8 @@ import {
   EditStyleSchema,
   emptyTemplate,
   parseCaptionStyle,
+  defaultQualityGate,
+  QualityGateSchema,
   type EditStyle,
   THUMBNAIL_PRESETS,
   VISUAL_STYLES,
@@ -43,6 +45,7 @@ type Row = {
   synthetic_content: number;
   burn_subtitles: number;
   caption_style: string | null;
+  quality_gate: string | null;
   notes: string | null;
   reference_links: string | null;
   mode: "manual" | "auto";
@@ -96,6 +99,10 @@ function fromRow(r: Row): Template {
       const c = parseJson<{ style?: unknown; uploadSrt?: boolean }>(r.caption_style, {});
       return { captionStyle: parseCaptionStyle(c.style), uploadSrt: !!c.uploadSrt };
     })(),
+    qualityGate: (() => {
+      const q = QualityGateSchema.safeParse({ ...defaultQualityGate(), ...parseJson<object>(r.quality_gate, {}) });
+      return q.success ? q.data : defaultQualityGate();
+    })(),
     notes: r.notes ?? "",
     referenceLinks: parseJson<string[]>(r.reference_links, []),
     mode: r.mode,
@@ -126,6 +133,7 @@ function toParams(t: TemplateInput) {
     synthetic_content: t.syntheticContent ? 1 : 0,
     burn_subtitles: t.burnSubtitles ? 1 : 0,
     caption_style: JSON.stringify({ style: t.captionStyle, uploadSrt: t.uploadSrt }),
+    quality_gate: JSON.stringify(t.qualityGate),
     notes: t.notes,
     reference_links: JSON.stringify(t.referenceLinks),
     mode: t.mode,

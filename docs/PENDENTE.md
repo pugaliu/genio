@@ -45,3 +45,13 @@
   - Os efeitos sonoros (whoosh e batida grave) são **gerados pelo FFmpeg**, sem baixar nada; ficam em `data/cache/sfx/`. No ritmo 1 não há efeitos. Se achar alto/baixo demais ou não gostar do som, me diga (volume em `SFX_VOLUME`, `worker/steps/render.ts`). A Fase 25 vai trazer uma biblioteca maior de efeitos e marcar no roteiro onde entra cada um.
   - Tom e volume da voz por ritmo só funcionam com as vozes **edge-tts**; Kokoro e Piper mudam só a velocidade.
   - Vídeos já prontos só mudam se você renderizar de novo (com ritmo 3 nada muda neles).
+
+- **Fase 27 (nota de qualidade com corte):** nada obrigatório. Para poupar tempo e limite, não produzi vídeo de teste e não fiz nenhuma chamada real ao Claude (só testes automáticos com o "Claude" simulado e a grade de quadros montada a partir do vídeo do Espantalho, que ficou boa). Quando puder:
+  - A nota vem **ligada** em todos os moldes (o Espantalho também), com **nota de corte 7** e **até 2 refeitas**. Para mudar ou desligar: **Moldes → (um molde) → Nota de qualidade**.
+  - Produza um vídeo **curto (~2 min)** e confira: no log do job aparece a etapa **Nota de qualidade** com as notas; na aba **Upload → Revisar e editar**, o cartão **⭐ Nota de qualidade** mostra a nota de cada critério, o que o Claude achou e o que o Gênio refez sozinho.
+  - Se o vídeo ficar abaixo do corte em algo, o Gênio reescreve as frases fracas (a voz e o render são refeitos no seu PC, só dos trechos que mudaram — mas se o gancho mudar, os trechos seguintes mudam de tempo e o render do vídeo inteiro é refeito), troca imagens, refaz a thumbnail/títulos. Isso leva alguns minutos a mais.
+  - **Gasto do limite:** 1 chamada por vídeo quando passa direto; cada refeita custa 1 avaliação a mais (+1 se refizer a thumbnail, +1 se refizer os títulos). A cada 3 notas automáticas, o molde atualiza as regras aprendidas (+1 chamada). Aparece como `quality` e `edit-learning` no consumo da Config.
+  - O Claude **não ouve** o áudio: a nota de "voz" vem do texto (frases fáceis de falar) e dos tempos (palavras por minuto, pausas). Se achar o Claude rigoroso ou frouxo demais, mude a nota de corte ou me diga para ajustar o prompt (`lib/quality.ts`).
+  - Vídeos que já estavam prontos não têm nota; no cartão, **🔍 Avaliar de novo** dá a nota (1 chamada, não muda o vídeo). O mesmo botão serve depois de você editar cenas.
+  - Um vídeo abaixo do corte continua aparecendo como pronto (com o aviso ⚠️ no cartão); ele **não** é bloqueado na fila de upload. Se preferir que fique fora da fila automática, me diga.
+

@@ -6,6 +6,7 @@ import { runClaude } from "../../lib/claude";
 import { cleanTags, cleanTitle, LIMITS, type Chapter } from "../../lib/metadata";
 import { chaptersOf, composeDescription } from "../../lib/metadataCompose";
 import { readThumbs } from "../../lib/thumbnails";
+import { hintLines } from "../../lib/quality";
 import { ensureVideoRow, updateVideo } from "../../lib/videos";
 import type { ScenesFile } from "../../remotion/types";
 import { exists, readJson, writeJson, type StepContext } from "../context";
@@ -69,6 +70,7 @@ export async function metadata(ctx: StepContext) {
     "- intro: 2 ou 3 parágrafos curtos (até ~600 caracteres no total) que resumem o que a pessoa vai descobrir, com a palavra-chave nas primeiras linhas. Sem links, sem lista de capítulos, sem hashtags (eu acrescento depois).",
     "- tags: 12 a 25 tags de busca (do mais específico ao mais amplo), sem # e sem vírgulas dentro da tag.",
     "- hashtags: 3 hashtags curtas (sem o #).",
+    ...hintLines(ctx.dir, "title"), // Fase 27: refazendo por nota baixa
   ]
     .filter((l) => l !== "")
     .join("\n");

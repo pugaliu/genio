@@ -21,6 +21,8 @@ export const STEP_OUTPUTS: Record<StepId, string[]> = {
   render: ["render", "props.json", "video_silent.mp4", "video.mp4", "scene-frames", "scene-edits.json"],
   thumbnail: ["thumbnails", "thumbnails.json"],
   metadata: ["metadata.json"],
+  // a nota fica (o próprio passo vê se o vídeo mudou e avalia de novo); "Avaliar de novo" apaga quality.json
+  quality: [],
 };
 
 export type JobStatus = "queued" | "running" | "paused" | "error" | "ready" | "cancelled";
@@ -249,6 +251,9 @@ export function redoFromStep(id: number, step: StepId): Job | null {
   const idx = STEPS.indexOf(step);
   const later = STEPS.slice(idx);
   removeOutputs(id, later);
+  // a nota de qualidade só é apagada quando o dono pede para refazer ela mesma (refazer só a thumbnail/títulos
+  // mantém a nota; refazer o vídeo muda o arquivo e a etapa avalia de novo sozinha)
+  if (step === "quality") fs.rmSync(path.join(jobDir(id), "quality.json"), { force: true });
   updateJob(id, {
     status: "queued",
     error: null,

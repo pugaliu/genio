@@ -212,6 +212,28 @@ export function parseCaptionStyle(raw: unknown): CaptionStyle {
   return again.success ? again.data : base;
 }
 
+// ───────────────────────── nota de qualidade (Fase 27) ─────────────────────────
+
+/** Critérios da avaliação automática (nota 0–10 cada). */
+export const QUALITY_CRITERIA = [
+  { id: "hook", label: "Gancho", hint: "Os primeiros segundos prendem? Promessa clara, curiosidade, começa forte." },
+  { id: "pace", label: "Ritmo", hint: "A história anda sem enrolar nem correr demais; acelera nos momentos certos." },
+  { id: "imageMatch", label: "Imagem × narração", hint: "O que aparece na tela combina com o que está sendo falado." },
+  { id: "dynamism", label: "Dinamismo", hint: "A tela muda o bastante; variedade de imagens/cenas; nada parado tempo demais." },
+  { id: "voice", label: "Voz", hint: "Texto natural para ser falado; velocidade e pausas boas (o Claude lê o texto e os tempos, não ouve)." },
+  { id: "thumbnail", label: "Thumbnail", hint: "Legível pequena, contraste, curiosidade, combina com o título." },
+  { id: "title", label: "Título", hint: "Desperta curiosidade sem enganar, palavra-chave no começo, tamanho bom." },
+] as const;
+export type QualityCriterion = (typeof QUALITY_CRITERIA)[number]["id"];
+
+export const QualityGateSchema = z.object({
+  enabled: z.boolean(), // avaliar cada vídeo pronto
+  minScore: z.number().min(0).max(10), // nota de corte (cada critério)
+  maxRetries: z.number().int().min(0).max(2), // quantas vezes refaz as partes fracas
+});
+export type QualityGate = z.infer<typeof QualityGateSchema>;
+export const defaultQualityGate = (): QualityGate => ({ enabled: true, minScore: 7, maxRetries: 2 });
+
 // Sugestões para os campos de "momento" (o dono pode escrever outro).
 export const MOMENT_SUGGESTIONS = [
   "logo após o gancho (primeiros 60 s)",
@@ -267,6 +289,7 @@ export const TemplateInputSchema = z.object({
   burnSubtitles: z.boolean(),
   captionStyle: CaptionStyleSchema.default(defaultCaptionStyle),
   uploadSrt: z.boolean().default(false), // enviar o .srt ao YouTube (legenda que o espectador liga/desliga)
+  qualityGate: QualityGateSchema.default(defaultQualityGate),
   notes: text(5000),
   referenceLinks: z.array(z.url("Link de referência inválido.").max(500)).max(20),
   mode: z.enum(["manual", "auto"]),
@@ -302,6 +325,7 @@ export function emptyTemplate(): TemplateInput {
     burnSubtitles: false,
     captionStyle: defaultCaptionStyle(),
     uploadSrt: false,
+    qualityGate: defaultQualityGate(),
     notes: "",
     referenceLinks: [],
     mode: "manual",

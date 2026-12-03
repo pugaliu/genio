@@ -184,7 +184,7 @@ async function main() {
   // 8) renderizar de novo: Voz + Render voltam, o resto fica
   const job = se.requestRerender(A);
   assert.equal(job.status, "queued");
-  assert.deepEqual(job.stepsDone, ["research", "script", "visuals", "thumbnail", "metadata"]);
+  assert.deepEqual(job.stepsDone, ["research", "script", "visuals", "thumbnail", "metadata", "quality"]);
   assert.ok(!fs.existsSync(path.join(dirA, "timeline.json")));
   assert.ok(!fs.existsSync(path.join(dirA, "video.mp4")));
   assert.ok(!fs.existsSync(path.join(dirA, "render")), "pedaços sem hash (vídeo antigo) são refeitos");
@@ -202,7 +202,7 @@ async function main() {
   write(path.join(dirB, "render", "parts.json"), { "part-001.mp4": "abc" });
   await se.setSceneImageFromUpload(B, "s002", fs.readFileSync(png), "minha.png");
   const jobB = se.requestRerender(B);
-  assert.deepEqual(jobB.stepsDone, ["research", "script", "voice", "visuals", "thumbnail", "metadata"]);
+  assert.deepEqual(jobB.stepsDone, ["research", "script", "voice", "visuals", "thumbnail", "metadata", "quality"]);
   assert.ok(fs.existsSync(path.join(dirB, "timeline.json")));
   assert.ok(fs.existsSync(path.join(dirB, "render", "parts.json")), "pedaços com hash ficam para reaproveitar");
   assert.throws(() => (db.prepare("UPDATE jobs SET status='ready' WHERE id=?").run(B), se.requestRerender(B)), /Nada mudou/);

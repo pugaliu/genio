@@ -219,7 +219,7 @@ export function explainError(error: string | null, step: StepId | null): string 
     return "O limite do Claude Pro acabou e não voltou a tempo. O vídeo continua de onde parou na próxima vez.";
   if (/ECONN|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|fetch failed|network|socket hang up|getaddrinfo|internet/i.test(e))
     return `A internet falhou${where}. Costuma resolver só tentando de novo.`;
-  if (/JSON|formato|schema|inválid|invalid/i.test(e) && (step === "research" || step === "script" || step === "thumbnail" || step === "metadata"))
+  if (/JSON|formato|schema|inválid|invalid/i.test(e) && (step === "research" || step === "script" || step === "thumbnail" || step === "metadata" || step === "quality"))
     return `O Claude devolveu uma resposta fora do formato duas vezes${where}. Tentar de novo costuma resolver.`;
   if (/claude/i.test(e)) return `O Claude não conseguiu responder${where}. Veja se o claude CLI continua logado (aba Config) e tente de novo.`;
   if (step === "visuals" || /imagem|imagens|image/i.test(e))

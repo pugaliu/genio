@@ -13,6 +13,7 @@ import type { StudioTask } from "@/lib/studio/runner";
 import type { Upload } from "@/lib/studio/uploads";
 import { QueueBar, ScheduledList, UploadPanel } from "./UploadPanel";
 import { SceneEditor } from "./SceneEditor";
+import { QualityCard } from "./QualityCard";
 import type { QueueItem } from "@/lib/studio/queue";
 
 type ThumbView = ThumbOption & { index: number; selected: boolean; url: string };
@@ -135,7 +136,8 @@ function VideoCard({
   onChange: () => void;
   children?: React.ReactNode;
 }) {
-  const missing = STEPS.filter((s) => !video.jobStepsDone.includes(s));
+  // a nota de qualidade (Fase 27) não conta: vídeos antigos sem nota têm o cartão "Avaliar de novo"
+  const missing = STEPS.filter((s) => s !== "quality" && !video.jobStepsDone.includes(s));
   const [busy, setBusy] = useState(false);
   const thumbUrl = video.thumbnailPath
     ? `/api/videos/${video.id}/asset?f=${encodeURIComponent("thumbnails/" + video.thumbnailPath.split(/[\\/]/).pop())}&v=${encodeURIComponent(video.updatedAt)}`
@@ -382,6 +384,10 @@ function VideoEditor({ videoId, worker, onChange }: { videoId: number; worker: W
       </div>
 
       <Thumbnails detail={d} editable={editable} reload={() => load(false).then(onChange)} onRegenerate={() => regenerate("thumbnail")} />
+
+      <div className="lg:col-span-2">
+        <QualityCard videoId={videoId} />
+      </div>
 
       <div className="lg:col-span-2">
         <SceneEditor videoId={videoId} onRerender={onChange} />

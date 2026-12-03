@@ -22,6 +22,7 @@ import { languageLabel, type Research } from "./research";
 import { runImageReview, type Credit, type VisualsFile } from "./visuals";
 import { render } from "./render";
 import { thumbScores } from "../../lib/imageReview";
+import { hintLines } from "../../lib/quality";
 import { makeContactSheet } from "../../lib/vision";
 import type { Timeline } from "./voice";
 import { ffmpeg } from "../../lib/proc";
@@ -269,6 +270,7 @@ export async function thumbnail(ctx: StepContext) {
       ? "- imageScene: id da foto da grade que fica melhor de fundo — olhe a foto: rosto expressivo ou objeto único, nítida, cores fortes, com espaço para o texto, legível em tamanho pequeno; nada de foto confusa, escura ou com texto/marca d'água. Use imagens diferentes em cada opção."
       : "- imageScene: id da imagem de fundo mais chamativa e legível em tamanho pequeno (rosto, objeto único, cor forte). Use imagens diferentes em cada opção.",
     "- image2Scene: só no preset 'comparacao' (imagem do lado direito); vazio nos outros.",
+    ...hintLines(ctx.dir, "thumbnail"), // Fase 27: refazendo por nota baixa
   ]
     .filter((l) => l !== "")
     .join("\n");

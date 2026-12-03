@@ -290,4 +290,8 @@ export const MIGRATIONS: string[] = [
            CASE json_extract(edit_style, '$.pace') WHEN 'calmo' THEN 2 WHEN 'rapido' THEN 4 ELSE 3 END)
    WHERE edit_style IS NOT NULL AND json_valid(edit_style) AND json_type(edit_style, '$.pace') = 'text';
   `,
+  /* 12 — nota de qualidade com corte (Fase 27): configuração no molde e avaliações automáticas que alimentam o aprendizado */ `
+  ALTER TABLE templates ADD COLUMN quality_gate TEXT;         -- JSON (QualityGate)
+  ALTER TABLE template_feedback ADD COLUMN source TEXT NOT NULL DEFAULT 'owner';  -- owner | auto (avaliação do Claude)
+  `,
 ];

@@ -91,9 +91,7 @@ async function main() {
   // mesmo sem a migração, a leitura já entende o formato antigo
   assert.equal(getTemplate(a.id)!.editStyle.pace, 2);
   // roda a migração 11 de novo (como num banco da versão anterior)
-  db.pragma(`user_version = ${MIGRATIONS.length - 1}`);
-  (globalThis as unknown as { __genioDbVersion?: number }).__genioDbVersion = -1;
-  getDb();
+  db.exec(MIGRATIONS[10]); // migração 11 (as seguintes não mexem no ritmo)
   const rawPace = (id: number) =>
     (db.prepare("SELECT json_extract(edit_style, '$.pace') AS p FROM templates WHERE id = ?").get(id) as { p: unknown }).p;
   assert.equal(rawPace(a.id), 2);
