@@ -19,7 +19,10 @@ import { ensureVideoRow, updateVideo } from "../../lib/videos";
 import { THUMB_PRESETS, type ScenesFile } from "../../remotion/types";
 import { exists, readJson, type StepContext } from "../context";
 import { languageLabel, type Research } from "./research";
-import type { Credit, VisualsFile } from "./visuals";
+import { runImageReview, type Credit, type VisualsFile } from "./visuals";
+import { render } from "./render";
+import { thumbScores } from "../../lib/imageReview";
+import { makeContactSheet } from "../../lib/vision";
 import type { Timeline } from "./voice";
 import { ffmpeg } from "../../lib/proc";
 import { getBundle, serveDir } from "../../lib/remotion";
@@ -41,7 +44,9 @@ const ClaudeOption = z.object({
 });
 const ClaudeThumbs = z.object({ options: z.array(ClaudeOption).min(1).max(5) });
 
-type Candidate = { id: string; desc: string };
+type Candidate = { id: string; desc: string; file: string | null; order: number };
+
+const GRID_MAX = 12; // imagens que o Claude VÊ (uma grade) para escolher o fundo
 
 /** Até 40 cenas com imagem, espalhadas pelo vídeo, com uma descrição curta (título da imagem + trecho da narração). */
 const ACTION_RANK = ["lutar", "fugir", "assustado", "comemorar", "correr", "esconder", "barricar", "espiar", "pular", "dirigir"];
@@ -103,7 +108,7 @@ async function framesFromVideo(ctx: StepContext) {
   ctx.log(`Sem fotos neste vídeo: usei ${picked.length} quadros da própria animação (sem legenda) como opções de fundo.`);
 }
 
-function candidates(ctx: StepContext): Candidate[] {
+export function candidates(ctx: StepContext): Candidate[] {
   const { scenes } = readJson<ScenesFile>(path.join(ctx.dir, "scenes.json"));
   const visuals = exists(path.join(ctx.dir, "visuals.json")) ? readJson<VisualsFile>(path.join(ctx.dir, "visuals.json")) : {};
   const credits = exists(path.join(ctx.dir, "credits.json")) ? readJson<Credit[]>(path.join(ctx.dir, "credits.json")) : [];
@@ -118,9 +123,48 @@ function candidates(ctx: StepContext): Candidate[] {
   for (let i = 0; i < withImg.length && out.length < 40; i += step) {
     const s = withImg[Math.floor(i)];
     const t = titleOf.get(s.id) ?? s.visual.searchTerms.join(", ");
-    out.push({ id: s.id, desc: `imagem “${t.slice(0, 90)}” — narração: ${s.narration.slice(0, 110).replace(/\s+/g, " ")}…` });
+    const rel = visuals[s.id]?.image ?? `images/${s.id}.jpg`;
+    const file = path.join(ctx.dir, rel);
+    // cena que repete a imagem de outra: a thumbnail acha a foto pelo id da cena dona do arquivo
+    const owner = rel.match(/^images\/(s\d{3,4})\.jpg$/)?.[1] ?? s.id;
+    out.push({
+      id: owner,
+      desc: `imagem “${t.slice(0, 90)}” — narração: ${s.narration.slice(0, 110).replace(/\s+/g, " ")}…`,
+      file: fs.existsSync(file) ? file : null,
+      order: out.length,
+    });
   }
   return out;
+}
+
+/**
+ * Fase 11: as melhores candidatas (nota de thumbnail da revisão das imagens; sem revisão, espalhadas pelo vídeo)
+ * numa grade com o id da cena escrito em cada foto, para o Claude escolher o fundo vendo as imagens.
+ */
+export async function visualPick(ctx: StepContext, cands: Candidate[]): Promise<{ sheet: string; shown: Candidate[] } | null> {
+  // fotos repetidas (mesmo arquivo em cenas seguidas) aparecem uma vez só
+  const seen = new Set<string>();
+  const withFile = cands.filter((c) => c.file && !seen.has(c.file) && seen.add(c.file));
+  if (!withFile.length) return null;
+  const scores = thumbScores(ctx.dir);
+  let shown: Candidate[];
+  if (scores.size) {
+    shown = [...withFile].sort((a, b) => (scores.get(b.id) ?? 0) - (scores.get(a.id) ?? 0) || a.order - b.order).slice(0, GRID_MAX);
+  } else {
+    const step = Math.max(1, withFile.length / GRID_MAX);
+    shown = [];
+    for (let i = 0; i < withFile.length && shown.length < GRID_MAX; i += step) shown.push(withFile[Math.floor(i)]);
+  }
+  shown.sort((a, b) => a.order - b.order);
+  const sheet = path.join(ctx.dir, "thumbnails", "candidatas.jpg");
+  try {
+    await makeContactSheet(shown.map((c) => ({ file: c.file!, label: c.id })), sheet, ctx.signal);
+    return { sheet, shown };
+  } catch (e) {
+    ctx.checkCancelled();
+    ctx.log(`Não consegui montar a grade de imagens para a thumbnail (${e instanceof Error ? e.message : String(e)}); escolho só pelo texto.`, "warn");
+    return null;
+  }
 }
 
 /** Corrige o que o Claude devolveu para algo que o template sabe desenhar. */
@@ -158,6 +202,14 @@ export function applyThumbsToVideo(ctx: StepContext, data: ThumbnailsFile) {
 }
 
 export async function thumbnail(ctx: StepContext) {
+  // revisão das imagens que ficou pendente na etapa Imagens (limite do Pro na hora): faz agora e, se alguma
+  // imagem mudou, refaz só os pedaços do vídeo que mudaram (hash por pedaço no render)
+  if (await runImageReview(ctx, "thumbnail")) {
+    ctx.log("Imagens trocadas na revisão: refazendo os trechos do vídeo que mudaram…");
+    fs.rmSync(path.join(ctx.dir, "video.mp4"), { force: true });
+    await render(ctx);
+    ctx.checkCancelled();
+  }
   if (ctx.format === "short") {
     ctx.log("Shorts não usam thumbnail personalizada (o YouTube escolhe um quadro do vídeo). Etapa pulada.");
     return;
@@ -175,7 +227,9 @@ export async function thumbnail(ctx: StepContext) {
     angle = readJson<Research>(path.join(ctx.dir, "research.json")).angle;
   } catch {}
   await framesFromVideo(ctx);
-  const cands = candidates(ctx);
+  const allCands = candidates(ctx);
+  const visual = await visualPick(ctx, allCands);
+  const cands = visual ? visual.shown : allCands;
   const valid = new Set(cands.map((c) => c.id));
   const fallback = cands[0]?.id ?? firstImageScene(ctx.dir);
   const presetInfo = THUMBNAIL_PRESETS.map((p) => `- ${p.id}: ${p.hint}`).join("\n");
@@ -198,7 +252,9 @@ export async function thumbnail(ctx: StepContext) {
     "## Presets que o template sabe desenhar",
     presetInfo,
     "",
-    "## Imagens disponíveis (escolha pelo id da cena)",
+    visual
+      ? "## Imagens disponíveis — VEJA a grade anexada: cada foto tem o id da cena escrito no canto (escolha pelo id)"
+      : "## Imagens disponíveis (escolha pelo id da cena)",
     ...cands.map((c) => `- ${c.id}: ${c.desc}`),
     "",
     "## Regras",
@@ -209,14 +265,23 @@ export async function thumbnail(ctx: StepContext) {
     "- bigNumber: só no preset 'numero' (ex.: '97%', '1.200', '$10M'); vazio nos outros.",
     "- leftLabel/rightLabel: só no preset 'comparacao' (ex.: 'ANTES' / 'DEPOIS'); vazio nos outros.",
     `- accent: uma destas cores: ${ACCENTS.join(", ")}.`,
-    "- imageScene: id da imagem de fundo mais chamativa e legível em tamanho pequeno (rosto, objeto único, cor forte). Use imagens diferentes em cada opção.",
+    visual
+      ? "- imageScene: id da foto da grade que fica melhor de fundo — olhe a foto: rosto expressivo ou objeto único, nítida, cores fortes, com espaço para o texto, legível em tamanho pequeno; nada de foto confusa, escura ou com texto/marca d'água. Use imagens diferentes em cada opção."
+      : "- imageScene: id da imagem de fundo mais chamativa e legível em tamanho pequeno (rosto, objeto único, cor forte). Use imagens diferentes em cada opção.",
     "- image2Scene: só no preset 'comparacao' (imagem do lado direito); vazio nos outros.",
   ]
     .filter((l) => l !== "")
     .join("\n");
 
-  ctx.log(`Pedindo ${OPTION_COUNT} ideias de thumbnail ao Claude…`);
-  const r = await runClaude({ prompt, schema: ClaudeThumbs, purpose: "thumbnail", jobId: ctx.job.id, timeoutMs: 5 * 60_000 });
+  ctx.log(`Pedindo ${OPTION_COUNT} ideias de thumbnail ao Claude${visual ? ` (vendo ${cands.length} imagens do vídeo)` : ""}…`);
+  const r = await runClaude({
+    prompt,
+    schema: ClaudeThumbs,
+    purpose: "thumbnail",
+    jobId: ctx.job.id,
+    timeoutMs: 5 * 60_000,
+    images: visual ? [visual.sheet] : undefined,
+  });
   const inputs = r.data.options.slice(0, OPTION_COUNT).map((o) => normalizeOption(o, valid, fallback));
   ctx.checkCancelled();
 

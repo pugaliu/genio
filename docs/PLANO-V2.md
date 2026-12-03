@@ -24,9 +24,9 @@ Cada fase diz o que **já existe** (não refazer) e o que **falta**. Antes de me
 
 > Execute a Fase 10: na aba Upload, linha do tempo do vídeo em cenas (miniatura + narração). Por cena: trocar a imagem (nova busca, escolher entre opções ou enviar a minha), tirar a cena, editar a frase (regera só o áudio dela). Botão "Renderizar de novo" refazendo só o necessário. Para o estilo palitinho, permitir trocar cenário/ação/humor da cena.
 
-## Fase 11 — Claude enxergando as imagens (ainda não existe)
+## Fase 11 — Claude enxergando as imagens (feita em 03/12/2026, ver PROGRESSO)
 
-Hoje a relevância é só por texto (`lib/images.ts`) e a thumbnail escolhe imagem pelo nome (`worker/steps/thumbnail.ts`).
+Antes a relevância era só por texto (`lib/images.ts`) e a thumbnail escolhia a imagem pelo nome. Agora: `lib/vision.ts` (grades), `lib/imageReview.ts` (aprovar/trocar), `runClaude({ images })`.
 
 > Execute a Fase 11: use a visão do Claude (`claude -p` lendo os arquivos de imagem, em lotes/grades para gastar pouco) para aprovar cada imagem antes do render e para escolher a melhor imagem da thumbnail. Reprovadas são trocadas automaticamente.
 

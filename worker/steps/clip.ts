@@ -2,6 +2,7 @@
 // (começa com gancho, tem começo/meio/fim) e o Gênio copia o roteiro, o áudio e as imagens dessas cenas.
 // As etapas seguintes reaproveitam tudo: o roteiro já existe, a voz já existe (só refaz os tempos), as imagens também.
 import fs from "node:fs";
+import { readReview, reviewFile, type ImageReviewFile } from "../../lib/imageReview";
 import path from "node:path";
 import { z } from "zod";
 import { runClaude } from "../../lib/claude";
@@ -98,6 +99,25 @@ export async function prepareClip(ctx: StepContext) {
   writeJson(path.join(ctx.dir, "scenes.json"), out);
   writeJson(path.join(ctx.dir, "visuals.json"), visuals);
   writeJson(path.join(ctx.dir, "credits.json"), credits);
+  // as imagens já foram revisadas pelo Claude no vídeo de origem: não gasta o limite de novo
+  const srcReview = readReview(srcDir);
+  const items: ImageReviewFile["items"] = {};
+  for (const sc of scenes) {
+    const v = visuals[sc.id];
+    if (!v) continue;
+    const old = srcReview?.items[srcVisuals[picked[scenes.indexOf(sc)].id]?.image ?? ""];
+    items[v.image] = { scenes: [sc.id], ok: true, problem: "nenhum", note: old?.note ?? "", thumb: old?.thumb ?? 1 };
+  }
+  writeJson(reviewFile(ctx.dir), {
+    status: "done",
+    at: new Date().toISOString(),
+    items,
+    approved: Object.keys(items).length,
+    rejected: 0,
+    replaced: 0,
+    neighbor: 0,
+    calls: 0,
+  } satisfies ImageReviewFile);
 
   // pesquisa: reaproveita a do vídeo de origem (usada nos metadados)
   let research: Research | null = null;

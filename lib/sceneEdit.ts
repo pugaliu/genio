@@ -11,6 +11,7 @@ import { getDb } from "./db";
 import { download, normalizeImage, searchImages, type ImageCandidate } from "./images";
 import { addJobLog, effectiveSettings, getJob, jobDir, STEPS, updateJob, type Job, type StepId } from "./jobs";
 import { ffmpeg, mediaSize } from "./proc";
+import { PROBLEM_LABELS, readReview, type ReviewItem } from "./imageReview";
 import { readThumbs } from "./thumbnailStore";
 import {
   STICK_ACTIONS,
@@ -126,6 +127,7 @@ export type SceneView = {
   stick: StickScene | null;
   edited: boolean;
   audio: string | null; // relativo ao job (para ouvir a fala atual)
+  review: string | null; // o que a revisão do Claude (Fase 11) disse/fez com a imagem desta cena
 };
 
 export type SceneEditorData = {
@@ -135,6 +137,7 @@ export type SceneEditorData = {
   style: string | null;
   format: Job["format"];
   stickOptions: { settings: readonly string[]; actions: readonly string[]; moods: readonly string[] };
+  imageReview: "done" | "pending" | null; // o Claude já olhou as imagens?
 };
 
 export function getSceneEditor(jobId: number): SceneEditorData {
@@ -149,6 +152,18 @@ export function getSceneEditor(jobId: number): SceneEditorData {
   const timeline = readJsonOr<TimelineLite | null>(path.join(dir, "timeline.json"), null);
   const tl = new Map((timeline?.scenes ?? []).map((t) => [t.id, t]));
   const state = readEditState(dir);
+  const review = readReview(dir);
+  const reviewOf = new Map<string, ReviewItem>();
+  if (review?.status === "done") for (const it of Object.values(review.items)) for (const sid of it.scenes) reviewOf.set(sid, it);
+  const reviewText = (it: ReviewItem | undefined): string | null => {
+    if (!it) return null;
+    const why = PROBLEM_LABELS[it.problem];
+    if (it.action === "replaced") return `Claude reprovou a imagem anterior (${why}) e trocou por esta.`;
+    if (it.action === "neighbor") return `Claude reprovou a imagem desta cena (${why}); ela repete a imagem vizinha.`;
+    if (it.action === "kept") return `Claude achou um problema nesta imagem (${why}), mas não havia opção melhor.`;
+    if (it.action === "removed") return `Claude reprovou a imagem desta cena (${why}) e não achou outra.`;
+    return it.ok ? "Imagem aprovada pelo Claude." : null;
+  };
   const scenes = file.scenes.map((s, index): SceneView => {
     const v = visuals[s.id] ?? null;
     let imageVersion = 0;
@@ -179,6 +194,7 @@ export function getSceneEditor(jobId: number): SceneEditorData {
       stick: s.visual.type === "stick" ? (s.visual.stick ?? null) : null,
       edited: state.editedScenes.includes(s.id),
       audio,
+      review: state.editedScenes.includes(s.id) ? null : reviewText(reviewOf.get(s.id)),
     };
   });
   return {
@@ -188,6 +204,7 @@ export function getSceneEditor(jobId: number): SceneEditorData {
     style: effectiveSettings(job).style,
     format: job.format,
     stickOptions: { settings: STICK_SETTINGS, actions: STICK_ACTIONS, moods: STICK_MOODS },
+    imageReview: review?.status ?? null,
   };
 }
 

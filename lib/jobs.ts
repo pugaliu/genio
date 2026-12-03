@@ -17,7 +17,7 @@ export const STEP_OUTPUTS: Record<StepId, string[]> = {
   research: ["research.json"],
   script: ["script-parts", "scenes.json"],
   voice: ["audio", "timeline.json", "subtitles.json", "subtitles.srt", "narration.wav"],
-  visuals: ["images", "credits.json", "visuals.json"],
+  visuals: ["images", "credits.json", "visuals.json", "image-review.json"],
   render: ["render", "props.json", "video_silent.mp4", "video.mp4", "scene-frames", "scene-edits.json"],
   thumbnail: ["thumbnails", "thumbnails.json"],
   metadata: ["metadata.json"],

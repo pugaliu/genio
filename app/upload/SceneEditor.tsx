@@ -114,6 +114,8 @@ export function SceneEditor({ videoId, onRerender }: { videoId: number; onRerend
         {data && (
           <span className="text-xs text-muted">
             {data.scenes.length} cenas · {fmt(totalSec)}
+            {data.imageReview === "done" && " · imagens revisadas pelo Claude 🔍"}
+            {data.imageReview === "pending" && " · o Claude ainda não conseguiu revisar as imagens"}
           </span>
         )}
         {data?.state.needsRender && (
@@ -161,7 +163,13 @@ export function SceneEditor({ videoId, onRerender }: { videoId: number; onRerend
                     <span>
                       {s.index + 1} · {fmt(s.start)}
                     </span>
-                    {s.edited && <span className="text-amber-600">editada</span>}
+                    {s.edited ? (
+                      <span className="text-amber-600">editada</span>
+                    ) : s.review && !s.review.startsWith("Imagem aprovada") ? (
+                      <span className="text-sky-600" title={s.review}>
+                        🔍 trocada
+                      </span>
+                    ) : null}
                   </div>
                   <p className="line-clamp-2 text-[11px] leading-tight">{s.narration}</p>
                 </div>
@@ -257,6 +265,7 @@ function SceneDetail({
             )
           </p>
         )}
+        {scene.review && <p className="text-xs text-sky-700 dark:text-sky-400">🔍 {scene.review}</p>}
         {scene.audio && <audio controls preload="none" className="w-full" src={`/api/videos/${videoId}/asset?f=${encodeURIComponent(scene.audio)}`} />}
         {!scene.audio && <p className="text-xs text-amber-700 dark:text-amber-400">A voz desta frase será gerada no próximo render.</p>}
       </div>

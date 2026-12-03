@@ -3,9 +3,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { download, isGoodShape, normalizeImage, relevance, searchImages, type ImageCandidate } from "../../lib/images";
+import { ClaudeLimitError, getClaudePause } from "../../lib/claude";
+import { markReviewPending, reviewImages, reviewNeeded } from "../../lib/imageReview";
 import { mediaSize } from "../../lib/proc";
 import type { ScenesFile } from "../../remotion/types";
-import { exists, readJson, writeJson, type StepContext } from "../context";
+import { CancelledError, exists, readJson, writeJson, type StepContext } from "../context";
 import type { Research } from "./research";
 
 export type Credit = {
@@ -26,6 +28,7 @@ export async function visuals(ctx: StepContext) {
   const outFile = path.join(ctx.dir, "visuals.json");
   if (exists(outFile)) {
     ctx.log("Imagens já prontas (retomando).");
+    await runImageReview(ctx, "visuals");
     return;
   }
   const { scenes } = readJson<ScenesFile>(path.join(ctx.dir, "scenes.json"));
@@ -125,4 +128,53 @@ export async function visuals(ctx: StepContext) {
   writeJson(outFile, result);
   fs.rmSync(partialFile, { force: true });
   ctx.log(`Imagens: ${found} cenas com imagem própria, ${missing} sem (créditos de ${credits.length} imagens em credits.json).`);
+  await runImageReview(ctx, "visuals");
+}
+
+/**
+ * Fase 11: o Claude olha as imagens (em grades) e as reprovadas são trocadas antes do render.
+ * Na etapa Imagens a revisão nunca derruba o job: se o Claude estiver no limite (ex.: modo noturno adiantando
+ * etapas) ou falhar, fica "pendente" e a etapa Thumbnail faz a revisão depois (e refaz só os pedaços do vídeo que mudaram).
+ * Devolve true se alguma imagem mudou.
+ */
+export async function runImageReview(ctx: StepContext, where: "visuals" | "thumbnail"): Promise<boolean> {
+  if (!reviewNeeded(ctx.dir)) return false;
+  if (where === "visuals" && getClaudePause()) {
+    markReviewPending(ctx.dir, "Claude no limite do Pro durante a etapa Imagens");
+    ctx.log("Revisão das imagens pelo Claude fica para depois (limite do Pro); será feita antes da thumbnail.", "warn");
+    return false;
+  }
+  let topic = readJson<ScenesFile>(path.join(ctx.dir, "scenes.json")).title;
+  try {
+    const r = readJson<Research>(path.join(ctx.dir, "research.json"));
+    topic = `${r.workingTitle} — ${r.angle}`;
+  } catch {
+    /* sem pesquisa */
+  }
+  try {
+    const r = await reviewImages({
+      dir: ctx.dir,
+      topic,
+      language: ctx.template.language,
+      jobId: ctx.job.id,
+      log: ctx.log,
+      signal: ctx.signal,
+      checkCancelled: ctx.checkCancelled,
+      progress: where === "visuals" ? undefined : ctx.progress,
+    });
+    return r.replaced + r.neighbor + (r.removed ?? 0) > 0;
+  } catch (e) {
+    ctx.checkCancelled();
+    if (e instanceof CancelledError) throw e;
+    const msg = e instanceof Error ? e.message : String(e);
+    if (where === "thumbnail" && e instanceof ClaudeLimitError) throw e; // job pausa e continua daqui
+    markReviewPending(ctx.dir, msg);
+    ctx.log(
+      where === "visuals"
+        ? `Revisão das imagens pelo Claude falhou (${msg}); tento de novo antes da thumbnail.`
+        : `Revisão das imagens pelo Claude falhou de novo (${msg}); o vídeo segue com as imagens escolhidas pelo texto.`,
+      "warn",
+    );
+    return false;
+  }
 }

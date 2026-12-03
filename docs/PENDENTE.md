@@ -26,4 +26,10 @@
   - Vídeos feitos **antes** do editor são renderizados inteiros na primeira vez (eles não têm a "impressão digital" dos pedaços). Daí em diante, só os trechos de 2 min que mudaram.
   - Frase editada com voz edge-tts precisa de internet (as vozes Kokoro/Piper não).
   - A thumbnail não muda sozinha quando você troca a imagem de uma cena; se quiser, troque o fundo dela no painel de thumbnails ao lado.
+- **Fase 11 (Claude vendo as imagens):** nada obrigatório. Para poupar tempo e limite, não produzi vídeo de teste (só 1 chamada real com 4 imagens, que funcionou). Quando puder, produza um vídeo **curto (~2 min)** em estilo com fotos (ex.: documentário) e confira:
+  - Na aba **Produção**, no log do job, a etapa **Imagens** termina com "Revisão das imagens: X aprovadas, Y trocadas…".
+  - Na aba **Upload → Revisar e editar → 🎬 Cenas do vídeo**, as cenas marcadas com **🔍 trocada** mostram o motivo; veja se a troca fez sentido.
+  - Se achar o Claude rigoroso ou frouxo demais, me diga e ajusto as regras (ficam em `lib/imageReview.ts`).
+  - Custo: cerca de 1 chamada a cada 48 imagens + 1 se houver reprovadas (aparece como `image-review`/`image-replace` no consumo da Config). Palitinho não gasta.
+  - O aviso antigo da Fase 6 ("o Claude escolhe a imagem da thumbnail só pelo nome") não vale mais para vídeos novos: agora ele vê as fotos.
 

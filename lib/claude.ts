@@ -36,6 +36,11 @@ export type RunClaudeOptions<T> = {
   purpose?: string; // ex.: "config-test", "research", "script" (aparece no log)
   jobId?: number | null;
   timeoutMs?: number;
+  /**
+   * Imagens (JPG/PNG) que o Claude deve ver junto com o prompt. Vão dentro da própria mensagem
+   * (--input-format stream-json), numa chamada só, sem ferramentas. Prefira grades (lib/vision.ts) a muitas fotos soltas.
+   */
+  images?: string[];
 };
 
 export type RunClaudeResult<T> = {
@@ -189,10 +194,11 @@ type AttemptLog = {
   validationError?: string;
 };
 
-function buildArgs(model: string, allowWeb: boolean, jsonSchema: string | null): string[] {
+export function buildArgs(model: string, allowWeb: boolean, jsonSchema: string | null, withImages = false): string[] {
   const args = [
     "-p",
-    "--output-format", "json",
+    // com imagens: a mensagem vai como JSON no stdin (texto + imagens) e a saída vem em linhas JSON (a última é o resultado)
+    ...(withImages ? ["--input-format", "stream-json", "--output-format", "stream-json", "--verbose"] : ["--output-format", "json"]),
     "--model", model,
     "--no-session-persistence",
     "--permission-mode", "dontAsk", // nada de pedir permissão; o que não está liberado é negado
@@ -257,6 +263,19 @@ function parseEnvelope(stdout: string): Envelope | undefined {
     }
   }
   return undefined;
+}
+
+const IMAGE_TYPES: Record<string, string> = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".gif": "image/gif" };
+
+/** Mensagem do usuário com texto + imagens (formato do --input-format stream-json). */
+export function imageMessage(prompt: string, images: string[]): string {
+  const content: unknown[] = [{ type: "text", text: prompt }];
+  for (const file of images) {
+    const media = IMAGE_TYPES[path.extname(file).toLowerCase()];
+    if (!media) throw new ClaudeError(`Formato de imagem não suportado: ${path.basename(file)}`);
+    content.push({ type: "image", source: { type: "base64", media_type: media, data: fs.readFileSync(file).toString("base64") } });
+  }
+  return JSON.stringify({ type: "user", message: { role: "user", content } }) + "\n";
 }
 
 // Extrai JSON de um texto (aceita ```json ... ``` e texto antes/depois).
@@ -371,7 +390,8 @@ export async function runClaude<T>(opts: RunClaudeOptions<T>): Promise<RunClaude
 
   const exe = resolveClaudeExecutable();
   const jsonSchema = toJsonSchema(opts.schema);
-  const args = buildArgs(model, allowWeb, jsonSchema);
+  const images = opts.images ?? [];
+  const args = buildArgs(model, allowWeb, jsonSchema, images.length > 0);
   const basePrompt = jsonSchema
     ? opts.prompt
     : `${opts.prompt}\n\nResponda apenas com um JSON válido, sem markdown.`;
@@ -396,6 +416,7 @@ export async function runClaude<T>(opts: RunClaudeOptions<T>): Promise<RunClaude
       pausedUntil: outcome.pausedUntil?.toISOString(),
       error: outcome.error,
       jsonSchema: jsonSchema ? JSON.parse(jsonSchema) : null,
+      images: images.length ? images : undefined,
       data: outcome.data,
       attempts,
     });
@@ -419,7 +440,7 @@ export async function runClaude<T>(opts: RunClaudeOptions<T>): Promise<RunClaude
   let prompt = basePrompt;
   for (let attempt = 1; attempt <= 2; attempt++) {
     const a0 = Date.now();
-    const r = await execOnce(exe, args, prompt, timeoutMs);
+    const r = await execOnce(exe, args, images.length ? imageMessage(prompt, images) : prompt, timeoutMs);
     const envelope = parseEnvelope(r.stdout);
     const log: AttemptLog = {
       attempt,

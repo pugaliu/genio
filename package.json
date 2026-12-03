@@ -18,7 +18,8 @@
     "test:ideas": "tsx scripts/test-ideas.ts",
     "test:studio": "tsx scripts/test-studio.ts",
     "test:painel": "tsx scripts/test-painel.ts",
-    "test:scene-edit": "tsx scripts/test-scene-edit.ts"
+    "test:scene-edit": "tsx scripts/test-scene-edit.ts",
+    "test:vision": "tsx scripts/test-vision.ts"
   },
   "dependencies": {
     "@remotion/bundler": "^4.0.548",
