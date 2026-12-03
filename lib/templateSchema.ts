@@ -81,6 +81,28 @@ export const TEXT_MIX = [
   { id: "muito", label: "Muito texto", hint: "Títulos, listas e números em boa parte das cenas (estilo aula)." },
 ] as const;
 
+// Fase 24: quadros por segundo do vídeo e quanto movimento extra (câmera, partículas, textos entrando/saindo).
+export const FPS_OPTIONS = [
+  { id: 12, label: "12", hint: "Animação quadro a quadro (cara de desenho feito à mão). Render mais rápido." },
+  { id: 24, label: "24", hint: "Cinema. Movimento um pouco mais \"filme\"." },
+  { id: 30, label: "30", hint: "Padrão do YouTube. Fluido e leve de renderizar." },
+  { id: 60, label: "60", hint: "Bem fluido (jogos, esportes). O render demora cerca de 2x e o arquivo fica maior." },
+] as const;
+export type FpsOption = (typeof FPS_OPTIONS)[number]["id"];
+export const DYNAMICS = [
+  { id: 0, label: "Parado", hint: "Como antes: só o movimento próprio do estilo." },
+  { id: 1, label: "Leve", hint: "Câmera respirando devagar e poucas partículas." },
+  { id: 2, label: "Médio", hint: "Câmera passeando, partículas, textos entram palavra por palavra e saem no fim da cena." },
+  { id: 3, label: "Forte", hint: "Tudo isso mais intenso: entradas com impulso, câmera mais solta, mais partículas." },
+] as const;
+
+/** Valor qualquer → o fps permitido mais próximo (ausente = 30). */
+export function nearestFps(v: unknown): FpsOption {
+  const n = typeof v === "number" ? v : typeof v === "string" ? Number(v) : NaN;
+  if (!Number.isFinite(n)) return 30;
+  return FPS_OPTIONS.map((o) => o.id).reduce((best, f) => (Math.abs(f - n) < Math.abs(best - n) ? f : best), 30 as FpsOption);
+}
+
 const enumOf = <T extends readonly { id: string }[]>(arr: T) => z.enum(arr.map((x) => x.id) as [T[number]["id"], ...T[number]["id"][]]);
 
 export const EditStyleSchema = z.object({
@@ -92,6 +114,9 @@ export const EditStyleSchema = z.object({
   musicVolume: z.number().min(0).max(0.5).nullable(), // null = usa o da Config
   rules: z.string().trim().max(3000), // regras de edição escritas pelo dono
   learned: z.array(z.string().trim().min(3).max(300)).max(20), // aprendidas com as avaliações
+  // Fase 24 (moldes antigos ganham os padrões: 30 qps e movimento médio)
+  fps: z.preprocess((v) => nearestFps(v), z.union([z.literal(12), z.literal(24), z.literal(30), z.literal(60)])) as unknown as z.ZodType<FpsOption>,
+  dynamics: z.preprocess((v) => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(3, Math.round(v))) : 2), z.number().int().min(0).max(3)) as unknown as z.ZodType<number>,
 });
 export type EditStyle = z.infer<typeof EditStyleSchema>;
 
@@ -206,7 +231,7 @@ export const EDIT_PRESETS = [
 export type EditPresetId = (typeof EDIT_PRESETS)[number]["id"];
 
 export function defaultEditStyle(): EditStyle {
-  return { preset: "documentario-classico", pace: 3, transition: "fade", zoom: "suave", textMix: "medio", musicVolume: null, rules: "", learned: [] };
+  return { preset: "documentario-classico", pace: 3, transition: "fade", zoom: "suave", textMix: "medio", musicVolume: null, rules: "", learned: [], fps: 30, dynamics: 2 };
 }
 
 // ───────────────────────── estilo de legenda (Fase 29) ─────────────────────────

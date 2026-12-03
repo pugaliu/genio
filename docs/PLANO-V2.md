@@ -96,7 +96,7 @@ Já existe: ritmo calmo/médio/rápido controlando o tamanho das cenas. Falta:
 
 > Execute a Fase 23: troque por uma escala de 1 a 5 (migrando os moldes atuais) que controla também quantidade de animações e efeitos sonoros, velocidade e entonação da voz e transições. O roteiro marca o ritmo de cada trecho (acelera no clímax).
 
-## Fase 24 — Animação fluida e biblioteca que cresce (parcial)
+## Fase 24 — Animação fluida e biblioteca que cresce (feita em 03/12/2026, ver PROGRESSO)
 
 Já existe: palitinho com poses, cenários e ameaças fixos. Falta:
 

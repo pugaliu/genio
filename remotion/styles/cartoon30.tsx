@@ -2,7 +2,9 @@
 // projetor, brilho que pisca, vinheta; cada cena abre com a ÍRIS (círculo que se abre); títulos em cartelas de
 // cinema mudo com moldura art déco; tudo "balança" no ritmo (o famoso bounce dos desenhos de mangueira de borracha).
 import React from "react";
-import { AbsoluteFill, Img, interpolate, random, useCurrentFrame } from "remotion";
+import { AbsoluteFill, Img, interpolate, random } from "remotion";
+import { useCurrentFrame } from "../clock";
+import { KineticText } from "../motion";
 import { loadFont as loadLimelight } from "@remotion/google-fonts/Limelight";
 import { loadFont as loadRye } from "@remotion/google-fonts/Rye";
 import { Captions, countUp, fitFont, SERIF, useLayout } from "../common";
@@ -155,7 +157,9 @@ const Card: React.FC<{ scene: RenderScene }> = ({ scene }) => {
               ))}
             </>
           ) : (
-            <div style={{ fontFamily: WEST, fontSize: fitFont(heading, vertical ? 96 : 120, 50, 20), lineHeight: 1.15 }}>{heading}</div>
+            <div style={{ fontFamily: WEST, fontSize: fitFont(heading, vertical ? 96 : 120, 50, 20), lineHeight: 1.15 }}>
+              <KineticText text={heading} delay={6} />
+            </div>
           )}
         </DecoFrame>
       </div>
@@ -190,6 +194,8 @@ const Intertitle: React.FC<{ text: string }> = ({ text }) => (
 );
 
 export const cartoon30: StyleDef = {
+  particles: "poeira",
+  particleColor: "#f4efe0",
   background: INK,
   nativeVertical: true,
   shortFont: WEST,

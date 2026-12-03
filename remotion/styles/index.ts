@@ -2,6 +2,7 @@
 // mude o visual e adicione aqui (e em VISUAL_STYLES, em lib/templateSchema.ts).
 import type React from "react";
 import type { Caption, RenderScene, StyleId, VideoProps } from "../types";
+import type { ParticleKind } from "../motion";
 import { aprendido } from "./aprendido";
 import { aurora } from "./aurora";
 import { cartoon30 } from "./cartoon30";
@@ -30,6 +31,10 @@ export type StyleDef = {
   accent?: string;
   /** Altura (0–1) das legendas grandes nos Shorts (padrão 0,66). */
   shortCaptionY?: number;
+  /** Movimento (Fase 24): partículas do estilo e cor; ownCamera = o estilo já mexe a própria câmera. */
+  particles?: ParticleKind;
+  particleColor?: string;
+  ownCamera?: boolean;
 };
 
 export const STYLES: Record<StyleId, StyleDef> = { documentario, keynote, terminal, colagem, pixel, popup, palitinho, sticker, quadro, cartoon30, aurora, aprendido };

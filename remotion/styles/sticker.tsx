@@ -2,7 +2,8 @@
 // (corte de adesivo), sombra e cantinho descolando, entrando com "tapa" (cresce, passa do ponto e assenta).
 // Títulos em letra gorda com contorno branco, listas em adesivos-pílula, número dentro de uma estrela/explosão.
 import React from "react";
-import { AbsoluteFill, Img, interpolate, random, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Img, interpolate, random, spring } from "remotion";
+import { useCurrentFrame, useVideoConfig } from "../clock";
 import { loadFont as loadLuckiest } from "@remotion/google-fonts/LuckiestGuy";
 import { loadFont as loadFredoka } from "@remotion/google-fonts/Fredoka";
 import { Captions, countUp, fitFont, useLayout } from "../common";
@@ -273,6 +274,8 @@ const Label: React.FC<{ text: string }> = ({ text }) => (
 );
 
 export const sticker: StyleDef = {
+  particles: "estrelas",
+  particleColor: "#ffffff",
   background: "#ffd84d",
   nativeVertical: true,
   shortFont: FAT,

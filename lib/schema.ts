@@ -309,4 +309,17 @@ export const MIGRATIONS: string[] = [
   );
   ALTER TABLE templates ADD COLUMN learned_style_id INTEGER REFERENCES learned_styles(id) ON DELETE SET NULL;
   `,
+  /* 14 — biblioteca do palitinho (Fase 24): peças novas (cenário, objeto, personagem, ação) criadas pelo Claude */ `
+  CREATE TABLE stick_pieces (
+    id          TEXT PRIMARY KEY,                             -- id curto (ex.: "cemiterio", "dragao")
+    kind        TEXT NOT NULL,                                -- cenario | objeto | personagem | acao
+    name        TEXT NOT NULL,
+    description TEXT NOT NULL,
+    spec        TEXT NOT NULL,                                -- JSON (StickPiece, remotion/stick/pieces.ts)
+    preview     TEXT,                                         -- imagem da validação (data/stick-library/<id>.png)
+    uses        INTEGER NOT NULL DEFAULT 0,                   -- quantos vídeos usaram
+    source_job  INTEGER,                                      -- job que pediu a peça
+    created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  `,
 ];

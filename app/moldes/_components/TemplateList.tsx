@@ -33,6 +33,9 @@ export function TemplateList() {
         <Link href="/moldes/estilo" className={btnGhost}>
           🎓 Aprender estilo
         </Link>
+        <Link href="/moldes/biblioteca" className={btnGhost}>
+          🧩 Biblioteca do palitinho
+        </Link>
       </div>
 
       {error && <p className="text-sm text-red-600">❌ {error}</p>}
@@ -65,7 +68,7 @@ export function TemplateList() {
                   <div>🌐 {LANGUAGES.find((l) => l.code === t.language)?.label ?? t.language} · ⏱️ {t.targetMinutes} min</div>
                   <div>
                     🎙️ {t.voiceId.replace(/^[a-z]{2}-[A-Z]{2}-/, "").replace(/Neural$/, "")} ({t.voiceRate}) · 🎬{" "}
-                    {t.visualStyle === "aprendido" ? "🎓 estilo aprendido" : VISUAL_STYLES.find((s) => s.id === t.visualStyle)?.label} · ⚡ ritmo {t.editStyle.pace}/5
+                    {t.visualStyle === "aprendido" ? "🎓 estilo aprendido" : VISUAL_STYLES.find((s) => s.id === t.visualStyle)?.label} · ⚡ ritmo {t.editStyle.pace}/5{t.editStyle.fps !== 30 ? ` · ${t.editStyle.fps} qps` : ""}
                   </div>
                   <div>📺 {channelName(t.channelId) ?? "sem canal ligado"}</div>
                   {t.productName && <div>🛒 {t.productName}</div>}

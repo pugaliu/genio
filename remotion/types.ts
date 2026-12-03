@@ -1,6 +1,7 @@
 // Tipos compartilhados entre o worker (Node) e o Remotion (navegador). Sem imports de Node aqui.
 import type { CaptionStyle } from "./captions/style";
 import type { LearnedStyleSpec } from "./learned";
+import type { StickExtra, StickPiece } from "./stick/pieces";
 
 export const VISUAL_TYPES = ["stock_image", "text_card", "quote", "list", "stat", "map", "stick"] as const;
 export type VisualType = (typeof VISUAL_TYPES)[number];
@@ -44,6 +45,10 @@ export type StickScene = {
   look?: (typeof STICK_LOOKS)[number]; // aparência do protagonista (padrão: bandana)
   narrator?: boolean; // cena do NARRADOR (o espantalho no milharal falando com o público)
   flashback?: boolean; // cena de lembrança contada pelo narrador (sépia, filme antigo, narrador no canto)
+  /** peças da biblioteca (Fase 24) que a cena usa no lugar das prontas (ids); as prontas acima são o "plano B" */
+  extra?: StickExtra;
+  /** receitas dessas peças, postas pelo render (o Remotion não lê o banco) */
+  pieces?: StickPiece[];
 };
 
 /** Uma cena do scenes.json */
@@ -62,7 +67,11 @@ export type ScenesFile = {
   language: string;
   chapters: { title: string }[];
   scenes: Scene[];
+  /** palitinho (Fase 24): peças novas que o roteiro pediu (o Claude cria na etapa Imagens e guarda na biblioteca) */
+  stickRequests?: StickRequest[];
 };
+
+export type StickRequest = { id: string; kind: import("./stick/pieces").PieceKind; description: string };
 
 /** Uma palavra falada: texto, início e fim (segundos, absolutos). */
 export type CaptionWord = { t: string; s: number; e: number };
@@ -93,7 +102,8 @@ export type VideoProps = {
   style: StyleId;
   format?: VideoFormat; // "short" = vertical 1080x1920, legendas grandes no centro
   // estilo de edição do molde; pace = ritmo base 1 a 5 (ausente = 3, assim jobs antigos mantêm o mesmo hash dos pedaços)
-  edit?: { transition: "fade" | "corte" | "slide"; zoom: "nenhum" | "suave" | "forte"; pace?: number };
+  // dynamics = movimento extra (Fase 24: câmera, partículas, elementos entrando/saindo, texto animado), 0–3; ausente = 0
+  edit?: { transition: "fade" | "corte" | "slide"; zoom: "nenhum" | "suave" | "forte"; pace?: number; dynamics?: number };
   fps: number;
   width: number;
   height: number;

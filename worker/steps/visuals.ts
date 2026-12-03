@@ -5,6 +5,7 @@ import path from "node:path";
 import { download, isGoodShape, normalizeImage, relevance, searchImages, type ImageCandidate } from "../../lib/images";
 import { ClaudeLimitError, getClaudePause } from "../../lib/claude";
 import { markReviewPending, reviewImages, reviewNeeded } from "../../lib/imageReview";
+import { resolveJobPieces } from "../../lib/stickLibrary";
 import { mediaSize } from "../../lib/proc";
 import type { ScenesFile } from "../../remotion/types";
 import { CancelledError, exists, readJson, writeJson, type StepContext } from "../context";
@@ -28,6 +29,7 @@ export async function visuals(ctx: StepContext) {
   const outFile = path.join(ctx.dir, "visuals.json");
   if (exists(outFile)) {
     ctx.log("Imagens já prontas (retomando).");
+    await runStickPieces(ctx, "visuals");
     await runImageReview(ctx, "visuals");
     return;
   }
@@ -128,7 +130,39 @@ export async function visuals(ctx: StepContext) {
   writeJson(outFile, result);
   fs.rmSync(partialFile, { force: true });
   ctx.log(`Imagens: ${found} cenas com imagem própria, ${missing} sem (créditos de ${credits.length} imagens em credits.json).`);
+  await runStickPieces(ctx, "visuals");
   await runImageReview(ctx, "visuals");
+}
+
+/**
+ * Fase 24: peças da biblioteca do palitinho que o roteiro pediu (cenário/objeto/personagem/ação que não existiam).
+ * Igual à revisão das imagens: na etapa Imagens nunca derruba o job; no limite do Pro fica pendente e a etapa
+ * Thumbnail tenta de novo (o render refaz só os pedaços que mudaram). Devolve true se alguma peça entrou agora.
+ */
+export async function runStickPieces(ctx: StepContext, where: "visuals" | "thumbnail"): Promise<boolean> {
+  let context = "";
+  try {
+    const r = readJson<Research>(path.join(ctx.dir, "research.json"));
+    context = `${r.workingTitle} — ${r.summary}`.slice(0, 600);
+  } catch {
+    /* sem pesquisa */
+  }
+  try {
+    const r = await resolveJobPieces(ctx.dir, {
+      jobId: ctx.job.id,
+      context,
+      log: ctx.log,
+      paused: where === "visuals" && !!getClaudePause(),
+      checkCancelled: ctx.checkCancelled,
+    });
+    return where === "thumbnail" && r.changed;
+  } catch (e) {
+    ctx.checkCancelled();
+    if (e instanceof CancelledError) throw e;
+    if (where === "thumbnail" && e instanceof ClaudeLimitError) throw e;
+    ctx.log(`Biblioteca do palitinho: ${e instanceof Error ? e.message.slice(0, 200) : String(e)} (as cenas usam as peças prontas).`, "warn");
+    return false;
+  }
 }
 
 /**

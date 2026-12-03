@@ -1,6 +1,7 @@
 // Estilo "terminal": texto sendo digitado num terminal verde, imagens em "monitor" com scanlines.
 import React from "react";
-import { AbsoluteFill, Img, interpolate, useCurrentFrame } from "remotion";
+import { AbsoluteFill, Img, interpolate } from "remotion";
+import { useCurrentFrame } from "../clock";
 import { Captions, countUp, MONO } from "../common";
 import type { RenderScene, VideoProps } from "../types";
 import type { StyleDef } from "./index";
@@ -189,6 +190,8 @@ const CaptionLine: React.FC<{ text: string }> = ({ text }) => (
 );
 
 export const terminal: StyleDef = {
+  particles: "pixels",
+  particleColor: "#39ff88",
   background: BG,
   Scene,
   Captions: ({ captions }) => <Captions captions={captions} render={(t) => <CaptionLine text={t} />} />,

@@ -2,7 +2,9 @@
 // "levanta" da página como um recorte de papel (3D), com camadas de grama e nuvens de papel na frente.
 // Texto na página da esquerda em letra de livro infantil. Nos Shorts vira uma página só, em pé.
 import React from "react";
-import { AbsoluteFill, Img, interpolate, random, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Img, interpolate, random, spring } from "remotion";
+import { useCurrentFrame, useVideoConfig } from "../clock";
+import { KineticText } from "../motion";
 import { loadFont as loadFredoka } from "@remotion/google-fonts/Fredoka";
 import { loadFont as loadKalam } from "@remotion/google-fonts/Kalam";
 import { Captions, countUp, fitFont, useLayout } from "../common";
@@ -109,7 +111,9 @@ const Scene: React.FC<{ scene: RenderScene; video: VideoProps }> = ({ scene }) =
   else
     pop = (
       <div style={{ background: "#ffd166", border: `6px solid ${INK}`, borderRadius: 18, padding: "34px 50px", maxWidth: popW, transform: "rotate(-2deg)" }}>
-        <div style={{ fontFamily: FRED, fontSize: fitFont(heading, 90, 50, 22), color: INK, textAlign: "center", lineHeight: 1.1 }}>{heading}</div>
+        <div style={{ fontFamily: FRED, fontSize: fitFont(heading, 90, 50, 22), color: INK, textAlign: "center", lineHeight: 1.1 }}>
+          <KineticText text={heading} delay={10} />
+        </div>
       </div>
     );
 
@@ -221,6 +225,7 @@ const PaperStrip: React.FC<{ text: string }> = ({ text }) => (
 );
 
 export const popup: StyleDef = {
+  particles: "brilhos",
   background: "#5a3a20",
   nativeVertical: true,
   shortCaptionY: 0.875,

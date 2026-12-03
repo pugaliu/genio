@@ -1,0 +1,378 @@
+// Biblioteca do palitinho — o mundo: monta a cena (cenário + personagens + objetos + efeitos + câmera) a partir
+// do "stick" da cena, a cena do narrador, o relógio (HUD) e a placa das cenas de texto.
+import React from "react";
+import { AbsoluteFill, Easing, interpolate } from "remotion";
+import { useCurrentFrame, useVideoConfig } from "../clock";
+import { fitFont, useLayout } from "../common";
+import type { RenderScene, StickScene, VideoProps } from "../types";
+import { BANG, GROUND, H, HAND, HEAD_R, INK, W, ZINK, sin, type Time } from "./core";
+import { heroPose, zombiePose } from "./actions";
+import { Figure, faceFor } from "./figure";
+import { Backpack, Bat, Bush, Car, Crate, Flashlight, HandItem } from "./objects";
+import { Backdrop, isIndoor } from "./settings";
+import { Scarecrow, ThreatFigure } from "./characters";
+import { Ambient, Bubble, Burst, Confetti, DustKick, FlashbackOverlay, Rain } from "./effects";
+import { ActionEffect, CustomCharacter, CustomObject, customPose, pieceOf } from "./custom";
+import type { ObjetoPiece } from "./pieces";
+import { solve } from "./core";
+
+export const DEFAULT_STICK: StickScene = { setting: "rua", action: "parado", time: "manha", zombies: 0, props: [], mood: "calmo" };
+
+export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: number }> = ({ scene, s: s0, dyn = 0 }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const { vertical } = useLayout();
+  const t = frame / fps;
+  const dur = scene.durationInFrames / fps;
+  // peças novas da biblioteca (Fase 24): cenário, ação, ameaça, companheiro e objetos criados pelo Claude
+  const customSetting = pieceOf(s0.pieces, s0.extra?.setting, "cenario");
+  const customAction = pieceOf(s0.pieces, s0.extra?.action, "acao");
+  const customThreat = pieceOf(s0.pieces, s0.extra?.threat, "personagem");
+  const companion = pieceOf(s0.pieces, s0.extra?.companion, "personagem");
+  const customProps = (s0.extra?.props ?? []).map((id) => pieceOf(s0.pieces, id, "objeto")).filter((p): p is ObjetoPiece => !!p);
+  // a ação nova usa o deslocamento de uma ação pronta (parado/andar/correr) e as próprias poses
+  const s: StickScene = customAction ? { ...s0, action: customAction.move === "correr" ? "correr" : customAction.move === "andar" ? "andar" : "parado" } : s0;
+  const outdoor = !isIndoor(s.setting, customSetting);
+  const threat = s.threat ?? "zumbi";
+  const running = s.action === "correr" || s.action === "fugir";
+  const driving = s.action === "dirigir";
+  const scroll = (running ? 22 : driving ? 30 : 0) * frame;
+  const night = s.time === "noite";
+
+  // posição do boneco
+  let heroX = 860;
+  if (s.action === "andar") heroX = interpolate(t, [0, dur], [460, 1250]);
+  else if (s.action === "procurar") heroX = interpolate(t, [0, dur], [620, 1080]);
+  else if (running) heroX = 1020;
+  else if (s.action === "esconder" || s.action === "espiar") heroX = 760;
+  else if (s.action === "barricar") heroX = outdoor ? 860 : 1120;
+  const dir = 1;
+  const pose = customAction ? customPose(customAction, t) : heroPose(s.action, t);
+  let body = solve(pose, heroX, dir);
+  // deitado: na cama (quarto/hospital) ou no chão; "acordar" levanta da cama até ficar em pé ao lado
+  const bed = s.setting === "quarto" ? { x: 450, y: GROUND - 170 } : s.setting === "hospital" ? { x: 470, y: GROUND - 150 } : null;
+  let rot = 0;
+  let lieDx = 0;
+  let lieDy = 0;
+  if (s.action === "dormir" || s.action === "acordar") {
+    if (bed) heroX = s.action === "acordar" ? 760 : bed.x;
+    body = solve(heroPose("parado", t), heroX, dir, GROUND);
+    const k = s.action === "acordar" ? interpolate(t, [0.6, Math.min(3.2, dur * 0.6)], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : 0;
+    const restX = bed ? bed.x : heroX;
+    const restY = bed ? bed.y - 14 : GROUND - 16;
+    rot = -90 * (1 - k);
+    lieDx = (restX - body.hip[0]) * (1 - k);
+    lieDy = (restY - body.hip[1]) * (1 - k);
+  } else if (s.action === "cair") {
+    body = solve(heroPose("parado", t), heroX, dir, GROUND);
+    rot = interpolate(t, [0.3, 0.9], [0, 88], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  }
+
+  // zumbis (dentro de casa, só aparecem "dentro" quando a ação é com eles; senão, lá fora, pela janela)
+  const zombiesOutside = !outdoor && !["lutar", "esconder", "espiar", "fugir", "correr", "procurar", "cair"].includes(s.action);
+  const nz = zombiesOutside ? 0 : Math.max(0, Math.min(6, Math.round(s.zombies)));
+  const nzWindow = zombiesOutside ? Math.max(0, Math.min(6, Math.round(s.zombies))) : 0;
+  const zombies = Array.from({ length: nz }, (_, i) => {
+    const depth = i % 3 === 0 ? 1 : i % 3 === 1 ? 0.86 : 0.93;
+    let zx: number;
+    const attacking = s.action === "lutar" && i === 0;
+    if (running) zx = heroX - 420 - i * 180 + sin(t * 2 + i) * 30 - interpolate(t, [0, dur], [0, 120]);
+    else if (s.action === "lutar") zx = i === 0 ? heroX + 230 + (((t % 0.9) / 0.9 > 0.6 ? 40 : 0) as number) : heroX + 420 + i * 160;
+    else if (s.action === "esconder" || s.action === "espiar") zx = interpolate(t, [0, dur], [1700 + i * 160, 1080 + i * 160]);
+    else if (s.action === "dirigir") zx = 1900 + i * 200 - frame * 30;
+    else zx = Math.max(heroX + 320 + i * 150, 1780 + i * 170 - t * 55);
+    return { zx, depth, attacking, phase: i * 1.7 };
+  });
+
+  // câmera: aproxima devagar; treme no pânico
+  // movimento (Fase 24): a câmera chega mais perto no começo e assenta, passeia devagar, balança na corrida
+  const k = Math.max(0, Math.min(3, dyn)) / 3;
+  const zoom =
+    interpolate(frame, [0, scene.durationInFrames], [1, 1.07 + 0.05 * k]) +
+    (k ? interpolate(frame, [0, 20], [0.07 * k, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) }) : 0);
+  const shake = s.mood === "panico" || s.action === "assustado" ? [sin(frame * 1.9) * 7, sin(frame * 2.3) * 5] : [0, 0];
+  const drift = k ? [sin(t * 0.45 + scene.index) * 14 * k, (running ? Math.abs(sin(t * 13)) * 6 : sin(t * 0.6) * 4) * k] : [0, 0];
+  const tilt = k ? sin(t * 0.33 + scene.index * 1.3) * 0.5 * k : 0;
+  const focusX = rot ? heroX : body.hip[0];
+  const camera = `translate(${focusX} ${GROUND - 200}) scale(${zoom})${tilt ? ` rotate(${tilt.toFixed(3)})` : ""} translate(${-focusX + shake[0] + drift[0]} ${-(GROUND - 200) + shake[1] + drift[1]})`;
+
+  const cover = s.action === "esconder" || s.action === "espiar";
+  const coverX = heroX + 150;
+  const has = (p: string) => s.props.includes(p as never);
+  const handProp = customProps.find((p) => p.place === "mao") ?? null;
+  const holding = handProp ? null : s.action === "barricar" ? "martelo" : s.action === "comer" ? "comida" : s.action === "procurar" && has("mapa") ? "mapa" : has("radio") && s.action === "falar" ? "radio" : has("garrafa") && s.action === "parado" ? "garrafa" : null;
+  const showBat = has("taco") && !handProp && !rot && !["comer", "dirigir", "barricar"].includes(s.action);
+  const showLight = has("lanterna") && !rot && !holding && !showBat;
+
+  // batida do taco
+  const hitPhase = (t % 0.9) / 0.9;
+  const pow = s.action === "lutar" ? interpolate(hitPhase, [0.6, 0.68, 0.85], [0, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : 0;
+
+  // vertical: janela de ~860 px do mundo que segue o boneco (o céu continua para cima)
+  const VW = 880;
+  const VH = (VW * 1920) / 1080;
+  const lying = (s.action === "dormir" || s.action === "acordar") && bed;
+  const camX = Math.max(VW / 2, Math.min(W - VW / 2, lying ? bed.x + 120 : (rot ? heroX : body.hip[0]) + (running ? -120 : 60)));
+  const viewBox = vertical ? `${camX - VW / 2} ${H + 70 - VH} ${VW} ${VH}` : `0 0 ${W} ${H}`;
+  const viewMin = vertical ? camX - VW / 2 + 24 : 40;
+  const viewMax = vertical ? camX + VW / 2 - 24 : W - 40;
+  const say = s.say?.trim() ?? "";
+  const sayAppear = interpolate(frame, [12, 22], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+
+  return (
+    <svg width="100%" height="100%" viewBox={viewBox} preserveAspectRatio="xMidYMid slice" style={{ position: "absolute", inset: 0, filter: s.mood === "triste" ? "saturate(0.6)" : undefined }}>
+      <g transform={camera}>
+        <Backdrop setting={s.setting} time={s.time} f={frame} scroll={scroll} custom={customSetting} />
+        {customProps
+          .filter((p) => p.place === "fundo" || p.place === "ceu")
+          .map((p, i) => (p.place === "ceu" ? <CustomObject key={p.id} piece={p} x={1400 - i * 420} y={300} t={t} night={night} /> : <CustomObject key={p.id} piece={p} x={1560 - i * 320} y={GROUND - 50} s={0.75} t={t} night={night} />))}
+        {k > 0 && <Ambient setting={s.setting} outdoor={outdoor} night={night} f={frame} amount={k} layer="back" />}
+        {/* zumbis lá fora, vistos pela janela */}
+        {nzWindow > 0 && (
+          <g>
+            <defs>
+              <clipPath id="winclip">
+                <rect x={1245} y={175} width={450} height={330} />
+              </clipPath>
+            </defs>
+            <g clipPath="url(#winclip)">
+              {Array.from({ length: nzWindow }, (_, i) => {
+                const zx = 1270 + ((i * 97 + t * (14 + i * 3)) % 430);
+                return (
+                  <g key={`zw${i}`} transform={`translate(${zx} 540) scale(0.42) translate(${-zx} ${-GROUND})`}>
+                    {threat === "zumbi" && !customThreat ? (
+                      <Figure b={solve(zombiePose(t, i * 1.3, false), zx, i % 2 ? 1 : -1)} dir={i % 2 ? 1 : -1} color={ZINK} headFill="#9fc495" face="zumbi" t={t} />
+                    ) : (
+                      customThreat ? <CustomCharacter piece={customThreat} x={zx} ground={GROUND} t={t} phase={i * 1.3} depth={1} dir={i % 2 ? 1 : -1} night={night} /> : <ThreatFigure kind={threat} x={zx} ground={GROUND} t={t} phase={i * 1.3} depth={1} dir={i % 2 ? 1 : -1} />
+                    )}
+                  </g>
+                );
+              })}
+            </g>
+            {s.action === "barricar" && <Burst x={1470} y={150} text="BAM!" k={interpolate((t % 1.1) / 1.1, [0.1, 0.2, 0.45], [0, 0.55, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })} color="#c8ffa8" />}
+          </g>
+        )}
+        {/* carro (cenário ou dirigindo) */}
+        {has("carro") && !driving && outdoor && <Car x={running ? 1500 - (scroll % 2600) : 1450} wreck={s.mood !== "triunfo"} color="#c0504d" />}
+        {/* zumbis atrás */}
+        {zombies
+          .filter((z) => z.depth < 1)
+          .map((z, i) => (
+            <g key={`zb${i}`} transform={`translate(${z.zx} ${GROUND}) scale(${z.depth}) translate(${-z.zx} ${-GROUND - 40})`}>
+              {threat === "zumbi" && !customThreat ? (
+                <Figure b={solve(zombiePose(t, z.phase, z.attacking), z.zx, -1)} dir={-1} color={ZINK} headFill="#9fc495" face="zumbi" t={t} opacity={0.9} />
+              ) : (
+                customThreat ? <CustomCharacter piece={customThreat} x={z.zx} ground={GROUND + 40} t={t} phase={z.phase} depth={1} dir={-1} night={night} /> : <ThreatFigure kind={threat} x={z.zx} ground={GROUND + 40} t={t} phase={z.phase} depth={1} dir={-1} />
+              )}
+            </g>
+          ))}
+        {/* objetos novos no chão e o companheiro (peças da biblioteca) */}
+        {customProps
+          .filter((p) => p.place === "chao")
+          .map((p, i) => (
+            <CustomObject key={p.id} piece={p} x={heroX + (heroX > 1300 ? -260 - i * 170 : 260 + i * 170)} y={GROUND} t={t} night={night} />
+          ))}
+        {companion && <CustomCharacter piece={companion} x={heroX > 700 ? heroX - 250 : heroX + 260} ground={GROUND} t={t} phase={0.7} depth={0.95} dir={1} night={night} />}
+        {k > 0 && running && <DustKick x={body.lf[0]} y={GROUND} t={t} />}
+        {/* boneco */}
+        {driving ? (
+          <g>
+            <Car x={900} color="#3f7fd9" wheelSpin={frame * 25} />
+            <circle cx={930} cy={GROUND - 245} r={HEAD_R} fill="#fff" stroke={INK} strokeWidth={7} />
+            <path d={`M${930 - HEAD_R + 2} ${GROUND - 255} Q ${930} ${GROUND - 271} ${930 + HEAD_R - 2} ${GROUND - 255} L ${930 + HEAD_R - 4} ${GROUND - 246} Q ${930} ${GROUND - 260} ${930 - HEAD_R + 4} ${GROUND - 246} Z`} fill="#e0352b" />
+            <circle cx={942} cy={GROUND - 250} r={4.5} fill={INK} />
+            <circle cx={962} cy={GROUND - 250} r={4.5} fill={INK} />
+          </g>
+        ) : (
+          <g
+            transform={
+              s.action === "cair"
+                ? `rotate(${rot} ${heroX} ${GROUND - 4})`
+                : rot
+                  ? `translate(${lieDx} ${lieDy}) rotate(${rot} ${body.hip[0]} ${body.hip[1]})`
+                  : undefined
+            }
+          >
+            {has("mochila") && <Backpack b={body} dir={dir} />}
+            <Figure b={body} dir={dir} face={customAction ? customAction.face : faceFor(s.action, s.mood)} bandana look={s.look} t={t} />
+            {showBat && <Bat b={body} />}
+            {showLight && <Flashlight b={body} dir={dir} night={night || s.setting === "abrigo"} />}
+            {holding && <HandItem b={body} kind={holding} />}
+            {handProp && <CustomObject piece={handProp} x={body.rh[0]} y={body.rh[1]} t={t} night={night} />}
+          </g>
+        )}
+        {s.action === "barricar" && (
+          <g stroke={INK} strokeWidth={6}>
+            {[0, 1, 2].map((i) => {
+              const k = interpolate(t, [i * 1.2 + 0.3, i * 1.2 + 0.6], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+              const bx = outdoor ? heroX + 170 : 1240;
+              const byy = outdoor ? GROUND - 330 + i * 90 : 200 + i * 110;
+              return <rect key={i} x={bx - 20} y={byy} width={outdoor ? 260 : 500} height={46} fill="#b98a52" transform={`rotate(${(i - 1) * 7} ${bx + 120} ${byy})`} opacity={k} />;
+            })}
+          </g>
+        )}
+        {cover && (["floresta", "praia", "milharal", "fazenda"].includes(s.setting) ? <Bush x={coverX} /> : outdoor ? <Car x={coverX + 60} wreck color="#8a8f99" /> : <Crate x={coverX} />)}
+        {/* zumbis na frente */}
+        {zombies
+          .filter((z) => z.depth === 1)
+          .map((z, i) => (
+            threat === "zumbi" && !customThreat ? (
+              <Figure key={`zf${i}`} b={solve(zombiePose(t, z.phase, z.attacking), z.zx, -1)} dir={-1} color={ZINK} headFill="#9fc495" face="zumbi" t={t} />
+            ) : (
+              customThreat ? <CustomCharacter key={`zf${i}`} piece={customThreat} x={z.zx} ground={GROUND} t={t} phase={z.phase} depth={1} dir={-1} night={night} /> : <ThreatFigure key={`zf${i}`} kind={threat} x={z.zx} ground={GROUND} t={t} phase={z.phase} depth={1} dir={-1} />
+            )
+          ))}
+        {/* efeitos */}
+        {s.action === "lutar" && <Burst x={heroX + 220} y={GROUND - 330} text="POW!" k={pow} />}
+        {s.action === "assustado" && <Burst x={body.head[0] - 120} y={body.head[1] - 40} text="!" k={interpolate(frame, [4, 12], [0, 0.7], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })} color="#ff6b6b" />}
+        {s.action === "barricar" && <Burst x={heroX + 120} y={GROUND - 420} text="TOC!" k={interpolate((t % 0.5) / 0.5, [0.55, 0.65, 0.95], [0, 0.6, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })} color="#fff3b0" />}
+        {s.action === "pensar" && (
+          <g>
+            <circle cx={body.head[0] + 70} cy={body.head[1] - 70} r={12} fill="#fff" stroke={INK} strokeWidth={4} />
+            <circle cx={body.head[0] + 100} cy={body.head[1] - 120} r={44} fill="#fff" stroke={INK} strokeWidth={5} />
+            <text x={body.head[0] + 100} y={body.head[1] - 102} textAnchor="middle" fontFamily={BANG} fontSize={58} fill={INK}>
+              ?
+            </text>
+          </g>
+        )}
+        {s.action === "dormir" &&
+          [0, 1, 2].map((i) => {
+            const k = ((t + i * 0.7) % 2.1) / 2.1;
+            return (
+              <text key={i} x={(bed ? bed.x - 170 : heroX - 150) + k * 60} y={(bed ? bed.y : GROUND) - 70 - k * 160} fontFamily={BANG} fontSize={40 + k * 30} fill={INK} opacity={1 - k}>
+                Z
+              </text>
+            );
+          })}
+        {s.action === "cair" && t > 0.8 && t < 1.8 && (
+          <g fill="rgba(160,140,120,0.6)">
+            {[0, 1, 2, 3].map((i) => (
+              <circle key={i} cx={heroX - 120 + i * 60} cy={GROUND - 20} r={interpolate(t, [0.8, 1.8], [10, 40]) - i * 4} />
+            ))}
+          </g>
+        )}
+        {customAction && !rot && <ActionEffect kind={customAction.effect} x={body.head[0]} y={body.head[1]} t={t} />}
+        {say && !rot && !driving && <Bubble x={body.head[0]} y={body.head[1] - HEAD_R} text={say} appear={sayAppear} minX={viewMin} maxX={viewMax} />}
+      </g>
+      {k > 0 && <Ambient setting={s.setting} outdoor={outdoor} night={night} f={frame} amount={k} layer="front" />}
+      {s.mood === "triste" && <Rain f={frame} />}
+      {(s.mood === "triunfo" || s.action === "comemorar") && <Confetti f={frame} />}
+      {/* vinheta */}
+      <defs>
+        <radialGradient id="vig" cx="0.5" cy="0.5" r="0.75">
+          <stop offset="0.6" stopColor="rgba(0,0,0,0)" />
+          <stop offset="1" stopColor={s.mood === "panico" ? `rgba(140,0,0,${0.45 + sin(frame / 4) * 0.12})` : s.mood === "tenso" ? "rgba(0,0,0,0.5)" : "rgba(0,0,0,0.28)"} />
+        </radialGradient>
+      </defs>
+      <rect x={-W} y={-1400} width={W * 3} height={H + 2000} fill="url(#vig)" />
+    </svg>
+  );
+};
+
+const TIME_LABEL: Record<Time, string> = { amanhecer: "AMANHECER", manha: "MANHÃ", tarde: "TARDE", entardecer: "FIM DE TARDE", noite: "NOITE" };
+
+const Hud: React.FC<{ s: StickScene; dyn?: number }> = ({ s, dyn = 0 }) => {
+  const { vertical } = useLayout();
+  const frame = useCurrentFrame();
+  const night = s.time === "noite";
+  // movimento (Fase 24): o relógio desce de cima com um quique
+  const drop = dyn > 0 ? interpolate(frame, [2, 10, 14, 18], [-150, 10, -4, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : 0;
+  return (
+    <div
+      style={{
+        ...(drop ? { transform: `translateY(${drop.toFixed(2)}px)` } : {}),
+        position: "absolute",
+        left: vertical ? 40 : 48,
+        top: vertical ? 120 : 40,
+        display: "flex",
+        alignItems: "center",
+        gap: 14,
+        padding: "10px 22px 8px",
+        borderRadius: 999,
+        background: "rgba(255,255,255,0.92)",
+        border: `5px solid ${INK}`,
+        fontFamily: BANG,
+        fontSize: 40,
+        color: INK,
+        letterSpacing: 2,
+        boxShadow: "0 6px 0 rgba(0,0,0,0.25)",
+      }}
+    >
+      <span style={{ fontSize: 36 }}>{night ? "🌙" : "☀️"}</span>
+      {s.label ? `${s.label.toUpperCase()}${s.clock ? ` · ${s.clock}` : ""}` : s.clock ? s.clock : TIME_LABEL[s.time]}
+    </div>
+  );
+};
+
+/** Outros tipos de cena (texto) no estilo palitinho: placa de madeira sobre um cenário calmo. */
+const Sign: React.FC<{ scene: RenderScene; dyn?: number }> = ({ scene, dyn = 0 }) => {
+  const frame = useCurrentFrame();
+  const v = scene.visual;
+  // movimento (Fase 24): a placa cai balançando e fica oscilando de leve
+  const swing = dyn > 0 ? interpolate(frame, [0, 8, 14, 20], [-14, 4, -3, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) + Math.sin(frame / 14) * 0.8 : 0;
+  const fall = dyn > 0 ? interpolate(frame, [0, 8, 12, 16], [-700, 20, -8, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : 0;
+  const text = v.heading || v.quoteText || v.statValue || scene.chapterTitle;
+  const sub = v.items?.join(" • ") || v.statLabel || (v.quoteAuthor ? `— ${v.quoteAuthor}` : "");
+  return (
+    <AbsoluteFill style={{ alignItems: "center", justifyContent: "center" }}>
+      <div style={{ background: "#c8955a", border: `8px solid ${INK}`, borderRadius: 18, padding: "40px 70px", maxWidth: "80%", transform: dyn > 0 ? `translateY(${fall.toFixed(2)}px) rotate(${(-2 + swing).toFixed(3)}deg)` : "rotate(-2deg)", boxShadow: "0 14px 0 rgba(0,0,0,0.3)" }}>
+        <div style={{ fontFamily: BANG, fontSize: fitFont(text, 120, 60, 18), color: INK, textAlign: "center", letterSpacing: 2 }}>{text}</div>
+        {sub && <div style={{ fontFamily: HAND, fontSize: 48, color: INK, textAlign: "center", marginTop: 10 }}>{sub}</div>}
+      </div>
+    </AbsoluteFill>
+  );
+};
+
+/** Cena do NARRADOR: o Espantalho no milharal, falando com o público (boca mexe enquanto há narração). */
+const NarratorScene: React.FC<{ scene: RenderScene; s: StickScene; dyn?: number }> = ({ scene, s, dyn = 0 }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const { vertical } = useLayout();
+  const t = frame / fps;
+  const talking = frame < scene.speechFrames;
+  const zoom = interpolate(frame, [0, scene.durationInFrames], [1, 1.08]);
+  const time = s.time === "manha" || s.time === "tarde" ? "entardecer" : s.time;
+  return (
+    <svg width="100%" height="100%" viewBox={vertical ? `520 ${H + 70 - 1564} 880 1564` : `0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice" style={{ position: "absolute", inset: 0 }}>
+      <g transform={`translate(960 ${GROUND - 300}) scale(${zoom}) translate(-960 ${-(GROUND - 300)})`}>
+        <Backdrop setting="milharal" time={time} f={frame} scroll={0} />
+        <Scarecrow x={960} ground={GROUND - 20} scale={1.05} t={t} talking={talking} crows={2} />
+        {Array.from({ length: 3 }, (_, i) => (
+          <g key={i} transform={`translate(${((frame * (2 + i) + i * 600) % 2400) - 200} ${160 + i * 70})`}>
+            <path d={`M-20 0 q 10 ${-10 - Math.sin(t * 12 + i) * 8} 20 0 q 10 ${-10 - Math.sin(t * 12 + i) * 8} 20 0`} stroke="#111" strokeWidth={5} fill="none" />
+          </g>
+        ))}
+      </g>
+      {dyn > 0 && <Ambient setting="milharal" outdoor night={time === "noite"} f={frame} amount={Math.min(3, dyn) / 3} layer="front" />}
+      <defs>
+        <radialGradient id="nvig" cx="0.5" cy="0.45" r="0.7">
+          <stop offset="0.55" stopColor="rgba(0,0,0,0)" />
+          <stop offset="1" stopColor="rgba(0,0,10,0.6)" />
+        </radialGradient>
+      </defs>
+      <rect x={-W} y={-1400} width={W * 3} height={H + 2000} fill="url(#nvig)" />
+    </svg>
+  );
+};
+
+export const Scene: React.FC<{ scene: RenderScene; video: VideoProps }> = ({ scene, video }) => {
+  const s = scene.visual.stick ?? null;
+  const dyn = video.edit?.dynamics ?? 0; // movimento extra (Fase 24); ausente = como antes
+  const { vertical } = useLayout();
+  const frame = useCurrentFrame();
+  if (s?.narrator)
+    return (
+      <AbsoluteFill style={{ background: "#141a33" }}>
+        <NarratorScene scene={scene} s={s} dyn={dyn} />
+      </AbsoluteFill>
+    );
+  return (
+    <AbsoluteFill style={{ background: "#9fd3ff" }}>
+      <AbsoluteFill style={s?.flashback ? { filter: "sepia(0.8) contrast(1.08) brightness(0.92) saturate(0.8)" } : undefined}>
+        <StickWorld scene={scene} s={s ?? DEFAULT_STICK} dyn={dyn} />
+      </AbsoluteFill>
+      {s?.flashback && <FlashbackOverlay narratorTalking={frame < scene.speechFrames} vertical={vertical} />}
+      {s ? <Hud s={s} dyn={dyn} /> : <Sign scene={scene} dyn={dyn} />}
+    </AbsoluteFill>
+  );
+};

@@ -7,7 +7,9 @@ import { STYLES } from "./styles";
 import { sampleThumbnail, Thumbnail } from "./thumbnail/Thumbnail";
 import { CaptionPreview, StyledCaptions, type CaptionPreviewProps } from "./captions/StyledCaptions";
 import { SAMPLE_DURATION, presetStyle } from "./captions/style";
-import { FADE_FRAMES, type VideoProps } from "./types";
+import { FADE_FRAMES, type RenderScene, type VideoProps } from "./types";
+import { toBase } from "./clock";
+import { SceneMotion } from "./motion";
 import { paceProfile, scenePace } from "./pace";
 import { learnedFontCss } from "./learned";
 
@@ -25,27 +27,48 @@ export const Video: React.FC<VideoProps> = (props) => {
   const base = props.edit?.pace ?? 3;
   const profiles = props.scenes.map((s) => paceProfile(scenePace(s, base)));
   const fadeOf = (i: number) => (transition === "corte" ? 0 : profiles[i].level === 3 ? FADE_FRAMES : profiles[i].fadeFrames);
+  // FPS do molde (Fase 24): a timeline vem em quadros reais; os estilos contam quadros na escala de 30 qps
+  // (remotion/clock.ts). `real(n)` converte uma duração "de 30 qps" em quadros reais; as cenas vão escaladas.
+  const k = toBase(props.fps);
+  const real = (n: number) => (k === 1 ? n : Math.round(n / k));
+  const scaled = (s: RenderScene): RenderScene => (k === 1 ? s : { ...s, startFrame: s.startFrame * k, durationInFrames: s.durationInFrames * k, speechFrames: s.speechFrames * k });
+  const dyn = props.edit?.dynamics ?? 0; // movimento (Fase 24); ausente = 0 = como antes
   return (
     <AbsoluteFill style={{ background: props.custom?.palette.background ?? style.background }}>
-      {props.scenes.map((s, i) => (
-        <Sequence
-          key={s.id}
-          from={s.startFrame}
-          durationInFrames={s.durationInFrames + (i === last ? 0 : fadeOf(i + 1))}
-          premountFor={15}
-          name={`${s.id} ${s.visual.type}`}
-        >
-          <FadeIn frames={i === 0 ? 0 : fadeOf(i)} slide={slide} punch={i === 0 ? 0 : profiles[i].punch}>
-            {framed ? (
-              <VerticalFrame scene={s} background={style.background}>
-                <style.Scene scene={s} video={props} />
-              </VerticalFrame>
-            ) : (
-              <style.Scene scene={s} video={props} />
-            )}
-          </FadeIn>
-        </Sequence>
-      ))}
+      {props.scenes.map((s0, i) => {
+        const s = scaled(s0);
+        const scene = (
+          <SceneMotion
+            dyn={dyn}
+            dur={s.durationInFrames}
+            index={i}
+            particles={style.particles}
+            color={props.custom?.palette.text ?? style.particleColor}
+            ownCamera={style.ownCamera}
+          >
+            <style.Scene scene={s} video={props} />
+          </SceneMotion>
+        );
+        return (
+          <Sequence
+            key={s0.id}
+            from={s0.startFrame}
+            durationInFrames={s0.durationInFrames + (i === last ? 0 : real(fadeOf(i + 1)))}
+            premountFor={real(15)}
+            name={`${s0.id} ${s0.visual.type}`}
+          >
+            <FadeIn frames={i === 0 ? 0 : fadeOf(i)} slide={slide} punch={i === 0 ? 0 : profiles[i].punch}>
+              {framed ? (
+                <VerticalFrame scene={s} background={style.background}>
+                  {scene}
+                </VerticalFrame>
+              ) : (
+                scene
+              )}
+            </FadeIn>
+          </Sequence>
+        );
+      })}
       {/* Shorts sempre têm legenda; vídeos longos só se o molde pedir. Com estilo de legenda do molde, ele vale para os dois. */}
       {props.captionStyle && props.captionStyle.preset !== "estilo" ? (
         (short || props.burnSubtitles) && <StyledCaptions captions={props.captions} style={props.captionStyle} />

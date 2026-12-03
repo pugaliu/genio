@@ -1,6 +1,8 @@
 // Estilo "documentário": imagens com Ken Burns, transições suaves, textos elegantes e legenda embaixo.
 import React from "react";
-import { AbsoluteFill, interpolate, useCurrentFrame } from "remotion";
+import { AbsoluteFill, interpolate } from "remotion";
+import { useCurrentFrame } from "../clock";
+import { KineticText } from "../motion";
 import { paceProfile, scenePace } from "../pace";
 import { BlurBackground, Captions, countUp, fitFont, KenBurns, SANS, SERIF, useAppear, useLayout } from "../common";
 import type { RenderScene, VideoProps } from "../types";
@@ -53,7 +55,7 @@ const TextCard: React.FC<{ scene: RenderScene }> = ({ scene }) => {
   return (
     <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", padding: pad }}>
       <div style={{ ...a, fontFamily: SERIF, color: "white", fontSize: fitFont(text, 110, 56, 40), textAlign: "center", lineHeight: 1.15, textShadow: shadow }}>
-        {text}
+        <KineticText text={text} delay={8} />
       </div>
       <div style={{ ...bar, width: 140, height: 4, background: "#e8b04a", marginTop: 40 }} />
     </AbsoluteFill>
@@ -70,7 +72,7 @@ const Quote: React.FC<{ scene: RenderScene }> = ({ scene }) => {
     <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", padding: vertical ? "0 70px 300px" : "0 220px" }}>
       <div style={{ ...a0, fontFamily: SERIF, color: "#e8b04a", fontSize: 220, lineHeight: 0.6, height: 110 }}>“</div>
       <div style={{ ...a1, fontFamily: SERIF, fontStyle: "italic", color: "white", fontSize: fitFont(text, 72, 40, 90), textAlign: "center", lineHeight: 1.3, textShadow: shadow }}>
-        {text}
+        <KineticText text={text} delay={8} />
       </div>
       {scene.visual.quoteAuthor && (
         <div style={{ ...a2, fontFamily: SANS, color: "rgba(255,255,255,0.85)", fontSize: 34, marginTop: 40, letterSpacing: 2 }}>
@@ -196,6 +198,7 @@ const CaptionBox: React.FC<{ text: string }> = ({ text }) => (
 );
 
 export const documentario: StyleDef = {
+  particles: "poeira",
   background: "#0b0c10",
   nativeVertical: true,
   Scene,

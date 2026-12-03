@@ -2,7 +2,8 @@
 // Claude a partir de prints de um vídeo de referência. A receita vem nas props (`video.custom`); sem receita, usa a padrão.
 // As fontes são as já carregadas pelos outros estilos (Caveat, Permanent Marker, Bangers, Special Elite, Press Start, Baloo).
 import React from "react";
-import { AbsoluteFill, Easing, Img, interpolate, random, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Easing, Img, interpolate, random, spring } from "remotion";
+import { useCurrentFrame, useVideoConfig } from "../clock";
 import { Captions, countUp, fitFont, useLayout } from "../common";
 import { DEFAULT_LEARNED_SPEC, learnedFontCss, type LearnedStyleSpec } from "../learned";
 import type { RenderScene, VideoProps } from "../types";
@@ -348,6 +349,7 @@ const CaptionLine: React.FC<{ text: string; spec: LearnedStyleSpec }> = ({ text,
 };
 
 export const aprendido: StyleDef = {
+  particles: "poeira",
   background: "#101418",
   nativeVertical: true,
   shortFont: learnedFontCss("sans-black"),

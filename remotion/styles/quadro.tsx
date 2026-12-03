@@ -2,7 +2,8 @@
 // stop-motion/animação tradicional), os contornos "fervem" (tremem um pouco a cada quadro), as fotos viram desenho a
 // lápis numa folha presa com fita, o texto é escrito à mão e as listas ganham um ✓ riscado na hora.
 import React from "react";
-import { AbsoluteFill, Img, interpolate, random, useCurrentFrame } from "remotion";
+import { AbsoluteFill, Img, interpolate, random } from "remotion";
+import { useCurrentFrame } from "../clock";
 import { loadFont as loadKalam } from "@remotion/google-fonts/Kalam";
 import { loadFont as loadGaegu } from "@remotion/google-fonts/Gaegu";
 import { Captions, countUp, fitFont, useLayout } from "../common";
@@ -273,6 +274,8 @@ const Caption: React.FC<{ text: string }> = ({ text }) => {
 };
 
 export const quadro: StyleDef = {
+  particles: "poeira",
+  particleColor: "#3a3a3a",
   background: "#f6f1e4",
   nativeVertical: true,
   shortFont: HAND,

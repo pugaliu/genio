@@ -16,11 +16,12 @@ import type { Caption, RenderScene, ScenesFile, VideoProps } from "../../remotio
 import { regroupCaptions } from "../../remotion/captions/style";
 import { buildSfxTrack, sfxCues } from "../../lib/sfx";
 import { learnedSpecForJob } from "../../lib/learnedStyles";
+import { readJobPieces, stickPiecesFor } from "../../lib/stickLibrary";
 import { exists, readJson, writeJson, type StepContext } from "../context";
 import type { Timeline } from "./voice";
 import type { VisualsFile } from "./visuals";
 
-const CHUNK_FRAMES = 30 * 120; // 2 min por pedaço
+const CHUNK_SECONDS = 120; // 2 min por pedaço (em quadros: depende do fps do molde, Fase 24)
 
 // ───────────────────────── props ─────────────────────────
 
@@ -32,11 +33,14 @@ export function buildProps(ctx: StepContext, baseUrl: string): VideoProps {
   const cs = ctx.template.captionStyle;
   const styled = cs.preset !== "estilo" && (ctx.format === "short" || ctx.template.burnSubtitles);
   const byId = new Map(timeline.scenes.map((t) => [t.id, t]));
+  const jobPieces = readJobPieces(ctx.dir);
   const url = (rel: string | undefined) => (rel ? `${baseUrl}/${rel.split(path.sep).join("/")}` : null);
   const scenes: RenderScene[] = scenesFile.scenes.map((s, i) => {
     const t = byId.get(s.id);
     if (!t) throw new Error(`Cena ${s.id} sem áudio (refaça a etapa Voz).`);
     const v = visuals[s.id];
+    // palitinho (Fase 24): as receitas das peças novas da biblioteca que a cena usa vão junto
+    const pieces = s.visual.stick ? stickPiecesFor(s.visual.stick, jobPieces) : [];
     return {
       index: i,
       id: s.id,
@@ -48,7 +52,7 @@ export function buildProps(ctx: StepContext, baseUrl: string): VideoProps {
       speechFrames: Math.min(t.durationInFrames, Math.ceil(t.audioSec * timeline.fps)),
       narration: s.narration,
       ...(s.pace ? { pace: s.pace } : {}),
-      visual: s.visual,
+      visual: pieces.length ? { ...s.visual, stick: { ...s.visual.stick!, pieces } } : s.visual,
       imageUrl: url(v?.image),
       blurUrl: url(v?.blur),
     };
@@ -60,6 +64,8 @@ export function buildProps(ctx: StepContext, baseUrl: string): VideoProps {
       transition: ctx.template.editStyle.transition,
       zoom: ctx.template.editStyle.zoom,
       ...(ctx.template.editStyle.pace !== 3 ? { pace: ctx.template.editStyle.pace } : {}),
+      // movimento (Fase 24): só entra quando ligado (0 = props iguais às de antes)
+      ...(ctx.template.editStyle.dynamics ? { dynamics: ctx.template.editStyle.dynamics } : {}),
     },
     fps: timeline.fps,
     width: ctx.format === "short" ? 1080 : 1920,
@@ -218,9 +224,10 @@ export async function render(ctx: StepContext) {
     const partsDir = path.join(ctx.dir, "render");
     fs.mkdirSync(partsDir, { recursive: true });
     const chunks: [number, number][] = [];
-    for (let a = 0; a < total; a += CHUNK_FRAMES) chunks.push([a, Math.min(total, a + CHUNK_FRAMES) - 1]);
+    const chunkFrames = Math.round(CHUNK_SECONDS * inputProps.fps);
+    for (let a = 0; a < total; a += chunkFrames) chunks.push([a, Math.min(total, a + chunkFrames) - 1]);
     const concurrency = Math.max(1, Math.min(6, Math.floor(os.cpus().length / 2)));
-    ctx.log(`Renderizando ${total} frames (${(total / 30 / 60).toFixed(1)} min, estilo ${ctx.style}) em ${chunks.length} pedaço(s), ${concurrency} abas em paralelo…`);
+    ctx.log(`Renderizando ${total} frames (${(total / inputProps.fps / 60).toFixed(1)} min a ${inputProps.fps} qps, estilo ${ctx.style}) em ${chunks.length} pedaço(s), ${concurrency} abas em paralelo…`);
 
     const files: string[] = [];
     const t0 = Date.now();

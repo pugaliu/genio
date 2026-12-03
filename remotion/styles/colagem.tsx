@@ -1,7 +1,8 @@
 // Estilo "colagem" (scrapbook): papel kraft, fotos polaroide com fita adesiva, títulos em recortes de revista,
 // post-its para listas, papel de caderno para citações e legenda em fita de rotuladora.
 import React from "react";
-import { AbsoluteFill, Img, interpolate, random, useCurrentFrame } from "remotion";
+import { AbsoluteFill, Img, interpolate, random } from "remotion";
+import { useCurrentFrame } from "../clock";
 import { loadFont as loadMarker } from "@remotion/google-fonts/PermanentMarker";
 import { loadFont as loadType } from "@remotion/google-fonts/SpecialElite";
 import { loadFont as loadCaveat } from "@remotion/google-fonts/Caveat";
@@ -266,6 +267,7 @@ const LabelTape: React.FC<{ text: string }> = ({ text }) => (
 );
 
 export const colagem: StyleDef = {
+  particles: "papel",
   background: "#d9c398",
   nativeVertical: true,
   shortFont: MARKER,

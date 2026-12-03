@@ -1,7 +1,8 @@
 // Estilo "pixel art" (videogame 8-bit): fotos pixeladas com poucas cores, linhas de CRT, HUD de jogo,
 // caixas de diálogo de RPG com texto sendo digitado, menu com cursor ▶ e barra de energia para números.
 import React from "react";
-import { AbsoluteFill, Img, interpolate, random, useCurrentFrame } from "remotion";
+import { AbsoluteFill, Img, interpolate, random } from "remotion";
+import { useCurrentFrame } from "../clock";
 import { loadFont as loadPress } from "@remotion/google-fonts/PressStart2P";
 import { loadFont as loadVT } from "@remotion/google-fonts/VT323";
 import { Captions, countUp, useLayout } from "../common";
@@ -233,6 +234,7 @@ const CaptionBox: React.FC<{ text: string }> = ({ text }) => (
 );
 
 export const pixel: StyleDef = {
+  particles: "pixels",
   background: BG,
   nativeVertical: true,
   shortCaptionY: 0.79,

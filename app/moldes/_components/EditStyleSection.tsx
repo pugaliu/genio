@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
+  DYNAMICS,
   EDIT_PRESETS,
+  FPS_OPTIONS,
   PACES,
   TEXT_MIX,
   TRANSITIONS,
@@ -221,6 +223,12 @@ export function EditStyleSection({
         </Field>
         <Field label="Zoom nas imagens">
           <Segmented value={e.zoom} options={ZOOMS} onChange={(v) => setE({ zoom: v })} />
+        </Field>
+        <Field label={`Movimento: ${DYNAMICS.find((x) => x.id === e.dynamics)?.label ?? e.dynamics}`} hint={DYNAMICS.find((x) => x.id === e.dynamics)?.hint}>
+          <Segmented value={e.dynamics} options={DYNAMICS} onChange={(v) => setE({ dynamics: v })} />
+        </Field>
+        <Field label={`Quadros por segundo: ${e.fps}`} hint={`${FPS_OPTIONS.find((x) => x.id === e.fps)?.hint ?? ""} Vale para os vídeos novos (os prontos mantêm o deles).`}>
+          <Segmented value={e.fps} options={FPS_OPTIONS} onChange={(v) => setE({ fps: v })} />
         </Field>
         <Field label="Texto na tela" hint={TEXT_MIX.find((x) => x.id === e.textMix)?.hint}>
           <Segmented value={e.textMix} options={TEXT_MIX} onChange={(v) => setE({ textMix: v })} />

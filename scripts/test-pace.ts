@@ -170,7 +170,10 @@ async function main() {
   const tpl = getTemplate(c.id)!;
   const ctxFor = (t: Template) => ({ dir, template: t, style: "documentario", format: "long", job: { id: 1 } }) as unknown as StepContext;
   const p3 = buildProps(ctxFor(tpl), "http://x");
-  assert.deepEqual(p3.edit, { transition: tpl.editStyle.transition, zoom: tpl.editStyle.zoom }, "ritmo 3: edit igual ao de antes");
+  // (Fase 24: o movimento "dynamics" entra quando ligado — padrão 2 — e não tem relação com o ritmo)
+  const { dynamics: _dyn, ...p3edit } = p3.edit ?? {};
+  void _dyn;
+  assert.deepEqual(p3edit, { transition: tpl.editStyle.transition, zoom: tpl.editStyle.zoom }, "ritmo 3: edit igual ao de antes");
   assert.ok(!("pace" in p3.scenes[0]));
   assert.equal(p3.scenes[1].pace, 5);
   const p1 = buildProps(ctxFor({ ...tpl, editStyle: { ...tpl.editStyle, pace: 1 } }), "http://x");

@@ -9,7 +9,10 @@ import type { Caption, ScenesFile } from "../../remotion/types";
 import { applyRate, paceProfile, pitchString, scenePace, volumeString, type PaceProfile } from "../../remotion/pace";
 import { exists, readJson, writeJson, type StepContext } from "../context";
 
-export const FPS = 30;
+export const DEFAULT_FPS = 30;
+const wavName = (id: string, fps: number) => (fps === DEFAULT_FPS ? `${id}.wav` : `${id}-${fps}qps.wav`);
+/** Quadros por segundo do vídeo (Fase 24: escolhido no molde — 12, 24, 30 ou 60). */
+export const videoFps = (ctx: Pick<StepContext, "template">) => ctx.template.editStyle.fps ?? DEFAULT_FPS;
 const GAP_SEC = 0.45; // respiro depois de cada cena
 const TAIL_SEC = 1.5; // final do vídeo
 const SAMPLE_RATE = 48000;
@@ -148,6 +151,7 @@ export async function voice(ctx: StepContext) {
   const existing = (id: string) => ["mp3", "wav"].map((e) => path.join(audioDir, `${id}.${e}`)).find((f) => exists(f) && fs.existsSync(path.join(audioDir, `${id}.words.json`)));
   // ritmo (Fase 23): cada cena fala na velocidade/tom/volume do seu ritmo (marcado no roteiro ou o base do molde)
   const basePace = ctx.template.editStyle.pace;
+  const FPS = videoFps(ctx);
   const items = scenes.map((s) => {
     const p = paceProfile(scenePace(s, basePace));
     return {
@@ -205,7 +209,7 @@ export async function voice(ctx: StepContext) {
     const durationInFrames = Math.ceil((audioSec + extra) * FPS);
     const D = durationInFrames / FPS;
     // WAV com a duração exata da cena (fala + silêncio) — juntando todos, o áudio bate com o vídeo frame a frame
-    const wav = path.join(wavDir, `${s.id}.wav`);
+    const wav = path.join(wavDir, wavName(s.id, FPS)); // a duração exata depende do fps (Fase 24)
     if (!exists(wav)) {
       await ffmpeg(["-i", mp3, "-af", `apad=whole_dur=${D.toFixed(6)},atrim=0:${D.toFixed(6)}`, "-ar", String(SAMPLE_RATE), "-ac", "1", "-c:a", "pcm_s16le", wav], {
         signal: ctx.signal,
@@ -220,7 +224,7 @@ export async function voice(ctx: StepContext) {
 
   // 3) narração única
   const listFile = path.join(wavDir, "list.txt");
-  fs.writeFileSync(listFile, timeline.map((t) => `file '${path.join(wavDir, `${t.id}.wav`).replace(/\\/g, "/").replace(/'/g, "'\\''")}'`).join("\n"), "utf8");
+  fs.writeFileSync(listFile, timeline.map((t) => `file '${path.join(wavDir, wavName(t.id, FPS)).replace(/\\/g, "/").replace(/'/g, "'\\''")}'`).join("\n"), "utf8");
   const narration = path.join(ctx.dir, "narration.wav");
   await ffmpeg(["-f", "concat", "-safe", "0", "-i", listFile, "-c", "copy", narration], { signal: ctx.signal });
 

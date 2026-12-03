@@ -23,11 +23,14 @@ import type { EditStyle } from "../../lib/templateSchema";
 import { applyRate, clampPace, paceProfile } from "../../remotion/pace";
 import { exists, readJson, writeJson, type StepContext } from "../context";
 import { languageLabel, type Research } from "./research";
+import { getPiece, libraryPromptLines, MAX_NEW_PIECES, PIECE_ID_RE } from "../../lib/stickLibrary";
+import { extraIds, PIECE_KINDS } from "../../remotion/stick/pieces";
 
 const BASE_WPM = 150; // palavras por minuto da voz neural com velocidade +0%
 const MAX_BLOCK_MINUTES = 7; // cada chamada ao Claude escreve no máximo ~7 min de narração
 
 const opt = (max: number) => z.string().trim().max(max).optional();
+const pieceId = z.string().trim().toLowerCase().regex(PIECE_ID_RE, "id curto em minúsculas com hífen (ex.: cemiterio)");
 
 const SceneOutSchema = z.object({
   narration: z.string().trim().min(3).max(1200),
@@ -57,14 +60,26 @@ const SceneOutSchema = z.object({
         narrator: z.boolean().optional(),
         flashback: z.boolean().optional(),
         clock: z.string().trim().regex(/^\d{2}:\d{2}$/).optional(),
+        // biblioteca do palitinho (Fase 24): peças extras pelo id (as prontas acima são o plano B)
+        extra: z
+          .object({
+            setting: pieceId.optional(),
+            action: pieceId.optional(),
+            threat: pieceId.optional(),
+            companion: pieceId.optional(),
+            props: z.array(pieceId).max(3).optional(),
+          })
+          .optional(),
       })
       .optional(),
   }),
 });
 
-function blockSchema(chapterCount: number) {
+export function blockSchema(chapterCount: number) {
   return z.object({
     title: z.string().trim().min(3).max(120),
+    // palitinho (Fase 24): peças que ainda não existem, descritas uma vez (o Claude cria na etapa Imagens)
+    newPieces: z.array(z.object({ id: pieceId, kind: z.enum(PIECE_KINDS), description: z.string().trim().min(3).max(400) })).max(MAX_NEW_PIECES).optional(),
     chapters: z
       .array(z.object({ title: z.string().trim().min(2).max(120), scenes: z.array(SceneOutSchema).min(1).max(120) }))
       .length(chapterCount, `Devolva exatamente ${chapterCount} capítulo(s).`),
@@ -172,6 +187,7 @@ export function styleGuidance(style: string, ctx?: StepContext): string {
       "- label: etiqueta curta opcional antes do relógio (ex.: '1987', 'DIA 2', 'A LENDA').",
       "- narrator: true = cena do NARRADOR (o Espantalho no milharal falando com o público; não mostra a ação). flashback: true = cena de lembrança contada pelo narrador (sépia, filme antigo).",
       "  Use narrator/flashback SOMENTE se as regras do molde pedirem um narrador; nesse caso, toda cena da história é flashback e o narrador aparece na abertura, nas viradas e no fim.",
+      ...libraryPromptLines(),
     ].join("\n");
   if (style === "colagem" || style === "popup")
     return `Estilo visual: ${style === "colagem" ? "colagem/scrapbook (fotos polaroide, recortes, post-its)" : "livro pop-up (ilustração que levanta da página)"}. Use stock_image em ~60% das cenas; text_card, list, quote e stat para dar ritmo.`;
@@ -345,7 +361,22 @@ export async function script(ctx: StepContext) {
       }
     }
   }
-  const file: ScenesFile = { title: parts[0].title, language: t.language, chapters, scenes };
+  // pedidos de peças novas da biblioteca (palitinho): um por id, só os que alguma cena usa
+  const usedIds = new Set(scenes.flatMap((s) => (s.visual.stick ? extraIds(s.visual.stick.extra) : [])));
+  const stickRequests = [...new Map(parts.flatMap((p) => p.newPieces ?? []).filter((r) => usedIds.has(r.id)).map((r) => [r.id, r] as const)).values()].slice(0, MAX_NEW_PIECES);
+  // id usado sem peça nem pedido: tira (a cena fica com o pronto)
+  const known = new Set([...stickRequests.map((r) => r.id), ...[...usedIds].filter((id) => getPiece(id))]);
+  for (const s of scenes) {
+    const st = s.visual.stick;
+    if (!st?.extra) continue;
+    const e = st.extra;
+    const keep = (id: string | undefined) => (id && known.has(id) ? id : undefined);
+    const extra = { setting: keep(e.setting), action: keep(e.action), threat: keep(e.threat), companion: keep(e.companion), props: e.props?.filter((id) => known.has(id)) };
+    const clean = Object.fromEntries(Object.entries(extra).filter(([, v]) => (Array.isArray(v) ? v.length : v)));
+    if (Object.keys(clean).length) st.extra = clean;
+    else delete st.extra;
+  }
+  const file: ScenesFile = { title: parts[0].title, language: t.language, chapters, scenes, ...(stickRequests.length ? { stickRequests } : {}) };
   writeJson(out, file);
   updateJob(ctx.job.id, { title: file.title });
   const words = scenes.reduce((a, s) => a + countWords(s.narration), 0);

@@ -1,6 +1,8 @@
 // Estilo "keynote": slides limpos e animados — títulos, listas numeradas, números grandes, imagem em cartão.
 import React from "react";
-import { AbsoluteFill, interpolate, useCurrentFrame } from "remotion";
+import { AbsoluteFill, interpolate } from "remotion";
+import { useCurrentFrame } from "../clock";
+import { KineticText } from "../motion";
 import { paceProfile, scenePace } from "../pace";
 import { Captions, countUp, fitFont, KenBurns, SANS, useAppear } from "../common";
 import type { RenderScene, VideoProps } from "../types";
@@ -37,7 +39,9 @@ const ImageSlide: React.FC<{ scene: RenderScene; basePace?: number }> = ({ scene
     <AbsoluteFill>
       <div style={{ ...a, position: "absolute", left: 120, top: 230, width: 620, fontFamily: SANS }}>
         <div style={{ width: 70, height: 8, borderRadius: 4, background: accentOf(scene), marginBottom: 34 }} />
-        <div style={{ color: INK, fontWeight: 700, fontSize: fitFont(title, 64, 38, 50), lineHeight: 1.15 }}>{title}</div>
+        <div style={{ color: INK, fontWeight: 700, fontSize: fitFont(title, 64, 38, 50), lineHeight: 1.15 }}>
+          <KineticText text={title} delay={6} />
+        </div>
         {scene.visual.type === "map" && scene.visual.place && (
           <div style={{ color: MUTED, fontSize: 32, marginTop: 24 }}>📍 {scene.visual.place}</div>
         )}
@@ -69,7 +73,9 @@ const BigText: React.FC<{ scene: RenderScene }> = ({ scene }) => {
   const w = interpolate(frame, [14, 40], [0, 260], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   return (
     <AbsoluteFill style={{ justifyContent: "center", padding: "0 200px" }}>
-      <div style={{ ...a, fontFamily: SANS, color: INK, fontWeight: 800, fontSize: fitFont(text, 120, 60, 30), lineHeight: 1.08, letterSpacing: -2 }}>{text}</div>
+      <div style={{ ...a, fontFamily: SANS, color: INK, fontWeight: 800, fontSize: fitFont(text, 120, 60, 30), lineHeight: 1.08, letterSpacing: -2 }}>
+        <KineticText text={text} delay={4} />
+      </div>
       <div style={{ width: w, height: 12, borderRadius: 6, background: accentOf(scene), marginTop: 46 }} />
     </AbsoluteFill>
   );
@@ -186,6 +192,8 @@ const CaptionPill: React.FC<{ text: string }> = ({ text }) => (
 );
 
 export const keynote: StyleDef = {
+  particles: "bokeh",
+  particleColor: "#ffffff",
   background: BG,
   slide: 80,
   Scene,

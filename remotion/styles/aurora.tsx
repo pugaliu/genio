@@ -2,7 +2,9 @@
 // rosa) e tudo em cima vira VIDRO FOSCO: cartões translúcidos com borda clara, brilho que passa, fotos em molduras de
 // vidro arredondadas, números dentro de um anel em degradê. Visual moderno e limpo (tecnologia, finanças, ciência).
 import React from "react";
-import { AbsoluteFill, Easing, Img, interpolate, random, useCurrentFrame } from "remotion";
+import { AbsoluteFill, Easing, Img, interpolate, random } from "remotion";
+import { useCurrentFrame } from "../clock";
+import { KineticText } from "../motion";
 import { loadFont as loadOutfit } from "@remotion/google-fonts/Outfit";
 import { Captions, countUp, fitFont, useLayout } from "../common";
 import type { RenderScene, VideoProps } from "../types";
@@ -142,7 +144,9 @@ const Heading: React.FC<{ text: string; max?: number; delay?: number }> = ({ tex
   const { vertical } = useLayout();
   const { style } = useRise(delay, 24);
   return (
-    <div style={{ fontFamily: OUTFIT, fontWeight: 800, fontSize: fitFont(text, vertical ? max * 0.8 : max, 52, 22), color: TEXT, lineHeight: 1.1, textAlign: "center", textShadow: "0 0 40px rgba(140,180,255,0.45)", ...style }}>{text}</div>
+    <div style={{ fontFamily: OUTFIT, fontWeight: 800, fontSize: fitFont(text, vertical ? max * 0.8 : max, 52, 22), color: TEXT, lineHeight: 1.1, textAlign: "center", textShadow: "0 0 40px rgba(140,180,255,0.45)", ...style }}>
+      <KineticText text={text} delay={delay} />
+    </div>
   );
 };
 
@@ -221,6 +225,8 @@ const GlassCaption: React.FC<{ text: string }> = ({ text }) => (
 );
 
 export const aurora: StyleDef = {
+  particles: "bokeh",
+  particleColor: "#9ff5e6",
   background: "#070a1a",
   nativeVertical: true,
   shortFont: OUTFIT,

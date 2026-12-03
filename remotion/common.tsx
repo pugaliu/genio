@@ -1,7 +1,9 @@
 // Peças usadas por todos os estilos.
 import React from "react";
-import { AbsoluteFill, Easing, Img, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Easing, Img, interpolate } from "remotion";
+import { useCurrentFrame, useVideoConfig } from "./clock";
 import type { Caption, RenderScene } from "./types";
+import { useMotion } from "./motion";
 
 export const SANS = '"Segoe UI", "Helvetica Neue", Arial, sans-serif';
 export const SERIF = 'Georgia, "Times New Roman", serif';
@@ -72,11 +74,23 @@ export const FadeIn: React.FC<{ frames: number; children: React.ReactNode; slide
   return <AbsoluteFill style={{ opacity: o, transform: transform || undefined }}>{children}</AbsoluteFill>;
 };
 
-/** Animação de entrada (sobe + aparece) com atraso em frames. */
+/**
+ * Animação de entrada (sobe + aparece) com atraso em frames. Com movimento (Fase 24) a entrada ganha impulso
+ * (passa um pouco e volta) e o elemento sai no fim da cena (sobe e some).
+ */
 export function useAppear(delay = 0, dur = 18) {
   const frame = useCurrentFrame();
-  const p = interpolate(frame - delay, [0, dur], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) });
-  return { opacity: p, transform: `translateY(${(1 - p) * 40}px)` } as React.CSSProperties;
+  const { dyn, dur: sceneDur } = useMotion();
+  if (!dyn) {
+    const p = interpolate(frame - delay, [0, dur], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) });
+    return { opacity: p, transform: `translateY(${(1 - p) * 40}px)` } as React.CSSProperties;
+  }
+  const p = interpolate(frame - delay, [0, dur], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.back(1.4)) });
+  const o = interpolate(frame - delay, [0, dur * 0.6], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const out = sceneDur ? interpolate(frame, [sceneDur - 8, sceneDur + 6], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.in(Easing.cubic) }) : 0;
+  const y = (1 - p) * (40 + 20 * dyn) - out * 24 * dyn;
+  const sc = 0.94 + 0.06 * p + 0.03 * out * dyn;
+  return { opacity: o * (1 - out), transform: `translateY(${y.toFixed(2)}px) scale(${sc.toFixed(4)})` } as React.CSSProperties;
 }
 
 /** Legenda atual (busca binária). */

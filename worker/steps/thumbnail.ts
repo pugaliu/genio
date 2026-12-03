@@ -19,7 +19,7 @@ import { ensureVideoRow, updateVideo } from "../../lib/videos";
 import { THUMB_PRESETS, type ScenesFile } from "../../remotion/types";
 import { exists, readJson, type StepContext } from "../context";
 import { languageLabel, type Research } from "./research";
-import { runImageReview, type Credit, type VisualsFile } from "./visuals";
+import { runImageReview, runStickPieces, type Credit, type VisualsFile } from "./visuals";
 import { render } from "./render";
 import { thumbScores } from "../../lib/imageReview";
 import { hintLines } from "../../lib/quality";
@@ -205,8 +205,9 @@ export function applyThumbsToVideo(ctx: StepContext, data: ThumbnailsFile) {
 export async function thumbnail(ctx: StepContext) {
   // revisão das imagens que ficou pendente na etapa Imagens (limite do Pro na hora): faz agora e, se alguma
   // imagem mudou, refaz só os pedaços do vídeo que mudaram (hash por pedaço no render)
-  if (await runImageReview(ctx, "thumbnail")) {
-    ctx.log("Imagens trocadas na revisão: refazendo os trechos do vídeo que mudaram…");
+  const piecesAdded = await runStickPieces(ctx, "thumbnail");
+  if ((await runImageReview(ctx, "thumbnail")) || piecesAdded) {
+    ctx.log(piecesAdded ? "Peças novas do palitinho prontas: refazendo os trechos do vídeo que mudaram…" : "Imagens trocadas na revisão: refazendo os trechos do vídeo que mudaram…");
     fs.rmSync(path.join(ctx.dir, "video.mp4"), { force: true });
     await render(ctx);
     ctx.checkCancelled();

@@ -1,6 +1,7 @@
 // Legendas com o estilo do molde (Fase 29), no vídeo: lê o frame atual e desenha a legenda daquele instante.
 import React, { useMemo } from "react";
-import { AbsoluteFill, Img, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Img } from "remotion";
+import { useCurrentFrame, useVideoConfig } from "../clock";
 import type { Caption } from "../types";
 import { CaptionView } from "./CaptionView";
 import { captionAtTime, regroupCaptions, sampleCaptions, type CaptionStyle } from "./style";

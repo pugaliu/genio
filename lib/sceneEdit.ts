@@ -237,6 +237,12 @@ export function setNarrationInDir(dir: string, sceneId: string, text: string, pa
     for (const name of [`${sceneId}.mp3`, `${sceneId}.wav`, `${sceneId}.words.json`, path.join("wav", `${sceneId}.wav`)]) {
       fs.rmSync(path.join(dir, "audio", name), { force: true });
     }
+    // fps diferente de 30 (Fase 24): o pedaço de áudio da cena tem o fps no nome
+    try {
+      for (const f of fs.readdirSync(path.join(dir, "audio", "wav"))) if (f.startsWith(`${sceneId}-`) && f.endsWith("qps.wav")) fs.rmSync(path.join(dir, "audio", "wav", f), { force: true });
+    } catch {
+      /* sem pasta wav */
+    }
   }
   return index;
 }
@@ -291,6 +297,13 @@ export function applyStick(dir: string, file: ScenesFile, index: number, patch: 
     mood: patch.mood ?? before.mood,
   };
   if (after.setting === before.setting && after.action === before.action && after.mood === before.mood) return null;
+  // peça nova da biblioteca (Fase 24) no lugar do cenário/ação: escolher um pronto no editor tira a peça
+  if (before.extra) {
+    const extra = { ...before.extra };
+    if (after.setting !== before.setting) delete extra.setting;
+    if (after.action !== before.action) delete extra.action;
+    after.extra = extra;
+  }
   file.scenes[index] = { ...scene, visual: { ...scene.visual, stick: after } };
   writeJson(path.join(dir, "scenes.json"), file);
   return [
