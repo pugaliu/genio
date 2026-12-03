@@ -1,4 +1,4 @@
-﻿# Progresso
+# Progresso
 
 ## Fase 2 — Motor Claude (01/12/2026)
 
@@ -67,7 +67,17 @@ FASE 6 CONCLUIDA — thumbnails (3 opções por vídeo, 4 layouts, renderStill) 
 
 FASE 7 CONCLUIDA — Conectar canal (Chrome normal, login do dono), conferência do canal, upload e agendamento no YouTube Studio com "Revisar antes de agendar", screenshots e paradas seguras, testado num canal de teste. Pendente para depois: desligar a revisão e fazer a fila de upload agendar sozinha (segundo prompt da Fase 7 no PLANO).
 
- (01/12/2026)
+## Fase 8 — Painel (01/12/2026, registrada em 02/12/2026)
+
+- Aba **Painel** (`app/painel/PainelView.tsx`, API `app/api/painel`): por canal e total — inscritos atuais (com variação em 7 dias), visualizações e horas assistidas dos últimos 28 dias, receita estimada (se o canal tiver), vendas do canal (28 dias e total) e histórico das leituras.
+- Leitura pelo navegador (`lib/studio/analytics.ts`): abre o Chrome de cada canal conectado (mesmo perfil do upload, processo `scripts/studio.ts`, uma tarefa de navegador por vez), vai ao Painel do canal no Studio e lê o texto da tela. `lib/analytics.ts` entende números como o Studio mostra em pt e en ("1,2 mil", "3,4 mi", "R$ 1.234,56", "1.2K", "$1,234.56"). Cada leitura vira uma linha em `analytics_snapshots`; se falhar, grava a tentativa como falha e o Painel continua mostrando o último valor bom (com aviso).
+- **Atualização diária:** o worker e a abertura do Painel chamam `maybeStartDailyAnalytics()` — lê de novo se a última leitura tiver mais de ~20 h e o navegador estiver livre (não atrapalha upload nem "Conectar canal"). Botão "Atualizar agora" no Painel.
+- **Vendas manuais:** formulário por canal (data, quantidade, valor, observação), lista e apagar (`app/api/sales`, tabela `sales`).
+- Testado: `npm run test:painel` (14 formatos de número pt/en, leitura de um Painel real em pt e de canais grandes em pt/en, soma das vendas) passou — conferido de novo em 02/12/2026. `npm run test:painel -- --live` lê o Studio de verdade nos canais conectados.
+
+FASE 8 CONCLUIDA — aba Painel lendo o Studio pelo Chrome de cada canal 1x por dia (último valor salvo se falhar), por canal e total, com vendas manuais por canal. Nada exige ação do dono além de conectar os canais (Config).
+
+## Fase 9 — Modo noturno (01/12/2026)
 
 - Botão **🌙 Produzir durante a noite** no topo da aba Produção (com opção “não começar vídeo novo depois das HH:MM”). Cada noite é um registro em `night_runs` (migração 4) com os jobs, eventos (pausas, retomadas, fim de cada job, segunda chance) e o resumo. Lógica em `lib/night.ts`, API em `app/api/night`.
 - Worker (`worker/index.ts`): processa a fila inteira; no limite do Claude Pro pausa sozinho e retoma no horário (como antes), e **durante a pausa adianta as etapas que não usam o Claude** (voz, imagens, render) dos outros jobs, parando antes da thumbnail/metadados (`runJob(..., { stopBeforeClaude })`). Fila vazia → dá **uma segunda chance** a cada job que falhou na noite (continua de onde parou; molde apagado não insiste) → encerra e grava o resumo. Horário-limite → não começa vídeo novo, encerra e para a fila.
@@ -77,3 +87,12 @@ FASE 7 CONCLUIDA — Conectar canal (Chrome normal, login do dono), conferência
 - Testado de verdade no Windows: `npm run test:night` (banco temporário: horário-limite, explicações de erro, início/fim, pausas, segunda chance, resumo/arquivo, parada pelo dono, bloqueio de suspensão) passou. Noite real pelo botão/API com o worker desligado (ligou sozinho) e limite do Pro simulado por 8 min: durante a pausa adiantou voz+imagens+render de um job e registrou o erro de outro (voz inválida de propósito); ao acabar a pausa produziu um vídeo novo de 2 min do zero e terminou o adiantado; deu a segunda chance ao que falhou (falhou de novo, como esperado) e encerrou com “2 prontos, 1 com erro, 1 pausa pelo limite do Claude” (16 min, 6 chamadas ao Claude). Segunda noite real testou o horário-limite. Achei e corrigi um bug no “por quê” (o erro do edge-tts fala em “rate limiting” e era explicado como limite do Claude). `tsc`, `eslint` e `next build` ok; tela conferida no Chrome.
 
 FASE 9 CONCLUIDA — botão “Produzir durante a noite”: processa a fila inteira, pausa sozinho no limite do Claude Pro e retoma depois (adiantando voz/imagens/render na pausa), segunda chance para o que falhar, horário-limite opcional, PC sem suspender, worker ligado sozinho, e resumo da manhã (prontos, falhas com o porquê, não terminados, pausas) na aba Produção e em data/logs/noite/. Pendente (docs/PENDENTE.md): nada obrigatório; deixar o PC ligado na tomada e ajustar o “Horário ativo” do Windows Update para ele não reiniciar de madrugada. O upload noturno não entra porque as Fases 3, 7 e 8 ainda não foram feitas.
+
+## V2 — Fase 0: documentação atualizada (02/12/2026)
+
+- `CLAUDE.md` reescrito a partir do código atual: 7 estilos visuais (documentário, keynote, terminal, colagem, pixel, livro pop-up, palitinho com fazenda e espantalho narrador), 9 presets de edição (ritmo, transição, zoom, texto, música, regras escritas e aprendidas com 👍/👎), Shorts (do zero e recortados de vídeo longo), vozes locais Kokoro/Piper, fila automática de upload (horário e frequência por canal), Painel, modo noturno, produto ↔ molde e launcher. Restrições do dono mantidas (Windows, só Claude Pro, `claude -p`, upload só pelo Chrome, pt-BR, nada de antidetecção/senhas/reuso de vídeos) e acrescentado "nada de clonar voz de pessoa real".
+- Fase 8 registrada acima (o código já existia desde o commit 8f63316). Cabeçalho da Fase 9 corrigido (tinha sumido).
+- Nenhum código mudou. Conferido: `npm run test:painel`.
+
+FASE V2-0 CONCLUIDA — CLAUDE.md reflete o código atual e a Fase 8 está registrada no PROGRESSO. Nada pendente para o dono.
+

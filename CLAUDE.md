@@ -1,120 +1,152 @@
 # Gênio — automação pessoal de canais no YouTube
 
 App **pessoal** (um único usuário, rodando só no PC dele) que leva um vídeo da ideia até o YouTube:
-caçar ideias outliers → aplicar um molde de canal → produzir (roteiro, voz, visual, edição, thumbnail, metadados) → enviar/agendar → acompanhar num painel.
+caçar ideias outliers → aplicar um molde de canal → produzir (roteiro, voz, visual, edição, thumbnail, metadados) → enviar/agendar pelo Chrome → acompanhar num painel.
 Inspirado no "Genie" (genieytb.com), mas construído do zero.
+
+Estado: Fases 1–9 de `docs/PLANO.md` prontas (ver `docs/PROGRESSO.md`). As melhorias seguintes estão em `docs/PLANO-V2.md`.
+O que depende do dono fica em `docs/PENDENTE.md`.
 
 ## Restrições do dono (não mudar sem perguntar)
 
 - **Sistema:** Windows 11 x64. Tudo precisa funcionar no Windows (caminhos com `path.join`, nada de comandos só-Linux, scripts `npm` que rodem no PowerShell).
 - **Orçamento:** só a assinatura **Claude Pro**. Nenhum serviço pago. Nada de chave da API da Anthropic.
 - **Motor de IA:** o próprio **Claude Code em modo headless** (`claude -p`), que usa a assinatura Pro do dono. Não usar Hermes nem outro agente de terceiros com login da assinatura.
-- **Formato inicial:** vídeos **longos** (8–60 min), 16:9, 1080p. Shorts ficam para depois.
+- **Formatos:** vídeos **longos** (1–60 min, padrão do molde 8–60), 16:9, 1080p30; e **Shorts** verticais (15 s–3 min), do zero ou recortados de um vídeo longo.
 - **Interface em português (pt-BR).** Código e nomes de variáveis em inglês.
+- **Upload só pelo navegador do dono** (Playwright + Chrome real). Nunca pela API do YouTube.
 
 ## Stack
 
 | Parte | Escolha |
 |---|---|
-| App + UI | Next.js (App Router) + TypeScript + Tailwind, rodando em `localhost:3000` |
-| Banco | SQLite (`better-sqlite3`) em `data/genio.db` |
-| Fila/worker | Processo Node separado (`npm run worker`) que lê jobs do SQLite; um job por vez; retomável |
-| Roteiro, molde automático, títulos | `claude -p` (headless), modelo `sonnet` por padrão para economizar o limite do Pro |
-| Voz | `edge-tts` (Python, grátis, vozes neurais da Microsoft, devolve tempos de palavra → legendas). Fallback local: Piper (tem voz pt-BR) |
-| Imagens/clipes | Grátis: Wikimedia Commons API e Openverse API (sem chave), Pexels e Pixabay (chave grátis, opcional). Sem geração de imagem paga |
-| Edição/render | Remotion (React → MP4) + FFmpeg. Cenas feitas em código (estilos) |
-| Música | Pasta `assets/music/` com faixas que o dono baixa da Biblioteca de Áudio do YouTube |
+| App + UI | Next.js 16 (App Router) + React 19 + TypeScript + Tailwind 4, em `localhost:3000` |
+| Banco | SQLite (`better-sqlite3`) em `data/genio.db`; migrações em `lib/schema.ts`, aplicadas por `getDb()` (`lib/db.ts`) |
+| Fila/worker | Processo Node separado (`npm run worker`, `worker/index.ts`) que lê jobs do SQLite; um job por vez; retomável; recusa abrir duas vezes; o app liga o worker sozinho se precisar (`lib/workerProcess.ts`) |
+| Roteiro, molde automático, títulos, aprendizado | `claude -p` (headless) via `lib/claude.ts`, modelo `sonnet` por padrão para economizar o limite do Pro |
+| Voz | `edge-tts` (Python, grátis, tempos de palavra → legendas) e vozes **locais** sem internet: **Kokoro** e **Piper** (`worker/tts_local.py`, `lib/localVoices.ts`, modelos em `data/models/`). Ids no molde: `pt-BR-AntonioNeural`, `kokoro:pm_alex`, `piper:pt_BR-faber-medium` |
+| Imagens/clipes | Grátis: Wikimedia Commons e Openverse (sem chave), Pexels e Pixabay (chave grátis, opcional), com filtro de relevância por texto (`lib/images.ts`). Sem geração de imagem paga |
+| Edição/render | Remotion (React → MP4) + FFmpeg. Render em pedaços de 2 min, juntados pelo FFmpeg; bundle em cache em `data/cache/remotion-bundle/` |
+| Música | Pasta `assets/music/` (ou outra na Config) com faixas da Biblioteca de Áudio do YouTube; sorteada por vídeo (`lib/music.ts`), com ducking |
 | Ideias | YouTube Data API v3 só com **chave de API** (leitura pública, sem OAuth, grátis) |
-| Upload, agendamento, painel | **Navegador do dono** controlado por Playwright: Google Chrome real, um perfil por canal, no YouTube Studio. **Não usar a API do YouTube para upload** |
+| Upload, agendamento, painel | **Navegador do dono** controlado por Playwright (`playwright-core`): Google Chrome real, um perfil por canal, no YouTube Studio |
+| Atalho | `launcher/` — ícone "Gênio" na Área de Trabalho/Menu Iniciar, opção de ligar com o Windows |
 
 ## Como chamar o Claude (motor)
 
 - Função única `runClaude({ prompt, schema, allowWeb, model })` em `lib/claude.ts`.
-- Usa `child_process.spawn("claude", ["-p", prompt, "--output-format", "json", "--model", model, ...])`.
-  Rode `claude --help` antes de implementar e use os flags que existirem na versão instalada (ex.: saída estruturada, `--allowedTools "WebSearch,WebFetch"` quando `allowWeb`).
-- A resposta deve ser JSON validado com `zod`. Se vier inválido: 1 nova tentativa pedindo correção; depois marca o job como erro.
-- **Limite do Pro:** se a saída indicar limite de uso atingido, o worker **pausa a fila**, grava o horário e tenta de novo mais tarde (a cada 30 min). Nunca entra em loop gastando o limite.
-- Registrar em `data/logs/claude/` cada chamada (prompt, duração, sucesso) para o dono ver o consumo.
+- Chama o `claude.exe` direto (sem shell), prompt pelo stdin, `--output-format json` + `--json-schema` (saída estruturada), `--tools ""` sem web ou `WebSearch,WebFetch` com `allowWeb`. Remove `ANTHROPIC_API_KEY` do ambiente (usa só a assinatura).
+  Antes de mexer nos flags, rode `claude --help` e use os que existirem na versão instalada.
+- A resposta é JSON validado com `zod`. Se vier inválido: 1 nova tentativa pedindo correção; depois marca o job como erro.
+- **Limite do Pro:** se a saída indicar limite de uso atingido, grava `paused_until` (horário lido da mensagem ou +30 min); nenhuma chamada sai durante a pausa; o worker pausa a fila e retoma sozinho. Nunca entra em loop gastando o limite.
+- Cada chamada é registrada em `data/logs/claude/<dia>/` e na tabela `claude_calls` (duração, tokens, tentativas, sucesso); o consumo do dia aparece na Config.
 
 ## Telas (abas)
 
-1. **Ideias** — campo em linguagem natural ("cace 15 ideias do nicho pinturas, em inglês, últimos 30 dias"). O Claude converte em parâmetros; a API busca; mostra cards com thumbnail, views, inscritos do canal e **pontuação outlier** = views do vídeo ÷ média de views por vídeo do canal. Ordena pela pontuação. Botão "Adicionar à fila". Cache das buscas para poupar cota (search.list custa 100 unidades).
-2. **Moldes** — um molde por canal: nome, nicho, idioma, objetivo, público, duração-alvo, voz (id edge-tts + velocidade), estilo visual (preset), regras de roteiro (gancho, estrutura, CTA de inscrição), estilo de thumbnail, **produto** (nome, link, frase e momento da chamada), observações, links de referência. Modo **manual** (formulário) e **automático** (descrição + links → `claude -p` com web gera o molde; o dono revisa).
-3. **Produção** — fila: cada item = ideia + molde. Botão "Produzir tudo". Mostra etapa atual e log de cada job.
-4. **Upload** — vídeos prontos com player, título, descrição, tags, thumbnail editáveis. Escolher canal, data e hora → o Gênio abre o Chrome daquele canal e agenda no YouTube Studio. Aba "Agendados" por canal.
-5. **Painel** — por canal e total: views, inscritos, horas assistidas, receita estimada (se disponível), vendas (campo manual por enquanto). Atualiza 1x por dia, lendo o Studio pelo navegador.
-6. **Config** — verificação de dependências (node, ffmpeg, python, edge-tts, claude CLI logado, Google Chrome, Playwright), chave da YouTube Data API (só para Ideias), chaves opcionais (Pexels/Pixabay), canais conectados (perfis do Chrome), pasta de músicas.
+1. **Ideias** (`app/ideias`, `lib/ideas.ts`) — campo em linguagem natural ("cace 15 ideias do nicho pinturas, em inglês, últimos 30 dias"). O Claude converte em parâmetros; a API busca; cards com thumbnail, views, inscritos, média do canal e **pontuação outlier** = views do vídeo ÷ média de views por vídeo do canal (`lib/outlier.ts`). Ordena pela pontuação. "Adicionar à fila" com o molde escolhido. Cache dos parâmetros (mesmo texto) e dos resultados (24 h). Hoje a busca exclui Shorts e só usa país se o pedido citar.
+2. **Moldes** (`app/moldes`) — um molde por canal (`lib/templateSchema.ts` + `lib/templates.ts`): nome, canal, nicho, idioma, objetivo, público, duração-alvo, voz (+ velocidade, "Ouvir amostra"), estilo visual, regras de roteiro (gancho, estrutura, CTA de inscrição e momento), estilo de thumbnail (4 presets), **estilo de edição**, **produto** (nome, link, frase e momento), conteúdo sintético realista, legendas queimadas, observações, links de referência.
+   - Modos: **manual** (`/moldes/novo`), **automático** (`/moldes/auto`: descrição + links → `claude -p` com web → o dono revisa) e **a partir de um produto** (`/moldes/produto`: o Claude cria 3 moldes feitos para vender o produto). No molde, botão para **sugerir produtos** que combinam com o nicho (`lib/productAuto.ts`).
+   - **Estilo de edição** (`EditStyleSchema`, `EDIT_PRESETS`): 9 presets com prévia animada (documentário clássico, YouTube dinâmico, aula em slides, terminal hacker, scrapbook, retrô 8-bit, livro de histórias, espantalho narrador, história animada), ritmo (calmo/médio/rápido = tamanho das cenas), transição (dissolver/corte/deslizar), zoom, quantidade de texto, volume da música, regras escritas pelo dono e **regras aprendidas**.
+   - **Aprendizado por avaliação** (`lib/editLearning.ts`): cada vídeo pronto recebe 👍/👎 + comentário; o Claude transforma as avaliações em até 12 regras curtas que entram em todo roteiro seguinte do molde.
+3. **Produção** (`app/producao`) — fila: cada item = ideia (ou tema) + molde. Escolher/trocar molde, formato (longo/Short), duração e estilo antes de começar. "Produzir tudo", etapa atual com barra de progresso, log por job, refazer a partir de uma etapa, cancelar, player. Botão **"Fazer Short"** num vídeo longo pronto. **🌙 Produzir durante a noite** (ver Modo noturno).
+4. **Upload** (`app/upload`) — vídeos prontos com player, título (3 opções), descrição, tags e thumbnails editáveis (trocar texto/layout/imagem, renderizar de novo, enviar imagem própria, novas opções pelo Claude, "↻ Remontar descrição" sem Claude). Painel de envio (canal, visibilidade, data/hora) e **fila automática de upload**. Aba "Agendados" por canal.
+5. **Painel** (`app/painel`, `lib/analytics.ts`, `lib/studio/analytics.ts`) — por canal e total: inscritos (com variação em 7 dias), views e horas assistidas dos últimos 28 dias, receita estimada (se houver), vendas manuais por canal. Atualiza 1x por dia (pelo worker ou ao abrir o Painel) lendo o Studio pelo Chrome de cada canal; se a leitura falhar, mostra o último valor salvo.
+6. **Config** (`app/config`) — verificação de dependências (node, ffmpeg, python, edge-tts, claude CLI logado, Google Chrome, Playwright), teste do Claude e consumo do dia, chave da YouTube Data API e cota, chaves opcionais (Pexels/Pixabay), pasta e volume da música, **canais do YouTube** (perfis do Chrome, "Conectar canal", "Revisar antes de agendar", horário e frequência de postagem por canal).
 
-## Pipeline de produção (cada etapa grava em `data/jobs/<id>/` e pode ser retomada)
+## Pipeline de produção (`worker/pipeline.ts`, uma etapa por arquivo em `worker/steps/`)
 
-1. `research` — `claude -p` com web: entende o tema da ideia de referência (título, descrição, buscas) e define um **ângulo original**. Não copiar o roteiro de ninguém.
-2. `script` — roteiro dividido em **cenas** (`scenes.json`): texto da narração, tipo de visual (`stock_image`, `code_scene`, `text_card`, `quote`, `list`, `map`…), termos de busca de imagem, dados da cena. Inclui a chamada do produto e o CTA no ponto definido no molde. Vídeos longos: gerar em blocos (capítulos) para não estourar a saída.
-3. `voice` — edge-tts por cena → MP3 + tempos de palavra → `subtitles.json` e duração de cada cena.
-4. `visuals` — baixa imagens (com licença e autor salvos em `credits.json`) ou prepara dados das cenas em código.
-5. `render` — Remotion lê `scenes.json` + áudios e renderiza `video.mp4` 1080p30. Música de fundo com ducking. Legendas queimadas opcionais.
-6. `thumbnail` — `renderStill` do Remotion com o template de thumbnail do molde + texto curto gerado pelo Claude (2–3 opções).
-7. `metadata` — título (3 opções), descrição com capítulos (a partir dos tempos das cenas), link do produto, créditos das imagens, tags.
+Cada etapa grava em `data/jobs/<id>/` e pode ser retomada. Lista em `lib/steps.ts`.
+
+1. `research` — `claude -p` com web: entende o tema da ideia de referência e define um **ângulo original** e capítulos. Não copiar o roteiro de ninguém. (Nos estilos de história, o roteiro adapta a história de referência com outra narrativa.)
+2. `script` — roteiro dividido em **cenas** (`scenes.json`): narração, tipo de visual (`stock_image`, `code_scene`, `text_card`, `quote`, `list`, `map`…), termos de busca, dados da cena (no palitinho: cenário, ação, humor, hora do dia, look do personagem, narrador/flashback, ameaças). Tamanho das cenas pelo ritmo do molde; regras de edição e aprendidas no prompt. Chamada do produto e CTA no ponto do molde. Vídeos longos em blocos (capítulos de até ~7 min).
+3. `voice` — TTS por cena (edge-tts, Kokoro ou Piper) → `narration.wav`, `subtitles.json/.srt`, `timeline.json`. Vozes locais não dão tempo de palavra: legendas distribuídas pelo tamanho do texto.
+4. `visuals` — baixa imagens (licença e autor em `credits.json`) ou prepara as cenas em código (palitinho não usa imagens).
+5. `render` — Remotion lê `scenes.json` + áudio e renderiza `video.mp4` (1080p30; Short vertical 1080x1920). Música com ducking. Legendas queimadas opcionais (nos Shorts, legendas grandes).
+6. `thumbnail` — `renderStill` da composição `Thumbnail` (`remotion/thumbnail/`, 4 layouts: impacto, minimalista, comparação, número) com 3 opções de texto do Claude. Nos estilos animados usa quadros limpos do próprio vídeo. Shorts pulam (o Studio não aceita miniatura neles).
+7. `metadata` — 3 títulos, abertura da descrição, tags e hashtags pelo Claude; a descrição é montada pelo código (`lib/metadataCompose.ts`): produto, capítulos pelos tempos reais, créditos das imagens (cabendo em 5000 caracteres).
 8. Status → `ready` (aparece na aba Upload).
+
+**Short a partir de vídeo longo** (`worker/steps/clip.ts`): o Claude escolhe um trecho contínuo de cenas (20–58 s) que funcione sozinho; o Gênio reaproveita roteiro, áudio e imagens dessas cenas.
 
 ## Estilos visuais (Remotion, em `remotion/styles/`)
 
-Começar com 3 e deixar fácil adicionar outros:
-- `documentario` — imagens com Ken Burns (zoom/pan lento), transições suaves, legenda embaixo.
-- `keynote` — slides limpos animados: títulos, listas, números grandes, ícones.
-- `terminal` — texto sendo digitado estilo ASCII/terminal.
+Registro em `remotion/styles/index.ts` (`STYLES`) e em `VISUAL_STYLES` (`lib/templateSchema.ts`). Todos recebem a mesma estrutura de `scenes.json` e suportam Shorts (nativo vertical ou cena 16:9 encaixada com fundo desfocado).
 
-Cada estilo recebe a mesma estrutura de `scenes.json`.
+- `documentario` — imagens com Ken Burns, transições suaves, cartões e citações.
+- `keynote` — slides limpos animados: títulos, listas, números grandes.
+- `terminal` — texto sendo digitado estilo terminal/ASCII.
+- `colagem` — scrapbook: polaroides com fita, recortes de revista, post-its.
+- `pixel` — pixel art 8-bit: fotos pixeladas, HUD, caixas de diálogo de RPG.
+- `popup` — livro pop-up: página virando, ilustração levantando como recorte de papel.
+- `palitinho` — animação de boneco de palito em código, sem imagens de banco: cenários (inclui fazenda/celeiro/milharal em `farm.tsx`), ações, poses, humores, zumbis, ameaças de suspense (vulto/fantasma/lobo/corvo) e o **espantalho narrador** (narra no milharal; a história aparece em flashback).
+
+Para criar um estilo: copie um arquivo de `remotion/styles/`, registre nos dois lugares acima e gere a prévia (`scripts/make-style-previews.ts` → `public/style-previews/<id>.jpg/.mp4`). Teste com `npm run test:styles` / `renderStill`, nunca com vídeo inteiro sem necessidade.
 
 ## YouTube — upload pelo navegador (decisão do dono)
 
-O dono **não quer a API do YouTube para upload**. O Gênio abre o Google Chrome dele e posta pelo YouTube Studio, na conta certa.
+O dono **não quer a API do YouTube para upload**. O Gênio abre o Google Chrome dele e posta pelo YouTube Studio, na conta certa. Código em `lib/studio/` (Playwright roda num processo separado, `scripts/studio.ts`, uma tarefa de navegador por vez via `lib/studio/runner.ts`).
 
-**Contas/canais**
+**Contas/canais** (`lib/channels.ts`, `lib/studio/connect.ts`)
 - Cada canal tem um **perfil de navegador próprio** em `data/browser-profiles/<canal>/` (no `.gitignore`).
-- Playwright com `chromium.launchPersistentContext(profileDir, { channel: "chrome", headless: false })` → usa o Chrome instalado, com janela visível.
-- Na tela Config/Moldes: botão **"Conectar canal"** abre esse perfil em `https://studio.youtube.com`; o dono faz login à mão uma vez (senha e 2FA só ele digita, o Gênio nunca guarda senha). Depois o Gênio lê o nome e o ID do canal ativo e salva no molde.
-- Antes de cada upload, **conferir** que o canal aberto no Studio é o do molde (nome/ID). Se não for, para e avisa. Nunca postar em canal errado.
+- **"Conectar canal"** abre um Chrome **normal** (sem automação, porque o Google recusa login em navegador automatizado) nesse perfil em `https://studio.youtube.com`; o dono faz login à mão uma vez (senha e 2FA só ele digita, o Gênio nunca guarda senha) e fecha a janela. O Gênio guarda o ID e o nome do canal.
+- Upload/Painel usam `chromium.launchPersistentContext(profileDir, { channel: "chrome", headless: false })`.
+- Antes de cada upload, **conferir** que o canal aberto no Studio é o do molde (ID). Se não for, para e avisa. Nunca postar em canal errado.
 
-**Fluxo de upload (um vídeo)**
-1. Abre o perfil do canal → `studio.youtube.com` → botão Criar → Enviar vídeos → `setInputFiles(video.mp4)`.
-2. Preenche título, descrição, thumbnail (`setInputFiles`), "Não é conteúdo para crianças", tags (em "Mostrar mais"), e a pergunta de **conteúdo alterado/sintético** conforme o molde.
-3. Avança até Visibilidade → **Agendar** com a data e hora escolhidas (ou Público/Privado).
-4. Espera o upload terminar, pega o link do vídeo, grava no banco, fecha a janela.
+**Fluxo de upload (um vídeo, `lib/studio/upload.ts`)**
+1. Abre o perfil do canal → Studio → Criar → Enviar vídeos → `setInputFiles(video.mp4)`.
+2. Título, miniatura (botão "Enviar arquivo"; exige canal verificado), descrição, "Não é conteúdo para crianças", Mostrar mais → tags e **conteúdo alterado/sintético** conforme o molde.
+3. Avança até Visibilidade → **Agendar** com data e hora (ou Público/Privado/Não listado).
+4. Espera o envio terminar, pega o link, grava no banco, fecha a janela.
+
+**Fila automática de upload** (`lib/studio/queue.ts`): vídeos com status `queued_upload` são enviados um por vez, sozinhos. Cada canal tem horário e frequência (a cada N dias); a fila escolhe o próximo horário livre (≥ 1 h no futuro), dá para enfileirar todos os prontos, pausar/retomar, e reagenda depois do limite diário. A partida vem do worker, do fim de cada upload e das rotas do app.
 
 **Regras para não quebrar e não parecer robô descontrolado**
-- Seletores por texto/papel (`getByRole`, `getByText`) e não por classes CSS. Centralizar todos em `lib/studio/selectors.ts`, com suporte a Studio em português **e** inglês.
-- Um upload por vez, com pausas normais entre ações; nada de plugins "stealth", falsificação de fingerprint ou proxies.
-- Screenshot em `data/logs/upload/` a cada etapa; em qualquer erro, para, guarda o screenshot e marca o vídeo como "precisa de atenção" (não tenta de novo em loop).
-- Opção no app: **"Revisar antes de agendar"** (padrão ligado no começo): o Gênio preenche tudo e espera o dono clicar no último botão. Quando o dono confiar, ele desliga e o Gênio clica sozinho.
-- Respeitar o limite diário de uploads do próprio YouTube por canal: se o Studio mostrar aviso de limite, parar e reagendar para o dia seguinte.
+- Seletores por texto/papel (`getByRole`, `getByText`), nunca classes CSS. Todos em `lib/studio/selectors.ts`, com Studio em português **e** inglês.
+- Um upload por vez, com pausas normais; nada de plugins "stealth", falsificação de fingerprint ou proxies.
+- Screenshots (+ árvore de acessibilidade) em `data/logs/upload/` a cada etapa; em qualquer erro, para, guarda e marca o vídeo como "precisa de atenção" (sem repetir em loop).
+- **"Revisar antes de agendar"** (por canal, padrão ligado): o Gênio preenche tudo e espera o dono clicar no último botão. Desligado, ele clica sozinho.
+- Limite diário de uploads do YouTube: se o Studio avisar, o canal fica parado até o dia seguinte e a fila reagenda.
+- Campo do molde "conteúdo sintético realista" → o Gênio marca a divulgação de IA no Studio.
 
-**Painel**
-- Também pelo navegador: abrir o Analytics do Studio de cada canal 1x por dia (mesmo perfil) e ler views, inscritos, horas assistidas e receita estimada (se houver). Se ler a tela falhar, mostrar o último valor salvo.
+**Painel**: o mesmo perfil abre o Painel do canal no Studio 1x por dia (a cada ~20 h) e lê inscritos, views e horas dos últimos 28 dias e receita estimada; grava em `analytics_snapshots`.
 
-- Campo do molde "conteúdo sintético realista" → o Gênio marca a divulgação de IA no Studio quando aplicável.
+## Modo noturno (`lib/night.ts`, `worker/index.ts`, `worker/keepAwake.ts`)
+
+Botão "🌙 Produzir durante a noite" na Produção: processa a fila inteira; no limite do Pro pausa e, durante a pausa, adianta as etapas sem Claude (voz, imagens, render) de outros jobs; segunda chance para o que falhou; horário-limite opcional; impede o PC de suspender (`SetThreadExecutionState`); resumo da manhã na Produção e em `data/logs/noite/`. O upload não faz parte da noite (é a fila de upload).
+
+## Launcher (`launcher/`)
+
+`Genio.vbs` → `Genio.ps1`: liga a versão de produção do Next (recompila só quando o código muda), dá a partida no worker e abre o app numa janela própria do Chrome. `instalar-atalhos.ps1 [-Iniciar]` cria os atalhos (e, opcional, liga com o Windows). Log em `data/logs/launcher.log`.
 
 ## O que NÃO construir
 
 - Nada de navegador antidetecção, proxies, perfis falsos ou qualquer coisa para esconder que os canais são do mesmo dono.
 - Nada de guardar senhas ou códigos 2FA; o login é sempre feito pelo dono na janela do Chrome.
 - Nada de baixar vídeos de outros canais para reaproveitar.
+- Nada de clonar voz de pessoa real.
 
 ## Organização do código
 
 ```
-app/            páginas e rotas de API (Next.js)
-lib/            claude.ts, youtube.ts, db.ts, tts.ts, images.ts, outlier.ts
-worker/         index.ts (loop da fila) + steps/*.ts (uma etapa por arquivo)
-remotion/       Root.tsx, styles/, thumbnail/
-lib/studio/     automação do YouTube Studio (selectors.ts, upload.ts, analytics.ts)
-data/           genio.db, jobs/, browser-profiles/, logs/   (no .gitignore)
+app/            páginas (ideias, moldes, producao, upload, painel, config) e rotas de API (app/api/*)
+lib/            claude.ts, db.ts, schema.ts, youtube.ts, ideas.ts, outlier.ts, templates*.ts, productAuto.ts,
+                editLearning.ts, voices.ts, localVoices.ts, images.ts, music.ts, thumbnails*.ts, metadata*.ts,
+                jobs.ts, videos.ts, channels.ts, analytics.ts, night.ts, workerProcess.ts, steps.ts
+lib/studio/     automação do YouTube Studio (selectors, browser, connect, upload, queue, analytics, runner)
+worker/         index.ts (loop da fila + modo noturno), pipeline.ts, steps/*.ts, tts.py, tts_local.py, keepAwake.ts
+remotion/       Root.tsx, common.tsx (Shorts/legendas), styles/, thumbnail/
+scripts/        studio.ts (processo do navegador), previews de estilo e testes (npm run test:*)
+launcher/       atalho/ícone e script que liga tudo
+public/style-previews/   prévias (jpg + mp4) de cada estilo/preset
+data/           genio.db, jobs/, browser-profiles/, models/, cache/, logs/   (no .gitignore)
 assets/         music/, fonts/
-docs/PLANO.md   fases de construção
+docs/           PLANO.md (v1), PLANO-V2.md (melhorias), PROGRESSO.md, PENDENTE.md
 ```
 
 ## Regras de trabalho para o Claude Code
 
-- Seguir as fases de `docs/PLANO.md` na ordem. Ao terminar uma fase: rodar, testar de verdade no Windows e fazer `git commit`.
-- Testar a produção sempre primeiro com um vídeo **curto (~2 min)** antes de longos.
-- Explicar em português, de forma simples, qualquer passo que o dono precise fazer manualmente (ex.: criar projeto no Google Cloud).
+- Seguir as fases de `docs/PLANO-V2.md`. Cada fase diz o que **já existe**: leia o código citado antes e não refaça o que funciona.
+- Ao terminar uma fase: rodar, testar de verdade no Windows (`npm run typecheck`, `npm run lint`, `npm run build`, `npm run test:*`), registrar em `docs/PROGRESSO.md` e fazer `git commit`.
+- Testar a produção sempre primeiro com um vídeo **curto (~2 min)** antes de longos; para estilos/thumbnails, prefira `renderStill`. Poupe o limite do Pro.
+- Explicar em português, de forma simples, qualquer passo que o dono precise fazer manualmente (vai para `docs/PENDENTE.md`).
 - Não instalar serviço pago nem pedir cartão de crédito.

@@ -18,3 +18,7 @@
   - O upload/agendamento no YouTube **não** faz parte da noite (é feito na aba Upload, um vídeo por vez).
 - **Voz local (Kokoro/Piper):** já instalada neste PC (`pip install kokoro-onnx soundfile piper-tts`) com os modelos em `data/models/` (Kokoro: `kokoro-v1.0.onnx` + `voices-v1.0.bin` do GitHub thewh1teagle/kokoro-onnx; Piper: `pt_BR-faber-medium` e `pt_BR-cadu-medium` do Hugging Face rhasspy/piper-voices). Se apagar a pasta `data/`, baixe de novo. Nos Moldes, as vozes `kokoro:…` e `piper:…` aparecem no topo da lista; ouça a amostra antes de escolher. Elas não dão o tempo exato de cada palavra, então as legendas são distribuídas pelo tamanho do texto (ficam um pouco menos precisas que no edge-tts).
 - **Shorts:** o Studio não aceita miniatura personalizada em Shorts; o Gênio pula essa etapa neles.
+
+## V2
+
+- **Fase 0 (documentação):** nada pendente. O `CLAUDE.md` foi reescrito para o estado atual do Gênio; se algo nele não bater com o que você quer, é só ajustar a seção "Restrições do dono".
