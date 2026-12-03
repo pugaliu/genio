@@ -30,9 +30,9 @@ Antes a relevância era só por texto (`lib/images.ts`) e a thumbnail escolhia a
 
 > Execute a Fase 11: use a visão do Claude (`claude -p` lendo os arquivos de imagem, em lotes/grades para gastar pouco) para aprovar cada imagem antes do render e para escolher a melhor imagem da thumbnail. Reprovadas são trocadas automaticamente.
 
-## Fase 12 — Mais estilos + "aprender estilo" (parcial)
+## Fase 12 — Mais estilos + "aprender estilo" (feita em 03/12/2026, ver PROGRESSO)
 
-Já existem 7 estilos. Faltam:
+Agora são 11 estilos prontos (+ sticker, quadro a quadro, cartoon anos 30, aurora glass) e o estilo "aprendido" (`lib/learnedStyles.ts`, `remotion/learned.ts`, `/moldes/estilo`).
 
 > Execute a Fase 12: adicione os estilos sticker, quadro a quadro, cartoon anos 30 e aurora glass (mesma estrutura de cenas, com prévia em public/style-previews e preset de edição). Depois o "Aprender estilo": eu coloco 5 a 10 prints de um vídeo de referência numa pasta, o Claude analisa e cria um estilo novo, com prévia de 20 s para eu aprovar.
 

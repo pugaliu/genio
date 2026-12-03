@@ -34,8 +34,22 @@ export const VISUAL_STYLES = [
   { id: "pixel", label: "Pixel art", hint: "Videogame 8-bit: fotos pixeladas, HUD, caixas de diálogo de RPG." },
   { id: "popup", label: "Livro pop-up", hint: "Livro aberto: a página vira e a ilustração levanta como recorte de papel." },
   { id: "palitinho", label: "Animação de palitinho", hint: "Histórias animadas com boneco de palito desenhado em código (cenários, ações, zumbis…). Sem imagens de banco." },
+  { id: "sticker", label: "Sticker", hint: "Tudo vira adesivo: fotos com borda branca recortada, letras gordas, pílulas e estrelas coladas com ‘tapa’." },
+  { id: "quadro", label: "Quadro a quadro", hint: "Animação feita à mão a 10 quadros/s: fotos viram desenho a lápis, contornos tremem, texto escrito à mão." },
+  { id: "cartoon30", label: "Cartoon anos 30", hint: "Desenho antigo em preto e branco: película com grão e riscos, abertura em íris, cartelas art déco, tudo balançando." },
+  { id: "aurora", label: "Aurora glass", hint: "Luzes de aurora em movimento e cartões de vidro fosco; moderno e limpo (tecnologia, finanças, ciência)." },
+  { id: "aprendido", label: "Estilo aprendido", hint: "Estilo criado pelo Gênio a partir de prints de um vídeo de referência (Moldes → Aprender estilo)." },
 ] as const;
 export type VisualStyleId = (typeof VISUAL_STYLES)[number]["id"];
+/** Estilos prontos (sem o "aprendido", que depende de um estilo criado pelo dono). */
+export const BUILTIN_STYLES = VISUAL_STYLES.filter((s) => s.id !== "aprendido");
+
+/** Imagem de prévia do visual de um molde (estilo aprendido → a prévia dele). */
+export function stylePreviewImage(t: { visualStyle: string; learnedStyleId?: number | null; editStyle?: { preset: string } }): string {
+  if (t.visualStyle === "aprendido" && t.learnedStyleId) return `/api/learned-styles/${t.learnedStyleId}/preview?file=jpg`;
+  if (t.editStyle?.preset === "espantalho-narrador") return "/style-previews/espantalho.jpg";
+  return `/style-previews/${t.visualStyle === "aprendido" ? "documentario" : t.visualStyle}.jpg`;
+}
 
 export const THUMBNAIL_PRESETS = [
   { id: "impacto", label: "Impacto", hint: "Imagem forte de fundo + 2–4 palavras enormes com contorno." },
@@ -155,6 +169,38 @@ export const EDIT_PRESETS = [
     visualStyle: "palitinho",
     burnSubtitles: true,
     edit: { pace: 3, transition: "fade", zoom: "suave", textMix: "pouco", musicVolume: 0.15 },
+  },
+  {
+    id: "adesivos",
+    label: "Adesivos coloridos",
+    hint: "Fotos e títulos como adesivos colados com ‘tapa’, fundo colorido. Para curiosidades, listas, público jovem.",
+    visualStyle: "sticker",
+    burnSubtitles: true,
+    edit: { pace: 4, transition: "corte", zoom: "suave", textMix: "medio", musicVolume: 0.2 },
+  },
+  {
+    id: "desenho-a-mao",
+    label: "Desenho à mão",
+    hint: "Animação quadro a quadro em papel: lápis, rabiscos e letra de mão. Para explicações, histórias e reflexões.",
+    visualStyle: "quadro",
+    burnSubtitles: false,
+    edit: { pace: 3, transition: "corte", zoom: "nenhum", textMix: "medio", musicVolume: 0.14 },
+  },
+  {
+    id: "cartoon-antigo",
+    label: "Cartoon anos 30",
+    hint: "Preto e branco, película antiga, íris e cartelas de cinema mudo. Para história, curiosidades antigas e humor.",
+    visualStyle: "cartoon30",
+    burnSubtitles: true,
+    edit: { pace: 3, transition: "corte", zoom: "suave", textMix: "medio", musicVolume: 0.18 },
+  },
+  {
+    id: "aurora-vidro",
+    label: "Aurora glass",
+    hint: "Vidro fosco sobre luzes de aurora, números em anéis. Para tecnologia, IA, finanças e ciência.",
+    visualStyle: "aurora",
+    burnSubtitles: false,
+    edit: { pace: 3, transition: "fade", zoom: "suave", textMix: "muito", musicVolume: 0.14 },
   },
 ] as const;
 export type EditPresetId = (typeof EDIT_PRESETS)[number]["id"];
@@ -278,6 +324,8 @@ export const TemplateInputSchema = z.object({
   voiceId: z.string().trim().min(3, "Escolha uma voz.").max(100),
   voiceRate: rate,
   visualStyle: z.enum(VISUAL_STYLES.map((s) => s.id) as [VisualStyleId, ...VisualStyleId[]]),
+  /** estilo aprendido usado quando visualStyle = "aprendido" (Fase 12) */
+  learnedStyleId: z.number().int().positive().nullable().default(null),
   scriptRules: ScriptRulesSchema,
   thumbnailStyle: ThumbnailStyleSchema,
   editStyle: EditStyleSchema.default(defaultEditStyle),
@@ -309,6 +357,7 @@ export function emptyTemplate(): TemplateInput {
     voiceId: "pt-BR-AntonioNeural",
     voiceRate: "+0%",
     visualStyle: "documentario",
+    learnedStyleId: null,
     scriptRules: {
       hook: "",
       structure: "",

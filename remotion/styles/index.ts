@@ -2,20 +2,25 @@
 // mude o visual e adicione aqui (e em VISUAL_STYLES, em lib/templateSchema.ts).
 import type React from "react";
 import type { Caption, RenderScene, StyleId, VideoProps } from "../types";
+import { aprendido } from "./aprendido";
+import { aurora } from "./aurora";
+import { cartoon30 } from "./cartoon30";
 import { colagem } from "./colagem";
 import { documentario } from "./documentario";
 import { keynote } from "./keynote";
 import { palitinho } from "./palitinho";
 import { pixel } from "./pixel";
 import { popup } from "./popup";
+import { quadro } from "./quadro";
+import { sticker } from "./sticker";
 import { terminal } from "./terminal";
 
 export type StyleDef = {
   background: string;
   /** Desenha uma cena (recebe frames locais: 0 = início da cena). */
   Scene: React.FC<{ scene: RenderScene; video: VideoProps }>;
-  /** Legendas queimadas (opcional no molde). */
-  Captions: React.FC<{ captions: Caption[] }>;
+  /** Legendas queimadas (opcional no molde). `video` = as props (o estilo aprendido lê a receita dali). */
+  Captions: React.FC<{ captions: Caption[]; video?: VideoProps }>;
   /** Deslocamento lateral na transição (0 = só fade). */
   slide?: number;
   /** Desenha direto na tela vertical (Shorts). Se não, a cena 16:9 é encaixada no meio com fundo desfocado. */
@@ -27,4 +32,4 @@ export type StyleDef = {
   shortCaptionY?: number;
 };
 
-export const STYLES: Record<StyleId, StyleDef> = { documentario, keynote, terminal, colagem, pixel, popup, palitinho };
+export const STYLES: Record<StyleId, StyleDef> = { documentario, keynote, terminal, colagem, pixel, popup, palitinho, sticker, quadro, cartoon30, aurora, aprendido };

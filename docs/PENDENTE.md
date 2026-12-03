@@ -55,3 +55,15 @@
   - Vídeos que já estavam prontos não têm nota; no cartão, **🔍 Avaliar de novo** dá a nota (1 chamada, não muda o vídeo). O mesmo botão serve depois de você editar cenas.
   - Um vídeo abaixo do corte continua aparecendo como pronto (com o aviso ⚠️ no cartão); ele **não** é bloqueado na fila de upload. Se preferir que fique fora da fila automática, me diga.
 
+- **Fase 12 (mais estilos + aprender estilo):** nada obrigatório. Para poupar tempo e limite, não produzi vídeo de teste e não fiz chamada real ao Claude (só testes automáticos com o "Claude" simulado e imagens estáticas, conferidas a olho). Quando puder:
+  - **Estilos novos:** em **Moldes → (um molde) → Estilo de edição** aparecem 4 cartões novos: **Adesivos coloridos** (sticker), **Desenho à mão** (quadro a quadro), **Cartoon anos 30** e **Aurora glass**. Passe o mouse para ver a prévia. Produza um vídeo **curto (~2 min)** com cada um que te interessar e confira no player.
+  - **Aprender estilo:** em **Moldes → 🎓 Aprender estilo**:
+    1. Abra um vídeo de que você gosta e tire **5 a 10 prints** (tecla `Win + Shift + S`) de momentos diferentes: abertura, foto, texto na tela, lista, legenda.
+    2. Crie uma pasta dentro de `C:\Users\pugaliu\Documents\genio\data\aprender-estilo\` (ex.: `meu-estilo`) e salve os prints lá — ou, na tela, use "…ou escolha os arquivos".
+    3. Escolha a pasta, dê um nome (opcional), escreva o que gostou no vídeo e clique em **🎓 Aprender estilo**. Gasta **1 chamada** do seu limite (~1 min).
+    4. A **prévia de 20 s** começa sozinha (leva 1–3 min no seu PC, sem gastar limite; "🎞️ Gerar prévia de novo" refaz, e dá para marcar "como Short"). Se gostar, **✅ Aprovar**; se não, **🎨 Ajustar à mão** (grátis) ou escreva o que mudar em **✏️ Ajustar** (1 chamada) e gere a prévia de novo.
+    5. Depois de aprovado, o estilo aparece no **Estilo de edição** de todos os moldes. Escolha-o num molde e produza um vídeo curto para conferir.
+  - A prévia de 20 s ainda **não foi renderizada como vídeo** aqui (só a imagem dela); se der erro ao gerar, a mensagem aparece no cartão do estilo — me mande.
+  - O estilo aprendido é uma **receita** (cores, fontes, molduras, texturas, animações) montada com as peças que o Gênio sabe desenhar. Ele imita o **jeito** do vídeo, não copia logotipos, personagens nem desenhos próprios; o que não deu para imitar aparece na nota do estilo.
+  - Para testar o aprender com o Claude de verdade sem a tela: `npm run test:learn-style -- --live` (1 chamada).
+

@@ -3,8 +3,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
+import { learnedScriptHint } from "../../remotion/learned";
 import { runClaude } from "../../lib/claude";
 import { updateJob } from "../../lib/jobs";
+import { learnedInfoForJob } from "../../lib/learnedStyles";
 import {
   STICK_ACTIONS,
   STICK_MOODS,
@@ -140,7 +142,19 @@ function editStyleLines(e: EditStyle, story: boolean): string[] {
   ];
 }
 
-function styleGuidance(style: string): string {
+export function styleGuidance(style: string, ctx?: StepContext): string {
+  if (style === "aprendido" && ctx) {
+    const info = learnedInfoForJob(ctx.dir, ctx.template.learnedStyleId);
+    return learnedScriptHint(info.spec, info.name, info.description);
+  }
+  if (style === "sticker")
+    return "Estilo visual: adesivos (fotos recortadas como adesivo, títulos em letras gordas, listas em pílulas, números dentro de uma estrela). Use stock_image em ~55% das cenas; text_card curtos e de impacto (2–6 palavras), list e stat com frequência.";
+  if (style === "quadro")
+    return "Estilo visual: animação quadro a quadro desenhada à mão (fotos viram desenho a lápis, texto escrito à mão, ✓ riscado nas listas). Use stock_image em ~50% das cenas; text_card, list e quote com frases curtas (escritas à mão ficam melhores curtas).";
+  if (style === "cartoon30")
+    return "Estilo visual: desenho animado dos anos 30 em preto e branco (película antiga, cartelas de cinema mudo). Use stock_image em ~55% das cenas (fotos ficam P&B); text_card, quote e list viram cartelas art déco — títulos curtos e expressivos.";
+  if (style === "aurora")
+    return "Estilo visual: aurora glass (cartões de vidro fosco sobre luzes de aurora, números em anéis). Use stock_image em ~45% das cenas; stat (números com % rendem bem no anel), list e text_card limpos e objetivos.";
   if (style === "palitinho")
     return [
       "Estilo visual: ANIMAÇÃO DE PALITINHO desenhada em código. TODAS as cenas são type \"stick\" e têm o campo stick:",
@@ -268,7 +282,7 @@ export async function script(ctx: StepContext) {
         : "- Não copie roteiros de outros canais. Tom humano, curioso, com transições entre as ideias.",
       "",
       "## Visual de cada cena",
-      styleGuidance(ctx.style),
+      styleGuidance(ctx.style, ctx),
       ...(story
         ? []
         : [

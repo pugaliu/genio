@@ -35,6 +35,7 @@ type Row = {
   voice_id: string | null;
   voice_rate: string;
   visual_style: string;
+  learned_style_id: number | null;
   script_rules: string | null;
   thumbnail_style: string | null;
   edit_style: string | null;
@@ -83,6 +84,7 @@ function fromRow(r: Row): Template {
     voiceId: r.voice_id ?? base.voiceId,
     voiceRate: r.voice_rate,
     visualStyle: (VISUAL_STYLES.some((s) => s.id === r.visual_style) ? r.visual_style : "documentario") as VisualStyleId,
+    learnedStyleId: r.learned_style_id ?? null,
     scriptRules: { ...base.scriptRules, ...rules },
     thumbnailStyle: { preset, notes: thumb.notes ?? "" },
     editStyle: (() => {
@@ -123,6 +125,7 @@ function toParams(t: TemplateInput) {
     voice_id: t.voiceId,
     voice_rate: t.voiceRate,
     visual_style: t.visualStyle,
+    learned_style_id: t.visualStyle === "aprendido" ? t.learnedStyleId : null,
     script_rules: JSON.stringify(t.scriptRules),
     thumbnail_style: JSON.stringify(t.thumbnailStyle),
     edit_style: JSON.stringify(t.editStyle),

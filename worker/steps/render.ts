@@ -15,6 +15,7 @@ import { updateVideo } from "../../lib/videos";
 import type { Caption, RenderScene, ScenesFile, VideoProps } from "../../remotion/types";
 import { regroupCaptions } from "../../remotion/captions/style";
 import { buildSfxTrack, sfxCues } from "../../lib/sfx";
+import { learnedSpecForJob } from "../../lib/learnedStyles";
 import { exists, readJson, writeJson, type StepContext } from "../context";
 import type { Timeline } from "./voice";
 import type { VisualsFile } from "./visuals";
@@ -69,6 +70,8 @@ export function buildProps(ctx: StepContext, baseUrl: string): VideoProps {
     // estilo de legenda do molde (Fase 29): só entra nas props se não for o do estilo visual — assim jobs antigos
     // continuam com o mesmo hash dos pedaços e o mesmo visual
     ...(styled ? { captionStyle: cs } : {}),
+    // estilo aprendido (Fase 12): a receita vai junto (cópia guardada no job na 1ª vez)
+    ...(ctx.style === "aprendido" ? { custom: learnedSpecForJob(ctx.dir, ctx.template.learnedStyleId) } : {}),
     scenes,
     captions: styled ? regroupCaptions(captions, cs.wordsPerLine) : captions,
   };

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { btn, btnGhost, input } from "@/app/moldes/_components/ui";
 import type { Job, JobLog, WorkerInfo } from "@/lib/jobs";
 import { STEP_LABELS, STEPS, type StepId } from "@/lib/steps";
-import { VISUAL_STYLES } from "@/lib/templateSchema";
+import { BUILTIN_STYLES, VISUAL_STYLES } from "@/lib/templateSchema";
 import { NightPanel } from "./NightPanel";
 import { ChooseTemplate, RateEdit } from "./JobPanels";
 
@@ -220,7 +220,7 @@ function NewJobForm({ templates, onCreated }: { templates: TemplateOpt[]; onCrea
           Estilo
           <select className={`${input} w-44`} value={style} onChange={(e) => setStyle(e.target.value)}>
             <option value="">{tpl ? `do molde (${VISUAL_STYLES.find((s) => s.id === tpl.visualStyle)?.label})` : "do molde"}</option>
-            {VISUAL_STYLES.map((s) => (
+            {BUILTIN_STYLES.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.label}
               </option>

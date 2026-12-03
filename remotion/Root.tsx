@@ -9,6 +9,7 @@ import { CaptionPreview, StyledCaptions, type CaptionPreviewProps } from "./capt
 import { SAMPLE_DURATION, presetStyle } from "./captions/style";
 import { FADE_FRAMES, type VideoProps } from "./types";
 import { paceProfile, scenePace } from "./pace";
+import { learnedFontCss } from "./learned";
 
 loadBaloo("normal", { weights: ["800"], subsets: ["latin", "latin-ext"] });
 
@@ -25,7 +26,7 @@ export const Video: React.FC<VideoProps> = (props) => {
   const profiles = props.scenes.map((s) => paceProfile(scenePace(s, base)));
   const fadeOf = (i: number) => (transition === "corte" ? 0 : profiles[i].level === 3 ? FADE_FRAMES : profiles[i].fadeFrames);
   return (
-    <AbsoluteFill style={{ background: style.background }}>
+    <AbsoluteFill style={{ background: props.custom?.palette.background ?? style.background }}>
       {props.scenes.map((s, i) => (
         <Sequence
           key={s.id}
@@ -49,9 +50,14 @@ export const Video: React.FC<VideoProps> = (props) => {
       {props.captionStyle && props.captionStyle.preset !== "estilo" ? (
         (short || props.burnSubtitles) && <StyledCaptions captions={props.captions} style={props.captionStyle} />
       ) : short ? (
-        <ShortCaptions captions={props.captions} font={style.shortFont} accent={style.accent} y={style.shortCaptionY} />
+        <ShortCaptions
+          captions={props.captions}
+          font={props.custom ? learnedFontCss(props.custom.headingFont) : style.shortFont}
+          accent={props.custom?.palette.accent ?? style.accent}
+          y={style.shortCaptionY}
+        />
       ) : (
-        props.burnSubtitles && <style.Captions captions={props.captions} />
+        props.burnSubtitles && <style.Captions captions={props.captions} video={props} />
       )}
     </AbsoluteFill>
   );

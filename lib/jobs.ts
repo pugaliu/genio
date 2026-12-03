@@ -5,7 +5,8 @@ import path from "node:path";
 import { getDb } from "./db";
 import { JOBS_DIR } from "./paths";
 import { getSetting, setSetting, SETTING_KEYS } from "./settings";
-import { getTemplate, VISUAL_STYLES, type VisualStyleId } from "./templates";
+import { getTemplate, type VisualStyleId } from "./templates";
+import { BUILTIN_STYLES } from "./templateSchema";
 
 import { STEP_LABELS, STEPS, type StepId } from "./steps";
 import type { VideoFormat } from "../remotion/types";
@@ -159,7 +160,8 @@ export function createJob(input: CreateJobInput): Job {
   }
   if (format === "short" && input.targetMinutes != null && (input.targetMinutes < 0.25 || input.targetMinutes > 3))
     throw new Error("Shorts: entre 15 segundos e 3 minutos.");
-  if (input.visualStyle && !VISUAL_STYLES.some((s) => s.id === input.visualStyle)) throw new Error("Estilo visual inválido.");
+  if (input.visualStyle && !BUILTIN_STYLES.some((s) => s.id === input.visualStyle))
+    throw new Error("Estilo visual inválido (o estilo aprendido vem do molde: escolha-o em Moldes → Estilo de edição).");
   const db = getDb();
   const r = db
     .prepare(
@@ -371,7 +373,8 @@ export function configureJob(
   if (!job) throw new Error("Job não encontrado.");
   if (job.stepsDone.length || job.status === "running") throw new Error("Esse vídeo já começou a ser produzido; para mudar o molde, crie outro.");
   if (!getTemplate(p.templateId)) throw new Error("Molde não encontrado.");
-  if (p.visualStyle && !VISUAL_STYLES.some((s) => s.id === p.visualStyle)) throw new Error("Estilo visual inválido.");
+  if (p.visualStyle && !BUILTIN_STYLES.some((s) => s.id === p.visualStyle))
+    throw new Error("Estilo visual inválido (o estilo aprendido vem do molde: escolha-o em Moldes → Estilo de edição).");
   if (p.format === "short" && p.targetMinutes != null && (p.targetMinutes < 0.25 || p.targetMinutes > 3)) throw new Error("Shorts: entre 15 segundos e 3 minutos.");
   if (p.format === "long" && p.targetMinutes != null && (p.targetMinutes < 1 || p.targetMinutes > 60)) throw new Error("Vídeo longo: de 1 a 60 minutos.");
   getDb()

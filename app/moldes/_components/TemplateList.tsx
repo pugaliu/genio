@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { LANGUAGES, VISUAL_STYLES, type ChannelOption, type Template } from "@/lib/templateSchema";
+import { LANGUAGES, stylePreviewImage, VISUAL_STYLES, type ChannelOption, type Template } from "@/lib/templateSchema";
 import { btn, btnGhost } from "./ui";
 
 export function TemplateList() {
@@ -30,6 +30,9 @@ export function TemplateList() {
         <Link href="/moldes/produto" className={btnGhost}>
           🛍 Novo molde de produto
         </Link>
+        <Link href="/moldes/estilo" className={btnGhost}>
+          🎓 Aprender estilo
+        </Link>
       </div>
 
       {error && <p className="text-sm text-red-600">❌ {error}</p>}
@@ -49,7 +52,7 @@ export function TemplateList() {
                 className="card block h-full overflow-hidden card-hover"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/style-previews/${t.editStyle.preset === "espantalho-narrador" ? "espantalho" : t.visualStyle}.jpg`} alt="" className="aspect-[16/7] w-full object-cover" />
+                <img src={stylePreviewImage(t)} alt="" className="aspect-[16/7] w-full object-cover" />
                 <div className="p-4">
                 <div className="flex items-start justify-between gap-2">
                   <h3 className="font-semibold">{t.name}</h3>
@@ -62,7 +65,7 @@ export function TemplateList() {
                   <div>🌐 {LANGUAGES.find((l) => l.code === t.language)?.label ?? t.language} · ⏱️ {t.targetMinutes} min</div>
                   <div>
                     🎙️ {t.voiceId.replace(/^[a-z]{2}-[A-Z]{2}-/, "").replace(/Neural$/, "")} ({t.voiceRate}) · 🎬{" "}
-                    {VISUAL_STYLES.find((s) => s.id === t.visualStyle)?.label} · ⚡ ritmo {t.editStyle.pace}/5
+                    {t.visualStyle === "aprendido" ? "🎓 estilo aprendido" : VISUAL_STYLES.find((s) => s.id === t.visualStyle)?.label} · ⚡ ritmo {t.editStyle.pace}/5
                   </div>
                   <div>📺 {channelName(t.channelId) ?? "sem canal ligado"}</div>
                   {t.productName && <div>🛒 {t.productName}</div>}

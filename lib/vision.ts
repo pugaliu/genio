@@ -34,9 +34,16 @@ const safeLabel = (s: string) => s.replace(/[^0-9A-Za-z-]/g, "").slice(0, 8) || 
  * Monta uma grade JPG com até 12 imagens (4x3), cada uma com o rótulo no canto superior esquerdo.
  * Imagens são encaixadas sem cortar (barras escuras quando a proporção é diferente).
  */
-export async function makeContactSheet(items: SheetItem[], out: string, signal?: AbortSignal): Promise<void> {
+export type SheetLayout = { cols: number; cellW: number; cellH: number; max: number };
+const DEFAULT_LAYOUT: SheetLayout = { cols: SHEET_COLS, cellW: CELL_W, cellH: CELL_H, max: SHEET_SIZE };
+/** Grade com células grandes (2 colunas de 760x428) para quando o detalhe importa (ex.: prints de estilo). */
+export const BIG_LAYOUT: SheetLayout = { cols: 2, cellW: 760, cellH: 428, max: 6 };
+
+export async function makeContactSheet(items: SheetItem[], out: string, signal?: AbortSignal, layout: SheetLayout = DEFAULT_LAYOUT): Promise<void> {
+  const { cols: COLS, cellW: CELL_W, cellH: CELL_H } = layout;
+  const SHEET_COLS = COLS;
   if (!items.length) throw new Error("Grade sem imagens.");
-  if (items.length > SHEET_SIZE) throw new Error(`No máximo ${SHEET_SIZE} imagens por grade.`);
+  if (items.length > layout.max) throw new Error(`No máximo ${layout.max} imagens por grade.`);
   const font = labelFont();
   const cols = Math.min(SHEET_COLS, items.length);
   const rows = Math.ceil(items.length / SHEET_COLS);
@@ -73,12 +80,13 @@ export async function makeSheets<T extends SheetItem>(
   dir: string,
   prefix: string,
   signal?: AbortSignal,
+  layout: SheetLayout = DEFAULT_LAYOUT,
 ): Promise<{ file: string; items: T[] }[]> {
   const out: { file: string; items: T[] }[] = [];
-  for (let i = 0; i < items.length; i += SHEET_SIZE) {
-    const chunk = items.slice(i, i + SHEET_SIZE);
+  for (let i = 0; i < items.length; i += layout.max) {
+    const chunk = items.slice(i, i + layout.max);
     const file = path.join(dir, `${prefix}-${out.length + 1}.jpg`);
-    await makeContactSheet(chunk, file, signal);
+    await makeContactSheet(chunk, file, signal, layout);
     out.push({ file, items: chunk });
   }
   return out;

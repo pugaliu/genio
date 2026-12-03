@@ -1,0 +1,131 @@
+// Cenas de demonstração dos estilos (só Node): usadas pelas prévias da aba Moldes (scripts/make-style-previews.ts)
+// e pela prévia de 20 s de um estilo aprendido (lib/learnedStyles.ts). Duas imagens livres (Wikimedia/Openverse,
+// pelo buscador do próprio Gênio) ficam em cache em data/cache/style-preview-src/.
+import fs from "node:fs";
+import path from "node:path";
+import { download, searchImages } from "./images";
+import { DATA_DIR } from "./paths";
+import { ffmpeg } from "./proc";
+import type { RenderScene, StickScene, StyleId, VideoProps } from "../remotion/types";
+import type { LearnedStyleSpec } from "../remotion/learned";
+
+export const PREVIEW_SRC = path.join(DATA_DIR, "cache", "style-preview-src");
+export const PREVIEW_FPS = 30;
+
+async function ensureImage(name: string, query: string, log: (m: string) => void) {
+  const jpg = path.join(PREVIEW_SRC, `${name}.jpg`);
+  const blur = path.join(PREVIEW_SRC, `${name}-blur.jpg`);
+  if (fs.existsSync(jpg) && fs.existsSync(blur)) return;
+  const cands = await searchImages(query, log);
+  for (const c of cands.slice(0, 6)) {
+    const tmp = path.join(PREVIEW_SRC, `${name}.bin`);
+    try {
+      await download(c.url, tmp);
+      await ffmpeg(["-i", tmp, "-frames:v", "1", "-vf", "scale='min(1920,iw)':-2,format=yuvj420p", "-q:v", "3", jpg]);
+      await ffmpeg(["-i", jpg, "-frames:v", "1", "-vf", "scale=960:-2,boxblur=24:3,eq=brightness=-0.08", "-q:v", "5", blur]);
+      log(`imagem ${name}: ${c.title} (${c.license}, ${c.author})`);
+      return;
+    } catch {
+      /* tenta a próxima */
+    } finally {
+      fs.rmSync(tmp, { force: true });
+    }
+  }
+  throw new Error(`Não achei imagem para “${query}”.`);
+}
+
+/** Baixa (uma vez) as 2 imagens das prévias. Devolve false se não deu (sem internet): a prévia sai só com texto. */
+export async function ensurePreviewImages(log: (m: string) => void = () => {}): Promise<boolean> {
+  fs.mkdirSync(PREVIEW_SRC, { recursive: true });
+  try {
+    await ensureImage("img1", "oil painting landscape", log);
+    await ensureImage("img2", "colorful pigments", log);
+    return true;
+  } catch (e) {
+    log(`Sem imagens de exemplo (${(e as Error).message}); a prévia sai só com texto.`);
+    return fs.existsSync(path.join(PREVIEW_SRC, "img1.jpg"));
+  }
+}
+
+function scene(i: number, frames: number, visual: RenderScene["visual"], narration: string, img: string | null, base: string, chapter = 0): RenderScene {
+  const titles = ["O segredo das cores", "Pigmentos que valiam ouro"];
+  return {
+    index: i,
+    id: `p${i}`,
+    chapterIndex: chapter,
+    chapterTitle: titles[chapter] ?? titles[0],
+    isChapterStart: false,
+    startFrame: i * frames,
+    durationInFrames: frames,
+    speechFrames: frames - 8,
+    narration,
+    visual,
+    imageUrl: img && base ? `${base}/${img}.jpg` : null,
+    blurUrl: img && base ? `${base}/${img}-blur.jpg` : null,
+  };
+}
+
+function finish(style: StyleId, scenes: RenderScene[], frames: number, extra: Partial<VideoProps> = {}): VideoProps {
+  scenes.forEach((s, i) => (s.isChapterStart = i === 0 || scenes[i - 1].chapterIndex !== s.chapterIndex));
+  const captions = scenes.map((s) => ({ start: (s.startFrame + 6) / PREVIEW_FPS, end: (s.startFrame + frames - 4) / PREVIEW_FPS, text: s.narration }));
+  return {
+    style,
+    fps: PREVIEW_FPS,
+    width: 1920,
+    height: 1080,
+    totalFrames: scenes.length * frames,
+    title: "Prévia",
+    burnSubtitles: true,
+    scenes,
+    captions,
+    edit: { transition: "fade", zoom: "suave" },
+    ...extra,
+  };
+}
+
+/** Prévia curta (4 cenas de ~2,2 s) de um estilo da aba Moldes. `name` pode ser "espantalho" (palitinho com narrador). */
+export function demoProps(name: string, base: string, frames = 66): VideoProps {
+  const style: StyleId = name === "espantalho" ? "palitinho" : (name as StyleId);
+  if (name === "espantalho" || style === "palitinho") {
+    const st: [StickScene, string][] =
+      name === "espantalho"
+        ? [
+            [{ setting: "milharal", action: "parado", time: "noite", zombies: 0, props: [], mood: "tenso", narrator: true }, "Eu vi tudo daqui do milharal."],
+            [{ setting: "fazenda", action: "andar", time: "entardecer", zombies: 1, threat: "vulto", look: "chapeu", props: ["lanterna"], mood: "tenso", flashback: true, label: "1987", clock: "18:40" }, "O velho Tonico voltava pra casa…"],
+            [{ setting: "celeiro", action: "esconder", time: "noite", zombies: 1, threat: "fantasma", look: "menina", props: [], mood: "panico", flashback: true, clock: "23:10" }, "…e a menina se escondeu no celeiro."],
+            [{ setting: "milharal", action: "parado", time: "noite", zombies: 0, props: [], mood: "tenso", narrator: true }, "Mas ninguém acreditou em mim."],
+          ]
+        : [
+            [{ setting: "rua", action: "assustado", time: "manha", zombies: 3, props: ["mochila"], mood: "panico", say: "Ah, não!", clock: "07:15" }, "A rua estava cheia deles."],
+            [{ setting: "cidade", action: "fugir", time: "tarde", zombies: 3, props: ["mochila", "taco"], mood: "panico", clock: "14:20" }, "Ele correu como nunca."],
+            [{ setting: "rua", action: "lutar", time: "entardecer", zombies: 2, props: ["taco"], mood: "tenso", clock: "18:10" }, "E teve que lutar."],
+            [{ setting: "telhado", action: "comemorar", time: "noite", zombies: 0, props: ["lanterna"], mood: "triunfo", say: "Sobrevivi!", clock: "23:59" }, "Sobreviveu ao primeiro dia."],
+          ];
+    return finish("palitinho", st.map(([stick, n], i) => scene(i, frames, { type: "stick", searchTerms: [], stick }, n, null, base)), frames);
+  }
+  const scenes = [
+    scene(0, frames, { type: "stock_image", searchTerms: [], heading: "O segredo das cores" }, "Por séculos, pintores guardaram um segredo.", "img1", base),
+    scene(1, frames, { type: "list", searchTerms: [], heading: "Três pigmentos raros", items: ["Ultramarino", "Carmim", "Amarelo indiano"] }, "Três pigmentos valiam fortunas.", "img2", base),
+    scene(2, frames, { type: "stat", searchTerms: [], statValue: "97%", statLabel: "das tintas vinham de plantas e pedras" }, "Quase tudo vinha da natureza.", "img1", base),
+    scene(3, frames, { type: "quote", searchTerms: [], quoteText: "A cor é o lugar onde o cérebro e o universo se encontram.", quoteAuthor: "Paul Klee" }, "E a cor virou arte.", "img2", base),
+  ];
+  return finish(style, scenes, frames);
+}
+
+/** Prévia de 20 s (8 cenas de 2,5 s, todos os tipos de cena) de um estilo aprendido. */
+export function learnedDemoProps(spec: LearnedStyleSpec, base: string, opts: { vertical?: boolean } = {}): VideoProps {
+  const F = 75;
+  const scenes = [
+    scene(0, F, { type: "stock_image", searchTerms: [], heading: "O segredo das cores" }, "Por séculos, pintores guardaram um segredo.", "img1", base),
+    scene(1, F, { type: "text_card", searchTerms: [], heading: "Ninguém contava como era feito" }, "E ninguém contava como era feito.", null, base),
+    scene(2, F, { type: "list", searchTerms: [], heading: "Três pigmentos raros", items: ["Ultramarino", "Carmim", "Amarelo indiano"] }, "Três pigmentos valiam fortunas.", "img2", base),
+    scene(3, F, { type: "stat", searchTerms: [], statValue: "97%", statLabel: "das tintas vinham de plantas e pedras" }, "Quase tudo vinha da natureza.", "img1", base),
+    scene(4, F, { type: "stock_image", searchTerms: [], heading: "Pedras moídas à mão" }, "O azul mais caro vinha de uma pedra.", "img2", base, 1),
+    scene(5, F, { type: "map", searchTerms: [], place: "Afeganistão", heading: "Afeganistão" }, "Ela só existia nas montanhas do Afeganistão.", "img1", base, 1),
+    scene(6, F, { type: "quote", searchTerms: [], quoteText: "A cor é o lugar onde o cérebro e o universo se encontram.", quoteAuthor: "Paul Klee" }, "E a cor virou arte.", null, base, 1),
+    scene(7, F, { type: "stock_image", searchTerms: [], heading: "E hoje?" }, "Hoje, qualquer um compra esse azul.", "img2", base, 1),
+  ];
+  const props = finish("aprendido", scenes, F, { custom: spec, edit: { transition: "fade", zoom: "suave" } });
+  if (opts.vertical) return { ...props, format: "short", width: 1080, height: 1920 };
+  return props;
+}

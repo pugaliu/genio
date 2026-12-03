@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
   EDIT_PRESETS,
@@ -12,6 +13,41 @@ import {
   type TemplateInput,
 } from "@/lib/templateSchema";
 import { Field, input, Section } from "./ui";
+
+/** Estilo aprendido aprovado (Fase 12), como vem de /api/learned-styles?approved=1. */
+type Learned = { id: number; name: string; description: string; edit: { pace: number; transition: string; zoom: string; textMix: string }; preview: { status: string } };
+
+function LearnedCard({ s, selected, onPick }: { s: Learned; selected: boolean; onPick: () => void }) {
+  const [hover, setHover] = useState(false);
+  const ready = s.preview.status === "ready";
+  const play = ready && (hover || selected);
+  return (
+    <button
+      type="button"
+      onClick={onPick}
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+      className={`group overflow-hidden rounded-xl border text-left transition ${selected ? "border-accent ring-2 ring-accent/40" : "border-line hover:border-accent"}`}
+    >
+      <div className="relative aspect-video bg-black">
+        {play ? (
+          <video src={`/api/learned-styles/${s.id}/preview?file=mp4`} autoPlay muted loop playsInline className="h-full w-full object-cover" />
+        ) : ready ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={`/api/learned-styles/${s.id}/preview?file=jpg`} alt="" className="h-full w-full object-cover" />
+        ) : (
+          <div className="flex h-full items-center justify-center text-xs text-white/70">sem prévia</div>
+        )}
+        {selected && <span className="badge badge-info absolute left-2 top-2 bg-white/90 dark:bg-black/70">✓ escolhido</span>}
+        <span className="absolute bottom-2 left-2 rounded-full bg-black/60 px-2 py-0.5 text-[10px] text-white">🎓 aprendido</span>
+      </div>
+      <div className="p-3">
+        <p className="text-sm font-semibold">{s.name}</p>
+        <p className="mt-0.5 line-clamp-2 text-xs text-muted">{s.description}</p>
+      </div>
+    </button>
+  );
+}
 
 type Feedback = { id: number; jobTitle: string | null; rating: 1 | -1; comment: string | null; applied: boolean; source?: "owner" | "auto"; createdAt: string };
 
@@ -83,12 +119,36 @@ export function EditStyleSection({
       .catch(() => {});
   }, [templateId]);
 
+  const [learned, setLearned] = useState<Learned[]>([]);
+  useEffect(() => {
+    fetch("/api/learned-styles?approved=1", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => setLearned(d.styles ?? []))
+      .catch(() => {});
+  }, []);
+  const pickLearned = (s: Learned) =>
+    setT((prev) => ({
+      ...prev,
+      visualStyle: "aprendido",
+      learnedStyleId: s.id,
+      editStyle: { ...prev.editStyle, preset: `aprendido:${s.id}`, ...(s.edit as Partial<EditStyle>) },
+    }));
+  const visualValue = t.visualStyle === "aprendido" ? `aprendido:${t.learnedStyleId ?? ""}` : t.visualStyle;
+  const onVisual = (v: string) => {
+    if (v.startsWith("aprendido:")) {
+      const s = learned.find((x) => x.id === Number(v.slice(10)));
+      if (s) setT((p) => ({ ...p, visualStyle: "aprendido", learnedStyleId: s.id }));
+    } else setT((p) => ({ ...p, visualStyle: v as TemplateInput["visualStyle"], learnedStyleId: null }));
+  };
+  const currentLearned = t.visualStyle === "aprendido" ? learned.find((x) => x.id === t.learnedStyleId) : undefined;
+
   const setE = (patch: Partial<EditStyle>) => setT((p) => ({ ...p, editStyle: { ...p.editStyle, ...patch } }));
   const pick = (id: string) => {
     const p = EDIT_PRESETS.find((x) => x.id === id)!;
     setT((prev) => ({
       ...prev,
       visualStyle: p.visualStyle,
+      learnedStyleId: null,
       burnSubtitles: p.burnSubtitles,
       editStyle: { ...prev.editStyle, preset: p.id, ...p.edit },
     }));
@@ -108,16 +168,42 @@ export function EditStyleSection({
         {EDIT_PRESETS.map((p) => (
           <PresetCard key={p.id} p={p} selected={e.preset === p.id} onPick={() => pick(p.id)} />
         ))}
+        {learned.map((s) => (
+          <LearnedCard key={`l${s.id}`} s={s} selected={t.visualStyle === "aprendido" && t.learnedStyleId === s.id} onPick={() => pickLearned(s)} />
+        ))}
       </div>
+      <p className="mt-2 text-xs text-muted">
+        Quer o estilo de outro vídeo? <Link href="/moldes/estilo" className="underline">🎓 Aprender estilo</Link>: coloque 5 a 10 prints numa pasta e o Gênio cria um estilo novo, com prévia
+        para você aprovar.
+      </p>
 
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
-        <Field label="Visual" hint={VISUAL_STYLES.find((s) => s.id === t.visualStyle)?.hint}>
-          <select className={input} value={t.visualStyle} onChange={(ev) => setT((p) => ({ ...p, visualStyle: ev.target.value as TemplateInput["visualStyle"] }))}>
-            {VISUAL_STYLES.map((s) => (
+        <Field
+          label="Visual"
+          hint={
+            t.visualStyle === "aprendido"
+              ? currentLearned
+                ? `Estilo aprendido: ${currentLearned.description}`
+                : "Escolha um estilo aprendido aprovado (o que estava aqui foi apagado ou ainda não foi aprovado)."
+              : VISUAL_STYLES.find((s) => s.id === t.visualStyle)?.hint
+          }
+        >
+          <select className={input} value={visualValue} onChange={(ev) => onVisual(ev.target.value)}>
+            {VISUAL_STYLES.filter((s) => s.id !== "aprendido").map((s) => (
               <option key={s.id} value={s.id}>
                 {s.label}
               </option>
             ))}
+            {(learned.length > 0 || t.visualStyle === "aprendido") && (
+              <optgroup label="Estilos aprendidos">
+                {learned.map((s) => (
+                  <option key={s.id} value={`aprendido:${s.id}`}>
+                    🎓 {s.name}
+                  </option>
+                ))}
+                {t.visualStyle === "aprendido" && !currentLearned && <option value={visualValue}>🎓 (estilo não encontrado)</option>}
+              </optgroup>
+            )}
           </select>
         </Field>
         <Field

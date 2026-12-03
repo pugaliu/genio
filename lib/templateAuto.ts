@@ -5,7 +5,7 @@ import { runClaude } from "./claude";
 import {
   LANGUAGES,
   THUMBNAIL_PRESETS,
-  VISUAL_STYLES,
+  BUILTIN_STYLES,
   emptyTemplate,
   TemplateInputSchema,
   type TemplateInput,
@@ -29,7 +29,7 @@ export const DraftSchema = z.object({
   targetMinutes: z.number(),
   voiceId: z.string(),
   voiceRate: z.string(),
-  visualStyle: z.enum(VISUAL_STYLES.map((s) => s.id) as [string, ...string[]]),
+  visualStyle: z.enum(BUILTIN_STYLES.map((s) => s.id) as [string, ...string[]]),
   scriptRules: z.object({
     hook: z.string(),
     structure: z.string(),
@@ -83,7 +83,7 @@ export function buildAutoPrompt(req: AutoRequest, voices: Voice[]): string {
     "- name: nome curto do molde/canal (pode sugerir um nome de canal original).",
     "- targetMinutes: inteiro entre 8 e 60.",
     "- voiceId: escolha UMA voz da lista abaixo, do mesmo idioma do canal, combinando com o tom. voiceRate: '+0%', '-5%', '+10%' etc. (entre -20% e +20%).",
-    `- visualStyle: ${VISUAL_STYLES.map((s) => `${s.id} = ${s.hint}`).join(" | ")}`,
+    `- visualStyle: ${BUILTIN_STYLES.map((s) => `${s.id} = ${s.hint}`).join(" | ")}`,
     "- scriptRules.hook: como abrir os primeiros 30–60 s (técnica do gancho, com um exemplo).",
     "- scriptRules.structure: estrutura do roteiro (capítulos, ritmo, viradas, como manter retenção, como encerrar).",
     "- scriptRules.subscribeCta: frase do pedido de inscrição; subscribeCtaMoment: quando falar (ex.: 'após o 1º capítulo').",

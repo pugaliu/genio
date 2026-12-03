@@ -18,7 +18,7 @@ import {
   sampleCaptions,
   type CaptionStyle,
 } from "@/remotion/captions/style";
-import type { TemplateInput } from "@/lib/templateSchema";
+import { stylePreviewImage, type TemplateInput } from "@/lib/templateSchema";
 import { btn, btnGhost, Field, input, Section } from "./ui";
 
 type Saved = { id: number; name: string; description: string | null; style: CaptionStyle };
@@ -263,7 +263,7 @@ export function CaptionSection({ t, setT }: { t: TemplateInput; setT: (fn: (p: T
             label={p.label}
             hint={p.hint}
             style={p.id === "estilo" ? null : presetStyle(p.id)}
-            image={`/style-previews/${t.visualStyle}.jpg`}
+            image={stylePreviewImage(t)}
             selected={cs.preset === p.id}
             onPick={() => setStyle(presetStyle(p.id))}
             backdrop={BACKDROPS[i % BACKDROPS.length]}

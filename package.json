@@ -22,7 +22,8 @@
     "test:vision": "tsx scripts/test-vision.ts",
     "test:captions": "tsx scripts/test-captions.ts",
     "test:pace": "tsx scripts/test-pace.ts",
-    "test:quality": "tsx scripts/test-quality.ts"
+    "test:quality": "tsx scripts/test-quality.ts",
+    "test:learn-style": "tsx scripts/test-learn-style.ts"
   },
   "dependencies": {
     "@remotion/bundler": "^4.0.548",

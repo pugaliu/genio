@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { Job } from "@/lib/jobs";
-import { VISUAL_STYLES } from "@/lib/templateSchema";
+import { BUILTIN_STYLES, VISUAL_STYLES } from "@/lib/templateSchema";
 
 type TemplateOpt = { id: number; name: string; targetMinutes: number; visualStyle: string };
 
@@ -90,7 +90,7 @@ export function ChooseTemplate({ job, templates, onDone, onCancel }: { job: Job;
           <span className="block text-muted">Estilo</span>
           <select className="field" value={style} onChange={(e) => setStyle(e.target.value)}>
             <option value="">do molde ({VISUAL_STYLES.find((s) => s.id === tpl?.visualStyle)?.label ?? "—"})</option>
-            {VISUAL_STYLES.map((s) => (
+            {BUILTIN_STYLES.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.label}
               </option>

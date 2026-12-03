@@ -5,7 +5,7 @@
 import { z } from "zod";
 import { runClaude } from "./claude";
 import { DraftSchema, draftToTemplate, voiceMenu } from "./templateAuto";
-import { EDIT_PRESETS, LANGUAGES, THUMBNAIL_PRESETS, VISUAL_STYLES, type TemplateInput } from "./templateSchema";
+import { BUILTIN_STYLES, EDIT_PRESETS, LANGUAGES, THUMBNAIL_PRESETS, type TemplateInput } from "./templateSchema";
 import { listVoices } from "./voices";
 
 // ───────────────────────── sugerir produto para um molde ─────────────────────────
@@ -88,7 +88,7 @@ export async function templatesForProduct(req: ProductTemplatesRequest): Promise
     "- Cada um com um ÂNGULO diferente de canal (ex.: educativo sobre o problema que o produto resolve; histórias/casos; curiosidades do nicho).",
     "- angle: em 1–2 frases, a ideia do canal e por que ela vende o produto.",
     `- editPreset: o estilo de edição que combina com o ângulo: ${EDIT_PRESETS.map((p) => `${p.id} = ${p.hint}`).join(" | ")}`,
-    `- visualStyle: o mesmo do preset escolhido (${VISUAL_STYLES.map((s) => s.id).join(", ")}).`,
+    `- visualStyle: o mesmo do preset escolhido (${BUILTIN_STYLES.map((s) => s.id).join(", ")}).`,
     "- productName = o nome do produto; productUrl = o link informado (ou vazio; nunca invente); productPitch = a chamada falada no vídeo (idioma do canal, natural, citando o link na descrição); productMoment = quando falar.",
     "",
     "## Regras dos campos",

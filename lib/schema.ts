@@ -294,4 +294,19 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE templates ADD COLUMN quality_gate TEXT;         -- JSON (QualityGate)
   ALTER TABLE template_feedback ADD COLUMN source TEXT NOT NULL DEFAULT 'owner';  -- owner | auto (avaliação do Claude)
   `,
+  /* 13 — mais estilos + "aprender estilo" (Fase 12): estilos aprendidos de prints e o estilo aprendido de cada molde */ `
+  CREATE TABLE learned_styles (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    name        TEXT NOT NULL,
+    description TEXT,                                         -- o que o Claude viu nos prints
+    spec        TEXT NOT NULL,                                -- JSON (LearnedStyleSpec, remotion/learned.ts)
+    edit        TEXT,                                         -- JSON: ritmo/transição/zoom/texto sugeridos
+    status      TEXT NOT NULL DEFAULT 'draft',                -- draft (esperando aprovação) | approved
+    source_dir  TEXT,                                         -- pasta dos prints
+    notes       TEXT,                                         -- o que não deu para imitar
+    created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  ALTER TABLE templates ADD COLUMN learned_style_id INTEGER REFERENCES learned_styles(id) ON DELETE SET NULL;
+  `,
 ];
