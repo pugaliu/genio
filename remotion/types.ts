@@ -51,6 +51,8 @@ export type Scene = {
   chapterIndex: number;
   chapterTitle: string;
   narration: string;
+  /** ritmo deste trecho, 1 a 5 (Fase 23); ausente = o ritmo base do molde */
+  pace?: number;
   visual: SceneVisual;
 };
 
@@ -79,6 +81,8 @@ export type RenderScene = {
   durationInFrames: number;
   speechFrames: number; // quanto da cena é fala (o resto é respiro)
   narration: string;
+  /** ritmo da cena (1 a 5), só quando o roteiro marcou */
+  pace?: number;
   visual: SceneVisual;
   imageUrl: string | null;
   blurUrl: string | null;
@@ -87,7 +91,8 @@ export type RenderScene = {
 export type VideoProps = {
   style: StyleId;
   format?: VideoFormat; // "short" = vertical 1080x1920, legendas grandes no centro
-  edit?: { transition: "fade" | "corte" | "slide"; zoom: "nenhum" | "suave" | "forte" }; // estilo de edição do molde
+  // estilo de edição do molde; pace = ritmo base 1 a 5 (ausente = 3, assim jobs antigos mantêm o mesmo hash dos pedaços)
+  edit?: { transition: "fade" | "corte" | "slide"; zoom: "nenhum" | "suave" | "forte"; pace?: number };
   fps: number;
   width: number;
   height: number;

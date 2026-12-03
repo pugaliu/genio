@@ -1,6 +1,7 @@
 // Estilo "keynote": slides limpos e animados — títulos, listas numeradas, números grandes, imagem em cartão.
 import React from "react";
 import { AbsoluteFill, interpolate, useCurrentFrame } from "remotion";
+import { paceProfile, scenePace } from "../pace";
 import { Captions, countUp, fitFont, KenBurns, SANS, useAppear } from "../common";
 import type { RenderScene, VideoProps } from "../types";
 import type { StyleDef } from "./index";
@@ -28,7 +29,7 @@ const firstSentence = (s: string) => {
   return m ? m[1] : s.length > 110 ? s.slice(0, 107).replace(/\s+\S*$/, "") + "…" : s;
 };
 
-const ImageSlide: React.FC<{ scene: RenderScene }> = ({ scene }) => {
+const ImageSlide: React.FC<{ scene: RenderScene; basePace?: number }> = ({ scene, basePace = 3 }) => {
   const title = scene.visual.heading || scene.visual.place || firstSentence(scene.narration);
   const a = useAppear(6);
   const card = useAppear(0, 22);
@@ -55,7 +56,7 @@ const ImageSlide: React.FC<{ scene: RenderScene }> = ({ scene }) => {
           background: "#dde1e8",
         }}
       >
-        {scene.imageUrl && <KenBurns src={scene.imageUrl} variant={scene.index} duration={scene.durationInFrames + 20} />}
+        {scene.imageUrl && <KenBurns src={scene.imageUrl} variant={scene.index} duration={scene.durationInFrames + 20} intensity={paceProfile(scenePace(scene, basePace)).motion} />}
       </div>
     </AbsoluteFill>
   );
@@ -148,11 +149,11 @@ const StatSlide: React.FC<{ scene: RenderScene }> = ({ scene }) => {
   );
 };
 
-const Scene: React.FC<{ scene: RenderScene; video: VideoProps }> = ({ scene }) => {
+const Scene: React.FC<{ scene: RenderScene; video: VideoProps }> = ({ scene, video }) => {
   const t = scene.visual.type;
   return (
     <AbsoluteFill style={{ background: BG }}>
-      {(t === "stock_image" || t === "map") && (scene.imageUrl ? <ImageSlide scene={scene} /> : <BigText scene={scene} />)}
+      {(t === "stock_image" || t === "map") && (scene.imageUrl ? <ImageSlide scene={scene} basePace={video.edit?.pace} /> : <BigText scene={scene} />)}
       {t === "text_card" && <BigText scene={scene} />}
       {t === "quote" && <QuoteSlide scene={scene} />}
       {t === "list" && <ListSlide scene={scene} />}

@@ -53,7 +53,7 @@ export async function learnFromFeedback(templateId: number): Promise<{ learned: 
     "Você cuida do ESTILO DE EDIÇÃO de um molde de canal do YouTube produzido automaticamente (roteiro → voz → cenas animadas/fotos).",
     "Atualize a lista de regras de edição aprendidas a partir das novas avaliações do dono.",
     "",
-    `Molde: ${t.name} · nicho: ${t.niche || "-"} · estilo visual: ${t.visualStyle} · ritmo: ${e.pace} · transição: ${e.transition} · zoom: ${e.zoom} · texto na tela: ${e.textMix}`,
+    `Molde: ${t.name} · nicho: ${t.niche || "-"} · estilo visual: ${t.visualStyle} · ritmo: ${e.pace} de 5 · transição: ${e.transition} · zoom: ${e.zoom} · texto na tela: ${e.textMix}`,
     e.rules ? `Regras escritas pelo dono (não repita): ${e.rules}` : "",
     "",
     "## Regras aprendidas até agora",

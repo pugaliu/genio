@@ -62,7 +62,7 @@ export function TemplateList() {
                   <div>🌐 {LANGUAGES.find((l) => l.code === t.language)?.label ?? t.language} · ⏱️ {t.targetMinutes} min</div>
                   <div>
                     🎙️ {t.voiceId.replace(/^[a-z]{2}-[A-Z]{2}-/, "").replace(/Neural$/, "")} ({t.voiceRate}) · 🎬{" "}
-                    {VISUAL_STYLES.find((s) => s.id === t.visualStyle)?.label}
+                    {VISUAL_STYLES.find((s) => s.id === t.visualStyle)?.label} · ⚡ ritmo {t.editStyle.pace}/5
                   </div>
                   <div>📺 {channelName(t.channelId) ?? "sem canal ligado"}</div>
                   {t.productName && <div>🛒 {t.productName}</div>}

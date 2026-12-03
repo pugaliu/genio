@@ -14,6 +14,7 @@ import { composeDescription } from "../../lib/metadataCompose";
 import { updateVideo } from "../../lib/videos";
 import type { Caption, RenderScene, ScenesFile, VideoProps } from "../../remotion/types";
 import { regroupCaptions } from "../../remotion/captions/style";
+import { buildSfxTrack, sfxCues } from "../../lib/sfx";
 import { exists, readJson, writeJson, type StepContext } from "../context";
 import type { Timeline } from "./voice";
 import type { VisualsFile } from "./visuals";
@@ -45,6 +46,7 @@ export function buildProps(ctx: StepContext, baseUrl: string): VideoProps {
       durationInFrames: t.durationInFrames,
       speechFrames: Math.min(t.durationInFrames, Math.ceil(t.audioSec * timeline.fps)),
       narration: s.narration,
+      ...(s.pace ? { pace: s.pace } : {}),
       visual: s.visual,
       imageUrl: url(v?.image),
       blurUrl: url(v?.blur),
@@ -53,7 +55,11 @@ export function buildProps(ctx: StepContext, baseUrl: string): VideoProps {
   return {
     style: ctx.style,
     format: ctx.format,
-    edit: { transition: ctx.template.editStyle.transition, zoom: ctx.template.editStyle.zoom },
+    edit: {
+      transition: ctx.template.editStyle.transition,
+      zoom: ctx.template.editStyle.zoom,
+      ...(ctx.template.editStyle.pace !== 3 ? { pace: ctx.template.editStyle.pace } : {}),
+    },
     fps: timeline.fps,
     width: ctx.format === "short" ? 1080 : 1920,
     height: ctx.format === "short" ? 1920 : 1080,
@@ -126,16 +132,42 @@ async function pickMusic(jobId: number, durationSec: number): Promise<string[]> 
   return picked;
 }
 
-async function mixAudio(ctx: StepContext, silent: string, out: string, durationSec: number) {
+/** Trilha de efeitos sonoros do ritmo (Fase 23): whoosh nas trocas e impacto no clímax. Falhar aqui não para o vídeo. */
+async function sfxTrack(ctx: StepContext, durationSec: number): Promise<string | null> {
+  try {
+    const scenesFile = readJson<ScenesFile>(path.join(ctx.dir, "scenes.json"));
+    const timeline = readJson<Timeline>(path.join(ctx.dir, "timeline.json"));
+    const byId = new Map(timeline.scenes.map((t) => [t.id, t]));
+    const scenes = scenesFile.scenes
+      .filter((s) => byId.has(s.id))
+      .map((s) => ({ startSec: byId.get(s.id)!.startFrame / timeline.fps, pace: s.pace, chapterIndex: s.chapterIndex }));
+    const cues = sfxCues(scenes, ctx.template.editStyle.pace);
+    const out = await buildSfxTrack(cues, durationSec, path.join(ctx.dir, "sfx.wav"), ctx.signal);
+    if (out) ctx.log(`Efeitos sonoros do ritmo: ${cues.filter((c) => c.kind === "whoosh").length} whoosh, ${cues.filter((c) => c.kind === "impact").length} impacto(s).`);
+    return out;
+  } catch (e) {
+    if (ctx.signal.aborted) throw e;
+    ctx.log(`Efeitos sonoros não entraram (${e instanceof Error ? e.message.slice(0, 200) : String(e)}); seguindo sem eles.`, "warn");
+    return null;
+  }
+}
+
+const SFX_VOLUME = 0.35;
+
+export async function mixAudio(ctx: StepContext, silent: string, out: string, durationSec: number) {
   const narration = path.join(ctx.dir, "narration.wav");
   const tracks = await pickMusic(ctx.job.id, durationSec);
+  const sfx = await sfxTrack(ctx, durationSec);
   const vol = ctx.template.editStyle.musicVolume ?? (Number(getSetting(SETTING_KEYS.musicVolume) ?? "0.18") || 0.18);
   const fmt = "aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo";
   const D = durationSec.toFixed(3);
   const args = ["-i", silent, "-i", narration];
+  for (const t of tracks) args.push("-i", t);
+  const sfxIn = sfx ? tracks.length + 2 : -1;
+  if (sfx) args.push("-i", sfx);
+  const sfxChain = sfx ? `[${sfxIn}:a]${fmt},volume=${SFX_VOLUME}[fx]` : "";
   let filter: string;
   if (tracks.length) {
-    for (const t of tracks) args.push("-i", t);
     const ins = tracks.map((_, i) => `[${i + 2}:a]${fmt}[m${i}]`).join(";");
     const cat = tracks.map((_, i) => `[m${i}]`).join("");
     filter = [
@@ -143,11 +175,14 @@ async function mixAudio(ctx: StepContext, silent: string, out: string, durationS
       ins,
       `${cat}concat=n=${tracks.length}:v=0:a=1,volume=${vol},atrim=0:${D},afade=t=in:d=2,afade=t=out:st=${Math.max(0, durationSec - 4).toFixed(3)}:d=4[mus]`,
       `[mus][sc]sidechaincompress=threshold=0.02:ratio=8:attack=20:release=450[ducked]`,
-      `[voice][ducked]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95[aout]`,
+      ...(sfx ? [sfxChain] : []),
+      `[voice][ducked]${sfx ? "[fx]" : ""}amix=inputs=${sfx ? 3 : 2}:duration=first:normalize=0,alimiter=limit=0.95[aout]`,
     ].join(";");
     ctx.log(`Música: ${tracks.map((t) => path.basename(t)).join(", ")} (volume ${vol}, com ducking).`);
   } else {
-    filter = `[1:a]${fmt},alimiter=limit=0.95[aout]`;
+    filter = sfx
+      ? [`[1:a]${fmt}[voice]`, sfxChain, `[voice][fx]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95[aout]`].join(";")
+      : `[1:a]${fmt},alimiter=limit=0.95[aout]`;
     ctx.log("Sem música de fundo: a pasta assets/music está vazia (veja docs/PENDENTE.md).", "warn");
   }
   await ffmpeg(

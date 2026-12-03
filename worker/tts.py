@@ -1,6 +1,7 @@
 # Gera a narração com edge-tts (grátis): um MP3 por cena + tempos de cada palavra (para as legendas).
 # Uso: python worker/tts.py <tarefas.json>
-# tarefas.json = {"voice": "pt-BR-AntonioNeural", "rate": "+0%", "items": [{"id": "s001", "text": "...", "mp3": "...", "words": "..."}]}
+# tarefas.json = {"voice": "pt-BR-AntonioNeural", "rate": "+0%", "items": [{"id": "s001", "text": "...", "mp3": "...", "words": "...",
+#                 "rate": "+5%", "pitch": "+2Hz", "volume": "+5%"}]}   (rate/pitch/volume por cena = ritmo do trecho; opcionais)
 # Pula cenas que já têm MP3 + palavras (retomada). Imprime "OK <id>" ou "FAIL <id> <erro>" por cena.
 import asyncio
 import json
@@ -14,11 +15,13 @@ RETRIES = 4
 
 
 async def synth(item, voice, rate):
+    rate = item.get("rate") or rate
+    extra = {k: item[k] for k in ("pitch", "volume") if item.get(k) and item[k] not in ("+0Hz", "+0%")}
     tmp = item["mp3"] + ".part"
     last_err = None
     for attempt in range(1, RETRIES + 1):
         try:
-            com = edge_tts.Communicate(item["text"], voice, rate=rate, boundary="WordBoundary")
+            com = edge_tts.Communicate(item["text"], voice, rate=rate, boundary="WordBoundary", **extra)
             words = []
             with open(tmp, "wb") as f:
                 async for chunk in com.stream():

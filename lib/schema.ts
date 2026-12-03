@@ -284,4 +284,10 @@ export const MIGRATIONS: string[] = [
     created_at  TEXT NOT NULL DEFAULT (datetime('now'))
   );
   `,
+  /* 11 — ritmo da história em escala de 1 a 5 (Fase 23): calmo/médio/rápido viram 2/3/4 no JSON do estilo de edição */ `
+  UPDATE templates
+     SET edit_style = json_set(edit_style, '$.pace',
+           CASE json_extract(edit_style, '$.pace') WHEN 'calmo' THEN 2 WHEN 'rapido' THEN 4 ELSE 3 END)
+   WHERE edit_style IS NOT NULL AND json_valid(edit_style) AND json_type(edit_style, '$.pace') = 'text';
+  `,
 ];

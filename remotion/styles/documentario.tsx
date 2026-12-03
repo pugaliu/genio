@@ -1,6 +1,7 @@
 // Estilo "documentário": imagens com Ken Burns, transições suaves, textos elegantes e legenda embaixo.
 import React from "react";
 import { AbsoluteFill, interpolate, useCurrentFrame } from "remotion";
+import { paceProfile, scenePace } from "../pace";
 import { BlurBackground, Captions, countUp, fitFont, KenBurns, SANS, SERIF, useAppear, useLayout } from "../common";
 import type { RenderScene, VideoProps } from "../types";
 import type { StyleDef } from "./index";
@@ -147,7 +148,8 @@ const MapLabel: React.FC<{ scene: RenderScene }> = ({ scene }) => {
 };
 
 const Scene: React.FC<{ scene: RenderScene; video: VideoProps }> = ({ scene, video }) => {
-  const zoom = video.edit?.zoom === "nenhum" ? 0 : video.edit?.zoom === "forte" ? 2.2 : 1;
+  // ritmo (Fase 23): trechos calmos têm zoom mais lento, trechos acelerados mais intenso
+  const zoom = (video.edit?.zoom === "nenhum" ? 0 : video.edit?.zoom === "forte" ? 2.2 : 1) * paceProfile(scenePace(scene, video.edit?.pace ?? 3)).motion;
   const dur = scene.durationInFrames + 20;
   const t = scene.visual.type;
   const photo = t === "stock_image" || t === "map";

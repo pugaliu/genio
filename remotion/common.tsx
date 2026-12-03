@@ -57,12 +57,19 @@ export const BlurBackground: React.FC<{ scene: RenderScene; tint?: string; fallb
 };
 
 /** Entrada suave: opacidade 0→1 nos primeiros frames da cena (a cena anterior continua por baixo). */
-export const FadeIn: React.FC<{ frames: number; children: React.ReactNode; slide?: number }> = ({ frames, children, slide = 0 }) => {
+/**
+ * Entrada da cena: dissolve/desliza em `frames` quadros. `punch` (ritmo 4–5, Fase 23) = a câmera começa um pouco mais
+ * perto e "assenta" em ~10 quadros, dando impacto ao corte.
+ */
+export const FadeIn: React.FC<{ frames: number; children: React.ReactNode; slide?: number; punch?: number }> = ({ frames, children, slide = 0, punch = 0 }) => {
   const frame = useCurrentFrame();
-  if (frames <= 0) return <AbsoluteFill>{children}</AbsoluteFill>;
+  const scale = punch > 0 ? 1 + punch * interpolate(frame, [0, 10], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) }) : 1;
+  const zoom = scale !== 1 ? `scale(${scale.toFixed(4)})` : "";
+  if (frames <= 0) return <AbsoluteFill style={zoom ? { transform: zoom } : undefined}>{children}</AbsoluteFill>;
   const o = interpolate(frame, [0, frames], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const x = slide ? interpolate(frame, [0, frames], [slide, 0], { extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) }) : 0;
-  return <AbsoluteFill style={{ opacity: o, transform: x ? `translateX(${x}px)` : undefined }}>{children}</AbsoluteFill>;
+  const transform = [x ? `translateX(${x}px)` : "", zoom].filter(Boolean).join(" ");
+  return <AbsoluteFill style={{ opacity: o, transform: transform || undefined }}>{children}</AbsoluteFill>;
 };
 
 /** Animação de entrada (sobe + aparece) com atraso em frames. */

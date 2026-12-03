@@ -46,7 +46,7 @@ function PresetCard({ p, selected, onPick }: { p: (typeof EDIT_PRESETS)[number];
   );
 }
 
-function Segmented<T extends string>({ value, options, onChange }: { value: T; options: readonly { id: T; label: string }[]; onChange: (v: T) => void }) {
+function Segmented<T extends string | number>({ value, options, onChange }: { value: T; options: readonly { id: T; label: string; name?: string }[]; onChange: (v: T) => void }) {
   return (
     <div className="inline-flex flex-wrap rounded-lg border border-line p-0.5">
       {options.map((o) => (
@@ -54,6 +54,7 @@ function Segmented<T extends string>({ value, options, onChange }: { value: T; o
           key={o.id}
           type="button"
           onClick={() => onChange(o.id)}
+          title={o.name}
           className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${value === o.id ? "bg-accent-soft text-accent-ink" : "text-muted hover:text-foreground"}`}
         >
           {o.label}
@@ -117,8 +118,15 @@ export function EditStyleSection({
             ))}
           </select>
         </Field>
-        <Field label="Ritmo dos cortes" hint={PACES.find((x) => x.id === e.pace)?.hint}>
-          <Segmented value={e.pace} options={PACES} onChange={(v) => setE({ pace: v })} />
+        <Field
+          label={`Ritmo da história: ${PACES.find((x) => x.id === e.pace)?.name ?? e.pace}`}
+          hint={`${PACES.find((x) => x.id === e.pace)?.hint ?? ""} O roteiro marca o ritmo de cada trecho em volta deste nível (acelera no clímax, desacelera na reflexão).`}
+        >
+          <div className="flex items-center gap-2 text-xs text-muted">
+            <span>🐢</span>
+            <Segmented value={e.pace} options={PACES} onChange={(v) => setE({ pace: v })} />
+            <span>⚡</span>
+          </div>
         </Field>
         <Field label="Transição entre cenas">
           <Segmented value={e.transition} options={TRANSITIONS} onChange={(v) => setE({ transition: v })} />

@@ -18,6 +18,7 @@ import {
   type ScenesFile,
 } from "../../remotion/types";
 import type { EditStyle } from "../../lib/templateSchema";
+import { applyRate, clampPace, paceProfile } from "../../remotion/pace";
 import { exists, readJson, writeJson, type StepContext } from "../context";
 import { languageLabel, type Research } from "./research";
 
@@ -28,6 +29,7 @@ const opt = (max: number) => z.string().trim().max(max).optional();
 
 const SceneOutSchema = z.object({
   narration: z.string().trim().min(3).max(1200),
+  pace: z.number().int().min(1).max(5).optional(), // ritmo deste trecho (Fase 23); sem = o do molde
   visual: z.object({
     type: z.enum(VISUAL_TYPES),
     searchTerms: z.array(z.string().trim().min(2).max(80)).min(1).max(4),
@@ -97,12 +99,28 @@ export function planBlocks(n: number, minutes: number): number[][] {
   return blocks;
 }
 
-/** Tamanho das cenas conforme o ritmo do estilo de edição do molde. */
-function sceneSizeLine(pace: EditStyle["pace"], story: boolean): string {
+/** Tamanho das cenas conforme o ritmo (1 a 5) do molde, e como marcar o ritmo de cada trecho. */
+export function sceneSizeLine(pace: EditStyle["pace"], story: boolean): string {
   const unit = story ? "um acontecimento por cena" : "uma ideia por cena";
-  if (pace === "calmo") return `Cada cena: 25 a 45 palavras (${unit}, ~10 a 18 segundos) — ritmo calmo, contemplativo.`;
-  if (pace === "rapido") return `Cada cena: 8 a 20 palavras (${unit}, ~3 a 7 segundos) — cortes rápidos, muitas cenas.`;
-  return story ? `Cada cena: 10 a 30 palavras (${unit}, ~4 a 10 segundos).` : `Cada cena: 15 a 35 palavras (${unit}, ~6 a 14 segundos).`;
+  const p = paceProfile(pace);
+  const [a, b] = story ? p.storyWords : p.words;
+  const secs = (w: number) => Math.max(2, Math.round(w / 2.6));
+  return `Cada cena: ${a} a ${b} palavras (${unit}, ~${secs(a)} a ${secs(b)} segundos) — ritmo ${p.label.replace(/^\d · /, "").toLowerCase()} (nível ${p.level} de 5).`;
+}
+
+/** Instruções para o roteiro marcar o ritmo de cada cena em volta do nível base do molde. */
+export function paceMarkLines(pace: EditStyle["pace"], short: boolean): string[] {
+  const base = clampPace(pace);
+  const lo = clampPace(base - 2);
+  const hi = clampPace(base + (short ? 1 : 2));
+  return [
+    "",
+    "## Ritmo de cada trecho (campo pace, 1 a 5)",
+    `- O ritmo base deste canal é ${base} de 5 (1 = bem calmo, 5 = frenético). Em CADA cena, preencha pace com o ritmo daquele trecho, entre ${lo} e ${hi}.`,
+    "- Acelere (pace maior, cenas mais curtas, frases mais curtas e diretas) no gancho, nas revelações, no perigo e no CLÍMAX.",
+    "- Desacelere (pace menor, cenas mais longas) em reflexões, explicações calmas, emoção e no fecho, para dar respiro.",
+    `- Na maior parte do vídeo fique no ${base}; a variação é o que dá vida: o Gênio muda a velocidade e o tom da voz, as transições, as animações e os efeitos sonoros conforme o pace.`,
+  ];
 }
 
 /** O "estilo de edição" do molde: mistura de texto/imagem, regras do dono e regras aprendidas com as avaliações. */
@@ -161,7 +179,8 @@ export async function script(ctx: StepContext) {
   const research = readJson<Research>(path.join(ctx.dir, "research.json"));
   const t = ctx.template;
   const n = research.chapters.length;
-  const wpm = wordsPerMinute(t.voiceRate);
+  // o ritmo do molde também acelera/desacelera a voz (Fase 23): o tamanho do roteiro acompanha
+  const wpm = wordsPerMinute(applyRate(t.voiceRate, paceProfile(t.editStyle.pace).rateDelta));
   const totalWords = Math.round(ctx.minutes * wpm);
   // em roteiros longos o Claude costuma escrever ~10% a menos do que o pedido; pedimos um pouco mais
   const wordsPerChapter = Math.round((totalWords * (ctx.minutes >= 5 ? 1.12 : 1)) / n);
@@ -238,6 +257,7 @@ export async function script(ctx: StepContext) {
         ? `O Short INTEIRO: NO MÁXIMO ${totalWords} palavras (~${seconds} s), em ${Math.max(4, Math.round(seconds / 6))} a ${Math.max(5, Math.round(seconds / 4.5))} cenas. Cada cena: 6 a 14 palavras (~3 a 5 segundos), ritmo rápido. Passar do tamanho estraga o Short.`
         : `Cada capítulo: cerca de ${wordsPerChapter} palavras de narração no total (somando as cenas). Isso é importante: o vídeo precisa ter ~${ctx.minutes} min.`,
       short ? "" : sceneSizeLine(t.editStyle.pace, story),
+      ...paceMarkLines(short ? clampPace(Math.max(4, t.editStyle.pace)) : t.editStyle.pace, short),
       short ? "- SHORT: a primeira frase é o gancho (prende em 1–2 segundos, sem 'olá'); uma ideia só; termina com virada ou frase de impacto que dá vontade de rever." : "",
       "",
       "## Narração (vai para uma voz sintética)",
@@ -304,6 +324,7 @@ export async function script(ctx: StepContext) {
           chapterIndex: ci,
           chapterTitle: c.title,
           narration: s.narration.replace(/\s+/g, " ").trim(),
+          ...(s.pace ? { pace: clampPace(s.pace) } : {}),
           // história animada: a cena com "stick" é sempre do tipo stick
           visual: story && s.visual.stick ? { ...s.visual, type: "stick" } : s.visual,
         });

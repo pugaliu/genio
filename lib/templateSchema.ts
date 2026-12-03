@@ -10,6 +10,7 @@ import {
   DEFAULT_CAPTION_STYLE,
   type CaptionStyle,
 } from "../remotion/captions/style";
+import { migratePace, PACE_LEVELS, PACE_PROFILES, type PaceLevel } from "../remotion/pace";
 
 // ───────────────────────── opções fixas ─────────────────────────
 
@@ -48,11 +49,8 @@ export type ThumbnailPresetId = (typeof THUMBNAIL_PRESETS)[number]["id"];
 // O "jeito de editar" do molde: ritmo dos cortes, transição, zoom, quanto texto na tela, volume da música,
 // regras escritas pelo dono e regras APRENDIDAS com as avaliações de cada vídeo (👍/👎 + comentário).
 
-export const PACES = [
-  { id: "calmo", label: "Calmo", hint: "Cenas longas (25–45 palavras), respiros entre elas. Documentário contemplativo." },
-  { id: "medio", label: "Médio", hint: "Cenas de 15–35 palavras. Ritmo padrão do YouTube." },
-  { id: "rapido", label: "Rápido", hint: "Cortes a cada 2–5 s (8–20 palavras), quase sem pausa. Retenção alta." },
-] as const;
+// Ritmo (Fase 23): escala de 1 a 5, perfis em remotion/pace.ts. Moldes antigos (calmo/médio/rápido) viram 2/3/4.
+export const PACES = PACE_LEVELS.map((l) => ({ id: l, label: String(l), hint: PACE_PROFILES[l].hint, name: PACE_PROFILES[l].label }));
 export const TRANSITIONS = [
   { id: "fade", label: "Dissolver" },
   { id: "corte", label: "Corte seco" },
@@ -73,7 +71,7 @@ const enumOf = <T extends readonly { id: string }[]>(arr: T) => z.enum(arr.map((
 
 export const EditStyleSchema = z.object({
   preset: z.string().trim().max(40),
-  pace: enumOf(PACES),
+  pace: z.preprocess((v) => migratePace(v), z.number().int().min(1).max(5)) as unknown as z.ZodType<PaceLevel>,
   transition: enumOf(TRANSITIONS),
   zoom: enumOf(ZOOMS),
   textMix: enumOf(TEXT_MIX),
@@ -91,7 +89,7 @@ export const EDIT_PRESETS = [
     hint: "Fotos com zoom lento, dissolve suave, pouco texto. Para história, ciência, mistérios.",
     visualStyle: "documentario",
     burnSubtitles: false,
-    edit: { pace: "calmo", transition: "fade", zoom: "suave", textMix: "pouco", musicVolume: 0.15 },
+    edit: { pace: 2, transition: "fade", zoom: "suave", textMix: "pouco", musicVolume: 0.15 },
   },
   {
     id: "youtube-dinamico",
@@ -99,7 +97,7 @@ export const EDIT_PRESETS = [
     hint: "Cortes rápidos, zoom forte, legenda na tela. Para curiosidades e listas que prendem.",
     visualStyle: "documentario",
     burnSubtitles: true,
-    edit: { pace: "rapido", transition: "corte", zoom: "forte", textMix: "medio", musicVolume: 0.2 },
+    edit: { pace: 4, transition: "corte", zoom: "forte", textMix: "medio", musicVolume: 0.2 },
   },
   {
     id: "aula-slides",
@@ -107,7 +105,7 @@ export const EDIT_PRESETS = [
     hint: "Slides limpos com títulos, listas e números. Para finanças, tutoriais, explicações.",
     visualStyle: "keynote",
     burnSubtitles: false,
-    edit: { pace: "medio", transition: "slide", zoom: "nenhum", textMix: "muito", musicVolume: 0.12 },
+    edit: { pace: 3, transition: "slide", zoom: "nenhum", textMix: "muito", musicVolume: 0.12 },
   },
   {
     id: "hacker",
@@ -115,7 +113,7 @@ export const EDIT_PRESETS = [
     hint: "Texto sendo digitado, cortes secos. Para tecnologia, IA, segurança, programação.",
     visualStyle: "terminal",
     burnSubtitles: false,
-    edit: { pace: "medio", transition: "corte", zoom: "nenhum", textMix: "muito", musicVolume: 0.15 },
+    edit: { pace: 3, transition: "corte", zoom: "nenhum", textMix: "muito", musicVolume: 0.15 },
   },
   {
     id: "scrapbook",
@@ -123,7 +121,7 @@ export const EDIT_PRESETS = [
     hint: "Polaroides, recortes e post-its. Para arte, lifestyle, histórias de pessoas.",
     visualStyle: "colagem",
     burnSubtitles: true,
-    edit: { pace: "medio", transition: "slide", zoom: "suave", textMix: "medio", musicVolume: 0.18 },
+    edit: { pace: 3, transition: "slide", zoom: "suave", textMix: "medio", musicVolume: 0.18 },
   },
   {
     id: "retro-gamer",
@@ -131,7 +129,7 @@ export const EDIT_PRESETS = [
     hint: "Pixel art, HUD de jogo, caixas de diálogo. Para games, nostalgia, tecnologia.",
     visualStyle: "pixel",
     burnSubtitles: true,
-    edit: { pace: "rapido", transition: "corte", zoom: "suave", textMix: "medio", musicVolume: 0.2 },
+    edit: { pace: 4, transition: "corte", zoom: "suave", textMix: "medio", musicVolume: 0.2 },
   },
   {
     id: "livro-infantil",
@@ -139,7 +137,7 @@ export const EDIT_PRESETS = [
     hint: "Livro pop-up, página virando, letra de livro infantil. Para contos, lendas, histórias para crianças.",
     visualStyle: "popup",
     burnSubtitles: true,
-    edit: { pace: "calmo", transition: "fade", zoom: "suave", textMix: "pouco", musicVolume: 0.15 },
+    edit: { pace: 2, transition: "fade", zoom: "suave", textMix: "pouco", musicVolume: 0.15 },
   },
   {
     id: "espantalho-narrador",
@@ -148,7 +146,7 @@ export const EDIT_PRESETS = [
     visualStyle: "palitinho",
     preview: "espantalho",
     burnSubtitles: true,
-    edit: { pace: "medio", transition: "fade", zoom: "suave", textMix: "pouco", musicVolume: 0.12 },
+    edit: { pace: 3, transition: "fade", zoom: "suave", textMix: "pouco", musicVolume: 0.12 },
   },
   {
     id: "historia-animada",
@@ -156,13 +154,13 @@ export const EDIT_PRESETS = [
     hint: "Boneco de palito animado em código, com cenários e ações. Para histórias de ficção e humor.",
     visualStyle: "palitinho",
     burnSubtitles: true,
-    edit: { pace: "medio", transition: "fade", zoom: "suave", textMix: "pouco", musicVolume: 0.15 },
+    edit: { pace: 3, transition: "fade", zoom: "suave", textMix: "pouco", musicVolume: 0.15 },
   },
 ] as const;
 export type EditPresetId = (typeof EDIT_PRESETS)[number]["id"];
 
 export function defaultEditStyle(): EditStyle {
-  return { preset: "documentario-classico", pace: "medio", transition: "fade", zoom: "suave", textMix: "medio", musicVolume: null, rules: "", learned: [] };
+  return { preset: "documentario-classico", pace: 3, transition: "fade", zoom: "suave", textMix: "medio", musicVolume: null, rules: "", learned: [] };
 }
 
 // ───────────────────────── estilo de legenda (Fase 29) ─────────────────────────

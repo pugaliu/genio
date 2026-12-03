@@ -6,6 +6,7 @@ import { ffmpeg, mediaDuration, runProc } from "../../lib/proc";
 import { localVoiceReady, MODELS_DIR, parseVoiceId } from "../../lib/localVoices";
 import { ROOT_DIR } from "../../lib/paths";
 import type { Caption, ScenesFile } from "../../remotion/types";
+import { applyRate, paceProfile, pitchString, scenePace, volumeString, type PaceProfile } from "../../remotion/pace";
 import { exists, readJson, writeJson, type StepContext } from "../context";
 
 export const FPS = 30;
@@ -115,6 +116,19 @@ export function toSrt(caps: Caption[]) {
   return caps.map((c, i) => `${i + 1}\n${srtTime(c.start)} --> ${srtTime(c.end)}\n${c.text}\n`).join("\n");
 }
 
+// ───────────────────────── ritmo (Fase 23) ─────────────────────────
+
+/** Velocidade, tom e volume da voz de uma cena conforme o ritmo (vozes locais só usam a velocidade). */
+export function voiceTuning(templateRate: string, p: PaceProfile): { rate: string; pitch: string; volume: string } {
+  return { rate: applyRate(templateRate, p.rateDelta), pitch: pitchString(p.pitchHz), volume: volumeString(p.volumePct) };
+}
+
+/** Respiro depois da cena: o do ritmo (o nível 3 mantém o respiro de antes). */
+export function sceneGap(scene: { pace?: number }, basePace: number): number {
+  const p = paceProfile(scenePace(scene, basePace));
+  return p.level === 3 ? GAP_SEC : p.gapSec;
+}
+
 // ───────────────────────── etapa ─────────────────────────
 
 export async function voice(ctx: StepContext) {
@@ -132,12 +146,18 @@ export async function voice(ctx: StepContext) {
   const { engine, voice: engineVoice } = parseVoiceId(ctx.template.voiceId);
   const ext = engine === "edge" ? "mp3" : "wav";
   const existing = (id: string) => ["mp3", "wav"].map((e) => path.join(audioDir, `${id}.${e}`)).find((f) => exists(f) && fs.existsSync(path.join(audioDir, `${id}.words.json`)));
-  const items = scenes.map((s) => ({
-    id: s.id,
-    text: s.narration,
-    audio: existing(s.id) ?? path.join(audioDir, `${s.id}.${ext}`),
-    words: path.join(audioDir, `${s.id}.words.json`),
-  }));
+  // ritmo (Fase 23): cada cena fala na velocidade/tom/volume do seu ritmo (marcado no roteiro ou o base do molde)
+  const basePace = ctx.template.editStyle.pace;
+  const items = scenes.map((s) => {
+    const p = paceProfile(scenePace(s, basePace));
+    return {
+      id: s.id,
+      text: s.narration,
+      audio: existing(s.id) ?? path.join(audioDir, `${s.id}.${ext}`),
+      words: path.join(audioDir, `${s.id}.words.json`),
+      ...voiceTuning(ctx.template.voiceRate, p),
+    };
+  });
   const missing = items.filter((it) => !exists(it.audio) || !fs.existsSync(it.words));
   if (missing.length) {
     if (engine !== "edge" && !localVoiceReady(ctx.template.voiceId))
@@ -146,7 +166,8 @@ export async function voice(ctx: StepContext) {
     const engineLabel = engine === "edge" ? "edge-tts" : engine === "kokoro" ? "Kokoro (local)" : "Piper (local)";
     if (engine === "edge") writeJson(tasksFile, { voice: engineVoice, rate: ctx.template.voiceRate, items: missing.map((it) => ({ ...it, mp3: it.audio })) });
     else writeJson(tasksFile, { engine, voice: engineVoice, rate: ctx.template.voiceRate, models: MODELS_DIR, items: missing });
-    ctx.log(`Gerando a voz com ${engineLabel} (${engineVoice}, ${ctx.template.voiceRate}) de ${missing.length} cena(s)…`);
+    const rates = [...new Set(missing.map((it) => it.rate))].join(" / ");
+    ctx.log(`Gerando a voz com ${engineLabel} (${engineVoice}, velocidade ${rates} conforme o ritmo) de ${missing.length} cena(s)…`);
     let done = 0;
     const fails: string[] = [];
     const script = path.join(ROOT_DIR, "worker", engine === "edge" ? "tts.py" : "tts_local.py");
@@ -178,9 +199,8 @@ export async function voice(ctx: StepContext) {
     const s = scenes[i];
     const mp3 = items[i].audio;
     const audioSec = await mediaDuration(mp3);
-    // Shorts têm ritmo rápido: quase sem pausa entre as cenas
-    const pace = ctx.template.editStyle.pace;
-    const gap = ctx.format === "short" ? 0.12 : pace === "rapido" ? 0.18 : pace === "calmo" ? 0.7 : GAP_SEC;
+    // respiro conforme o ritmo da cena; Shorts têm ritmo rápido: quase sem pausa entre as cenas
+    const gap = ctx.format === "short" ? 0.12 : sceneGap(scenes[i], basePace);
     const extra = i === scenes.length - 1 ? (ctx.format === "short" ? 0.8 : TAIL_SEC) : gap;
     const durationInFrames = Math.ceil((audioSec + extra) * FPS);
     const D = durationInFrames / FPS;

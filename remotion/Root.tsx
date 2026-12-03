@@ -8,6 +8,7 @@ import { sampleThumbnail, Thumbnail } from "./thumbnail/Thumbnail";
 import { CaptionPreview, StyledCaptions, type CaptionPreviewProps } from "./captions/StyledCaptions";
 import { SAMPLE_DURATION, presetStyle } from "./captions/style";
 import { FADE_FRAMES, type VideoProps } from "./types";
+import { paceProfile, scenePace } from "./pace";
 
 loadBaloo("normal", { weights: ["800"], subsets: ["latin", "latin-ext"] });
 
@@ -17,19 +18,23 @@ export const Video: React.FC<VideoProps> = (props) => {
   const short = props.format === "short" || props.height > props.width;
   const framed = short && !style.nativeVertical;
   const transition = props.edit?.transition ?? "fade";
-  const fadeFrames = transition === "corte" ? 0 : FADE_FRAMES;
   const slide = transition === "slide" ? (short ? 140 : 220) : transition === "corte" ? 0 : style.slide;
+  // ritmo (Fase 23): cada cena entra com a transição do seu ritmo (calmo = longa, frenético = curtíssima) e,
+  // nos ritmos 4–5, com um "punch-in" de câmera. Ritmo 3 = exatamente o comportamento anterior.
+  const base = props.edit?.pace ?? 3;
+  const profiles = props.scenes.map((s) => paceProfile(scenePace(s, base)));
+  const fadeOf = (i: number) => (transition === "corte" ? 0 : profiles[i].level === 3 ? FADE_FRAMES : profiles[i].fadeFrames);
   return (
     <AbsoluteFill style={{ background: style.background }}>
       {props.scenes.map((s, i) => (
         <Sequence
           key={s.id}
           from={s.startFrame}
-          durationInFrames={s.durationInFrames + (i === last ? 0 : fadeFrames)}
+          durationInFrames={s.durationInFrames + (i === last ? 0 : fadeOf(i + 1))}
           premountFor={15}
           name={`${s.id} ${s.visual.type}`}
         >
-          <FadeIn frames={i === 0 ? 0 : fadeFrames} slide={slide}>
+          <FadeIn frames={i === 0 ? 0 : fadeOf(i)} slide={slide} punch={i === 0 ? 0 : profiles[i].punch}>
             {framed ? (
               <VerticalFrame scene={s} background={style.background}>
                 <style.Scene scene={s} video={props} />

@@ -1,7 +1,8 @@
 # Voz LOCAL (sem internet, grátis): Kokoro (kokoro-onnx) ou Piper. Um WAV por cena.
 # Uso: python worker/tts_local.py <tarefas.json>
 # tarefas.json = {"engine": "kokoro"|"piper", "voice": "pm_alex" | "pt_BR-faber-medium", "rate": "+0%",
-#                 "models": "<pasta data/models>", "items": [{"id": "s001", "text": "...", "audio": "...wav", "words": "...json"}]}
+#                 "models": "<pasta data/models>", "items": [{"id": "s001", "text": "...", "audio": "...wav", "words": "...json", "rate": "+5%"}]}
+# "rate" por cena (opcional) = ritmo do trecho; os motores locais não mudam tom/volume.
 # Pula cenas que já têm áudio + palavras (retomada). Imprime "OK <id>" ou "FAIL <id> <erro>" por cena.
 # Os motores locais não dão o tempo de cada palavra: o Gênio distribui as legendas pelo tamanho do texto.
 import json
@@ -31,8 +32,8 @@ def make_kokoro(models, voice, speed):
     k = Kokoro(os.path.join(models, "kokoro", "kokoro-v1.0.onnx"), os.path.join(models, "kokoro", "voices-v1.0.bin"))
     lang = KOKORO_LANG.get(voice[:1], "en-us")
 
-    def synth(text, out):
-        samples, sr = k.create(text, voice=voice, speed=speed, lang=lang)
+    def synth(text, out, item_speed=None):
+        samples, sr = k.create(text, voice=voice, speed=item_speed or speed, lang=lang)
         sf.write(out, samples, sr, format="WAV", subtype="PCM_16")
 
     return synth
@@ -44,9 +45,10 @@ def make_piper(models, voice, speed):
     v = PiperVoice.load(os.path.join(models, "piper", voice + ".onnx"))
     cfg = SynthesisConfig(length_scale=1 / speed)
 
-    def synth(text, out):
+    def synth(text, out, item_speed=None):
+        c = SynthesisConfig(length_scale=1 / item_speed) if item_speed and item_speed != speed else cfg
         with wave.open(out, "wb") as wf:
-            v.synthesize_wav(text, wf, syn_config=cfg)
+            v.synthesize_wav(text, wf, syn_config=c)
 
     return synth
 
@@ -68,7 +70,7 @@ def main(path):
     for it in todo:
         tmp = it["audio"] + ".part.wav"
         try:
-            synth(it["text"], tmp)
+            synth(it["text"], tmp, speed_of(it["rate"]) if it.get("rate") else None)
             if os.path.getsize(tmp) < 1000:
                 raise RuntimeError("áudio vazio")
             os.replace(tmp, it["audio"])

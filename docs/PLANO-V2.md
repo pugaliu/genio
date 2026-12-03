@@ -90,7 +90,7 @@ Referência: https://youtu.be/ZBE7JIoPTtQ
 
 > Execute a Fase 22: transforme cada estilo, preset de edição e molde em skills (pasta com instruções + código + exemplos) que se complementam; o molde combina skills de estilo, voz, música, legenda e thumbnail. Índice de skills consultado antes de produzir. Sem quebrar os moldes existentes (migração).
 
-## Fase 23 — Ritmo da história (parcial)
+## Fase 23 — Ritmo da história (feita em 03/12/2026, ver PROGRESSO)
 
 Já existe: ritmo calmo/médio/rápido controlando o tamanho das cenas. Falta:
 

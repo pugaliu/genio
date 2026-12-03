@@ -108,7 +108,8 @@ async function main() {
   );
   assert.equal(norm.language, "en-US");
   assert.equal(norm.targetMinutes, 60);
-  assert.ok(norm.voiceId.startsWith("en-US-"));
+  // a voz escolhida é do idioma do molde (pode ser edge-tts "en-US-…" ou local Kokoro/Piper em inglês dos EUA)
+  assert.equal(voices.find((v) => v.id === norm.voiceId)?.locale, "en-US", norm.voiceId);
   assert.equal(norm.voiceRate, "+15%");
   assert.equal(norm.productUrl, "");
   assert.equal(norm.mode, "auto");
