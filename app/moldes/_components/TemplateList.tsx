@@ -36,6 +36,9 @@ export function TemplateList() {
         <Link href="/moldes/biblioteca" className={btnGhost}>
           🧩 Biblioteca do palitinho
         </Link>
+        <Link href="/moldes/sons" className={btnGhost}>
+          🔊 Sons e músicas
+        </Link>
       </div>
 
       {error && <p className="text-sm text-red-600">❌ {error}</p>}

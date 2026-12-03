@@ -6,6 +6,7 @@ import {
   DYNAMICS,
   EDIT_PRESETS,
   FPS_OPTIONS,
+  MUSIC_SOURCES,
   PACES,
   TEXT_MIX,
   TRANSITIONS,
@@ -14,6 +15,7 @@ import {
   type EditStyle,
   type TemplateInput,
 } from "@/lib/templateSchema";
+import { SOUND_MOODS } from "@/lib/soundCatalog";
 import { Field, input, Section } from "./ui";
 
 /** Estilo aprendido aprovado (Fase 12), como vem de /api/learned-styles?approved=1. */
@@ -243,6 +245,40 @@ export function EditStyleSection({
               <input type="range" min={0} max={0.5} step={0.01} value={e.musicVolume} onChange={(ev) => setE({ musicVolume: Number(ev.target.value) })} className="flex-1" />
             )}
           </div>
+        </Field>
+        <Field label="Música de fundo" hint={MUSIC_SOURCES.find((x) => x.id === e.musicSource)?.hint}>
+          <Segmented value={e.musicSource} options={MUSIC_SOURCES} onChange={(v) => setE({ musicSource: v })} />
+        </Field>
+        <Field
+          label="Clima da música"
+          hint={
+            e.musicMood === "auto"
+              ? "O roteiro escolhe o clima de cada vídeo (pelo tema). Vale para a trilha gerada e para as subpastas da sua pasta de músicas."
+              : "Todo vídeo do molde usa este clima."
+          }
+        >
+          <div className="flex items-center gap-2">
+            <select className={input} value={e.musicMood} onChange={(ev) => setE({ musicMood: ev.target.value })} disabled={e.musicSource === "nenhuma"}>
+              <option value="auto">Automático (o roteiro escolhe)</option>
+              {SOUND_MOODS.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.emoji} {m.label}
+                </option>
+              ))}
+            </select>
+            {e.musicMood !== "auto" && e.musicSource !== "nenhuma" && (
+              <audio key={e.musicMood} src={`/api/sounds/music/${e.musicMood}`} controls preload="none" className="h-9 w-56 shrink-0" />
+            )}
+          </div>
+        </Field>
+        <Field label="Efeitos sonoros" hint="Whoosh/impacto do ritmo e os efeitos que o roteiro marca na palavra certa (susto, sino, moeda…). Sons que faltarem, o Claude cria e guarda.">
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={e.soundEffects} onChange={(ev) => setE({ soundEffects: ev.target.checked })} />
+            ligados
+            <Link href="/moldes/sons" className="ml-2 text-xs underline">
+              🔊 ver a biblioteca de sons
+            </Link>
+          </label>
         </Field>
       </div>
 

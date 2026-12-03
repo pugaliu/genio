@@ -322,4 +322,16 @@ export const MIGRATIONS: string[] = [
     created_at  TEXT NOT NULL DEFAULT (datetime('now'))
   );
   `,
+  /* 15 — efeitos sonoros e músicas em código (Fase 25): sons novos criados pelo Claude como receita do sintetizador */ `
+  CREATE TABLE sounds (
+    id          TEXT PRIMARY KEY,                             -- id curto (ex.: "rugido-dragao")
+    name        TEXT NOT NULL,
+    mood        TEXT NOT NULL,                                -- clima (lib/soundCatalog.ts SOUND_MOODS)
+    description TEXT NOT NULL,                                -- quando usar
+    spec        TEXT NOT NULL,                                -- JSON (SoundRecipe, lib/synth.ts)
+    uses        INTEGER NOT NULL DEFAULT 0,                   -- quantos vídeos usaram
+    source_job  INTEGER,                                      -- job que pediu o som
+    created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  `,
 ];

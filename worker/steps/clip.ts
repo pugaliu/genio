@@ -95,8 +95,16 @@ export async function prepareClip(ctx: StepContext) {
     } else visuals[id] = null;
     return { ...s, id, chapterIndex: 0, chapterTitle: r.data.title };
   });
-  const out: ScenesFile = { title: r.data.title, language: scenesFile.language, chapters: [{ title: r.data.title }], scenes };
+  const out: ScenesFile = {
+    title: r.data.title,
+    language: scenesFile.language,
+    chapters: [{ title: r.data.title }],
+    scenes,
+    ...(scenesFile.musicMood ? { musicMood: scenesFile.musicMood } : {}),
+  };
   writeJson(path.join(ctx.dir, "scenes.json"), out);
+  // efeitos sonoros (Fase 25): os sons criados para o vídeo de origem vêm junto (sem nova chamada ao Claude)
+  if (exists(path.join(srcDir, "sounds.json"))) fs.copyFileSync(path.join(srcDir, "sounds.json"), path.join(ctx.dir, "sounds.json"));
   writeJson(path.join(ctx.dir, "visuals.json"), visuals);
   writeJson(path.join(ctx.dir, "credits.json"), credits);
   // as imagens já foram revisadas pelo Claude no vídeo de origem: não gasta o limite de novo

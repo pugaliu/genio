@@ -24,7 +24,8 @@
     "test:pace": "tsx scripts/test-pace.ts",
     "test:quality": "tsx scripts/test-quality.ts",
     "test:learn-style": "tsx scripts/test-learn-style.ts",
-    "test:stick": "tsx scripts/test-stick-library.ts"
+    "test:stick": "tsx scripts/test-stick-library.ts",
+    "test:sounds": "tsx scripts/test-sounds.ts"
   },
   "dependencies": {
     "@remotion/bundler": "^4.0.548",

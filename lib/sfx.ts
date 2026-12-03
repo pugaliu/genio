@@ -1,15 +1,21 @@
-// Efeitos sonoros do ritmo (V2 Fase 23): "whoosh" nas trocas de cena e "impacto" quando o trecho acelera (clímax).
-// Sintetizados pelo FFmpeg (ruído filtrado / seno com queda) — nada baixado, nada pago. Ficam em data/cache/sfx/.
-// Quantos entram vem do ritmo de cada cena (PACE_PROFILES.sfxPerMinute); a Fase 25 amplia a biblioteca.
+// Efeitos sonoros: os do ritmo (V2 Fase 23: "whoosh" nas trocas de cena e "impacto" quando o trecho acelera,
+// sintetizados pelo FFmpeg) e, desde a Fase 25, os que o ROTEIRO marca em cada cena (catálogo por clima em
+// lib/soundCatalog.ts + sons criados pelo Claude, lib/soundLibrary.ts), na palavra exata da narração.
+// Tudo gerado por código uma vez em data/cache/sfx/ — nada baixado, nada pago.
 import fs from "node:fs";
 import path from "node:path";
 import { DATA_DIR } from "./paths";
 import { ffmpeg } from "./proc";
-import { planSfx, scenePace } from "../remotion/pace";
+import { planSfx, scenePace, paceProfile } from "../remotion/pace";
+import { catalogSound } from "./soundCatalog";
+import { getSound, libraryWav, readJobSounds, writeRecipeWav, type JobSoundsFile } from "./soundLibrary";
+import type { Caption, SceneSfx } from "../remotion/types";
 
 export const SFX_DIR = path.join(DATA_DIR, "cache", "sfx");
+export const CATALOG_VERSION = 1; // mudar uma receita do catálogo → subir (gera arquivos novos)
 export type SfxKind = "whoosh" | "impact";
-export type SfxCue = { kind: SfxKind; atSec: number };
+/** kind = id do som (whoosh, impact, um do catálogo ou da biblioteca) */
+export type SfxCue = { kind: string; atSec: number; auto?: boolean };
 
 const MAX_CUES = 300;
 const FMT = "aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo";
@@ -66,26 +72,140 @@ export function sfxCues(
   }));
 }
 
+/** Arquivo WAV de um som pelo id (gera na 1ª vez). null = som desconhecido (a marca é ignorada). */
+export async function soundFile(id: string, jobSounds?: JobSoundsFile | null): Promise<string | null> {
+  if (id === "whoosh" || id === "impact") return ensureSfx(id);
+  const cat = catalogSound(id);
+  if (cat?.ffmpeg) return ensureSfx(cat.ffmpeg);
+  if (cat?.recipe) return writeRecipeWav(cat.recipe, path.join(SFX_DIR, `${id}-v${CATALOG_VERSION}.wav`));
+  const custom = jobSounds?.custom.find((s) => s.id === id);
+  if (custom) return writeRecipeWav(custom.recipe, path.join(SFX_DIR, "custom", `${id}-${hashRecipe(custom.recipe)}.wav`));
+  const fb = jobSounds?.fallback[id];
+  if (fb && fb !== id && catalogSound(fb)) return soundFile(fb, null);
+  const lib = getSound(id);
+  if (lib) return libraryWav(lib);
+  return null;
+}
+
+function hashRecipe(r: unknown): string {
+  const t = JSON.stringify(r);
+  let h = 2166136261;
+  for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619);
+  return (h >>> 0).toString(36);
+}
+
+/** Volume de cada som na mixagem (catálogo tem o seu; sons criados = 0,9). */
+export function soundVolume(id: string, jobSounds?: JobSoundsFile | null): number {
+  const cat = catalogSound(id) ?? catalogSound(jobSounds?.fallback[id] ?? "");
+  return cat ? cat.volume : 0.9;
+}
+
+/** Antecedência do som (riser/whoosh chegam antes da palavra). */
+const soundLead = (id: string, jobSounds?: JobSoundsFile | null) => (catalogSound(id) ?? catalogSound(jobSounds?.fallback[id] ?? ""))?.lead ?? 0;
+
+const normWord = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[^\p{L}\p{N}]/gu, "");
+
+/**
+ * Momentos dos efeitos MARCADOS pelo roteiro: na palavra indicada (tempo real da voz, pelas legendas) ou no início
+ * da cena. Respeita um espaço mínimo entre efeitos e um máximo por minuto (pelo ritmo do molde) para não poluir.
+ */
+export function markedCues(
+  scenes: { startSec: number; audioSec: number; sfx?: SceneSfx[]; narration?: string }[],
+  captions: Caption[],
+  basePace: number,
+  jobSounds?: JobSoundsFile | null,
+): SfxCue[] {
+  const words = captions.flatMap((c) => c.words ?? []);
+  const out: (SfxCue & { scene: number })[] = [];
+  for (const [si, s] of scenes.entries()) {
+    for (const mark of (s.sfx ?? []).slice(0, 2)) {
+      let at = s.startSec;
+      const target = mark.word ? normWord(mark.word) : "";
+      if (target) {
+        const hit = words.find((w) => w.s >= s.startSec - 0.05 && w.s <= s.startSec + s.audioSec + 0.2 && normWord(w.t) === target) ??
+          words.find((w) => w.s >= s.startSec - 0.05 && w.s <= s.startSec + s.audioSec + 0.2 && normWord(w.t).startsWith(target.slice(0, Math.max(4, target.length - 2))));
+        if (hit) at = hit.s;
+        else if (!words.length) {
+          // vozes locais não dão tempo de palavra: estima pela posição da palavra no texto
+          const toks = s.narration?.split(/\s+/) ?? [];
+          const k = toks.findIndex((t) => normWord(t) === target);
+          if (k >= 0 && toks.length) at = s.startSec + (k / toks.length) * s.audioSec;
+        }
+      }
+      out.push({ kind: mark.id, atSec: Math.max(0, at - soundLead(mark.id, jobSounds)), scene: si });
+    }
+  }
+  out.sort((a, b) => a.atSec - b.atSec);
+  // no máximo (efeitos por minuto do ritmo + 4) em qualquer minuto, espalhados (meio intervalo entre cenas
+  // diferentes); dois da MESMA cena (ex.: riser + susto) só precisam de 0,8 s
+  const perMin = paceProfile(basePace).sfxPerMinute + 4;
+  const sceneGap = 30 / perMin;
+  const kept: (SfxCue & { scene: number })[] = [];
+  for (const c of out) {
+    const prev = kept[kept.length - 1];
+    if (prev && c.atSec - prev.atSec < (prev.scene === c.scene ? 0.8 : sceneGap)) continue;
+    if (kept.filter((k) => k.atSec > c.atSec - 60).length >= perMin) continue;
+    kept.push(c);
+  }
+  return kept.map(({ scene: _s, ...c }) => (void _s, c));
+}
+
+/**
+ * Todos os efeitos do vídeo: os marcados pelo roteiro + os automáticos do ritmo (whoosh/impacto) nas cenas que
+ * não têm marca no começo (e longe de outro efeito).
+ */
+export function allCues(
+  scenes: { startSec: number; audioSec: number; pace?: number; chapterIndex: number; sfx?: SceneSfx[]; narration?: string }[],
+  captions: Caption[],
+  basePace: number,
+  jobSounds?: JobSoundsFile | null,
+): SfxCue[] {
+  const marked = markedCues(scenes, captions, basePace, jobSounds);
+  const auto = sfxCues(scenes, basePace)
+    .filter((a) => !marked.some((m) => Math.abs(m.atSec - a.atSec) < 1.2))
+    .map((a) => ({ ...a, auto: true }));
+  return [...marked, ...auto].sort((a, b) => a.atSec - b.atSec).slice(0, MAX_CUES);
+}
+
+export { readJobSounds };
+
 /**
  * Monta a trilha de efeitos (WAV estéreo 48 kHz com a duração do vídeo). Sem efeitos → null.
  * O grafo vai num arquivo (-/filter_complex) para não estourar o limite de linha de comando do Windows.
  */
-export async function buildSfxTrack(cues: SfxCue[], durationSec: number, out: string, signal?: AbortSignal): Promise<string | null> {
-  const used = cues.filter((c) => c.atSec < durationSec - 0.2).slice(0, MAX_CUES);
+export async function buildSfxTrack(
+  cues: SfxCue[],
+  durationSec: number,
+  out: string,
+  signal?: AbortSignal,
+  jobSounds?: JobSoundsFile | null,
+): Promise<string | null> {
+  const wanted = cues.filter((c) => c.atSec < durationSec - 0.2).slice(0, MAX_CUES);
+  const ids = [...new Set(wanted.map((c) => c.kind))];
+  const files = new Map<string, string>();
+  for (const id of ids) {
+    const f = await soundFile(id, jobSounds).catch(() => null);
+    if (f) files.set(id, f);
+  }
+  const used = wanted.filter((c) => files.has(c.kind));
   if (!used.length) return null;
   const kinds = [...new Set(used.map((c) => c.kind))];
-  const files = await Promise.all(kinds.map((k) => ensureSfx(k)));
   const args: string[] = ["-y"];
-  for (const f of files) args.push("-i", f);
+  for (const k of kinds) args.push("-i", files.get(k)!);
   const lines: string[] = [];
   const labels: string[] = [];
   kinds.forEach((k, ki) => {
     const mine = used.filter((c) => c.kind === k);
-    lines.push(`[${ki}:a]${FMT},asplit=${mine.length}${mine.map((_, j) => `[${k}${j}]`).join("")}`);
+    const vol = soundVolume(k, jobSounds);
+    lines.push(`[${ki}:a]${FMT}${vol !== 1 ? `,volume=${vol}` : ""},asplit=${mine.length}${mine.map((_, j) => `[s${ki}_${j}]`).join("")}`);
     mine.forEach((c, j) => {
       const ms = Math.round(c.atSec * 1000);
-      lines.push(`[${k}${j}]adelay=${ms}|${ms}[d${k}${j}]`);
-      labels.push(`[d${k}${j}]`);
+      lines.push(`[s${ki}_${j}]adelay=${ms}|${ms}[d${ki}_${j}]`);
+      labels.push(`[d${ki}_${j}]`);
     });
   });
   const D = durationSec.toFixed(3);

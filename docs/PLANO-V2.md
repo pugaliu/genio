@@ -102,7 +102,7 @@ Já existe: palitinho com poses, cenários e ameaças fixos. Falta:
 
 > Execute a Fase 24: deixe todos os estilos mais dinâmicos (câmera, partículas, elementos entrando/saindo, texto animado). Transforme cenários, ações, objetos e personagens do palitinho numa biblioteca em arquivos separados; quando um roteiro pedir algo que não existe, o Claude cria a peça, valida com renderStill e guarda para reutilizar. FPS configurável no molde (12, 24, 30, 60).
 
-## Fase 25 — Efeitos sonoros e músicas em código
+## Fase 25 — Efeitos sonoros e músicas em código (feita em 03/12/2026, ver PROGRESSO)
 
 > Execute a Fase 25: biblioteca de efeitos sonoros e trilhas simples gerados por código (FFmpeg/síntese), catalogados por clima; o roteiro marca onde entra cada efeito; se faltar um som, o Claude cria e guarda.
 

@@ -60,7 +60,13 @@ export type Scene = {
   /** ritmo deste trecho, 1 a 5 (Fase 23); ausente = o ritmo base do molde */
   pace?: number;
   visual: SceneVisual;
+  /** efeitos sonoros desta cena (Fase 25): id do catálogo/biblioteca e a palavra da narração em que toca */
+  sfx?: SceneSfx[];
 };
+
+export type SceneSfx = { id: string; word?: string };
+/** som novo que o roteiro pediu (Fase 25): o Claude cria a receita na etapa Imagens e guarda na biblioteca */
+export type SoundRequest = { id: string; mood: string; description: string };
 
 export type ScenesFile = {
   title: string;
@@ -69,6 +75,9 @@ export type ScenesFile = {
   scenes: Scene[];
   /** palitinho (Fase 24): peças novas que o roteiro pediu (o Claude cria na etapa Imagens e guarda na biblioteca) */
   stickRequests?: StickRequest[];
+  /** Fase 25: clima da trilha de fundo escolhido pelo roteiro e sons novos pedidos */
+  musicMood?: string;
+  soundRequests?: SoundRequest[];
 };
 
 export type StickRequest = { id: string; kind: import("./stick/pieces").PieceKind; description: string };

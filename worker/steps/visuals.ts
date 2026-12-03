@@ -6,6 +6,7 @@ import { download, isGoodShape, normalizeImage, relevance, searchImages, type Im
 import { ClaudeLimitError, getClaudePause } from "../../lib/claude";
 import { markReviewPending, reviewImages, reviewNeeded } from "../../lib/imageReview";
 import { resolveJobPieces } from "../../lib/stickLibrary";
+import { resolveJobSounds } from "../../lib/soundLibrary";
 import { mediaSize } from "../../lib/proc";
 import type { ScenesFile } from "../../remotion/types";
 import { CancelledError, exists, readJson, writeJson, type StepContext } from "../context";
@@ -30,6 +31,7 @@ export async function visuals(ctx: StepContext) {
   if (exists(outFile)) {
     ctx.log("Imagens já prontas (retomando).");
     await runStickPieces(ctx, "visuals");
+    await runJobSounds(ctx);
     await runImageReview(ctx, "visuals");
     return;
   }
@@ -131,6 +133,7 @@ export async function visuals(ctx: StepContext) {
   fs.rmSync(partialFile, { force: true });
   ctx.log(`Imagens: ${found} cenas com imagem própria, ${missing} sem (créditos de ${credits.length} imagens em credits.json).`);
   await runStickPieces(ctx, "visuals");
+  await runJobSounds(ctx);
   await runImageReview(ctx, "visuals");
 }
 
@@ -162,6 +165,29 @@ export async function runStickPieces(ctx: StepContext, where: "visuals" | "thumb
     if (where === "thumbnail" && e instanceof ClaudeLimitError) throw e;
     ctx.log(`Biblioteca do palitinho: ${e instanceof Error ? e.message.slice(0, 200) : String(e)} (as cenas usam as peças prontas).`, "warn");
     return false;
+  }
+}
+
+/**
+ * Fase 25: sons que o roteiro marcou e que não estão no catálogo (biblioteca ou novos, criados pelo Claude numa
+ * chamada só). Nunca derruba o job: no limite do Pro fica pendente (o render tenta de novo) e entra o som pronto
+ * mais parecido. Chamado na etapa Imagens e, se ficou pendente, no Render.
+ */
+export async function runJobSounds(ctx: StepContext): Promise<void> {
+  if (!ctx.template.editStyle.soundEffects) return;
+  let context = "";
+  try {
+    const r = readJson<Research>(path.join(ctx.dir, "research.json"));
+    context = `${r.workingTitle} — ${r.summary}`.slice(0, 500);
+  } catch {
+    /* sem pesquisa */
+  }
+  try {
+    await resolveJobSounds(ctx.dir, { jobId: ctx.job.id, context, log: ctx.log, paused: !!getClaudePause(), checkCancelled: ctx.checkCancelled });
+  } catch (e) {
+    ctx.checkCancelled();
+    if (e instanceof CancelledError) throw e;
+    ctx.log(`Sons novos: ${e instanceof Error ? e.message.slice(0, 200) : String(e)} (entram os prontos mais parecidos).`, "warn");
   }
 }
 

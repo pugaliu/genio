@@ -10,8 +10,7 @@ export function musicDir(): string {
   return getSetting(SETTING_KEYS.musicDir) || MUSIC_DIR;
 }
 
-export function listMusic(): string[] {
-  const dir = musicDir();
+const filesIn = (dir: string): string[] => {
   try {
     return fs
       .readdirSync(dir)
@@ -21,4 +20,17 @@ export function listMusic(): string[] {
   } catch {
     return [];
   }
+};
+
+/**
+ * Faixas da pasta. Com um clima (Fase 25), prefere a subpasta com o nome dele (ex.: assets/music/terror/);
+ * sem subpasta (ou vazia), usa as faixas soltas na pasta.
+ */
+export function listMusic(mood?: string): string[] {
+  const dir = musicDir();
+  if (mood && /^[a-z]+$/.test(mood)) {
+    const sub = filesIn(path.join(dir, mood));
+    if (sub.length) return sub;
+  }
+  return filesIn(dir);
 }

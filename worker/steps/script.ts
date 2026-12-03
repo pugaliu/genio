@@ -25,6 +25,8 @@ import { exists, readJson, writeJson, type StepContext } from "../context";
 import { languageLabel, type Research } from "./research";
 import { getPiece, libraryPromptLines, MAX_NEW_PIECES, PIECE_ID_RE } from "../../lib/stickLibrary";
 import { extraIds, PIECE_KINDS } from "../../remotion/stick/pieces";
+import { MAX_NEW_SOUNDS, MAX_SFX_PER_SCENE, slugifySound, SOUND_ID_RE, soundPromptLines } from "../../lib/soundLibrary";
+import { SOUND_MOOD_IDS } from "../../lib/soundCatalog";
 
 const BASE_WPM = 150; // palavras por minuto da voz neural com velocidade +0%
 const MAX_BLOCK_MINUTES = 7; // cada chamada ao Claude escreve no máximo ~7 min de narração
@@ -32,8 +34,12 @@ const MAX_BLOCK_MINUTES = 7; // cada chamada ao Claude escreve no máximo ~7 min
 const opt = (max: number) => z.string().trim().max(max).optional();
 const pieceId = z.string().trim().toLowerCase().regex(PIECE_ID_RE, "id curto em minúsculas com hífen (ex.: cemiterio)");
 
+const soundId = z.string().trim().max(60);
+
 const SceneOutSchema = z.object({
   narration: z.string().trim().min(3).max(1200),
+  // efeitos sonoros (Fase 25): id do som e a palavra da narração em que toca
+  sfx: z.array(z.object({ id: soundId, word: opt(40) })).max(4).optional(),
   pace: z.number().int().min(1).max(5).optional(), // ritmo deste trecho (Fase 23); sem = o do molde
   visual: z.object({
     type: z.enum(VISUAL_TYPES),
@@ -80,6 +86,9 @@ export function blockSchema(chapterCount: number) {
     title: z.string().trim().min(3).max(120),
     // palitinho (Fase 24): peças que ainda não existem, descritas uma vez (o Claude cria na etapa Imagens)
     newPieces: z.array(z.object({ id: pieceId, kind: z.enum(PIECE_KINDS), description: z.string().trim().min(3).max(400) })).max(MAX_NEW_PIECES).optional(),
+    // efeitos sonoros (Fase 25): sons novos descritos uma vez e o clima da trilha
+    newSounds: z.array(z.object({ id: soundId, mood: z.enum(SOUND_MOOD_IDS), description: z.string().trim().min(3).max(300) })).max(6).optional(),
+    musicMood: z.enum(SOUND_MOOD_IDS).optional(),
     chapters: z
       .array(z.object({ title: z.string().trim().min(2).max(120), scenes: z.array(SceneOutSchema).min(1).max(120) }))
       .length(chapterCount, `Devolva exatamente ${chapterCount} capítulo(s).`),
@@ -105,6 +114,19 @@ export function momentPlacement(moment: string, n: number): { chapter: number; w
   if (/antes da conclus|antes do fim|before the (end|conclusion)/.test(m)) return { chapter: Math.max(0, n - 2), where: "end" };
   if (/final|fim|end|conclus/.test(m)) return { chapter: n - 1, where: "end" };
   return { chapter: Math.max(0, Math.floor(n / 2) - 1), where: "end" };
+}
+
+/** Marcas de efeito da cena: ids normalizados, no máximo 2, sem repetir. */
+export function cleanSfx(list: { id: string; word?: string }[]): { id: string; word?: string }[] {
+  const out: { id: string; word?: string }[] = [];
+  for (const x of list) {
+    const id = slugifySound(x.id);
+    if (!SOUND_ID_RE.test(id) || out.some((o) => o.id === id)) continue;
+    const word = x.word?.replace(/[^\p{L}\p{N}'-]/gu, "").trim();
+    out.push({ id, ...(word ? { word } : {}) });
+    if (out.length >= MAX_SFX_PER_SCENE) break;
+  }
+  return out;
 }
 
 /** Agrupa capítulos em blocos de até MAX_BLOCK_MINUTES. */
@@ -288,6 +310,7 @@ export async function script(ctx: StepContext) {
         : `Cada capítulo: cerca de ${wordsPerChapter} palavras de narração no total (somando as cenas). Isso é importante: o vídeo precisa ter ~${ctx.minutes} min.`,
       short ? "" : sceneSizeLine(t.editStyle.pace, story),
       ...paceMarkLines(short ? clampPace(Math.max(4, t.editStyle.pace)) : t.editStyle.pace, short),
+      ...(t.editStyle.soundEffects ? soundPromptLines(short ? Math.max(4, t.editStyle.pace) : t.editStyle.pace, short) : []),
       short ? "- SHORT: a primeira frase é o gancho (prende em 1–2 segundos, sem 'olá'); uma ideia só; termina com virada ou frase de impacto que dá vontade de rever." : "",
       "",
       "## Narração (vai para uma voz sintética)",
@@ -355,6 +378,7 @@ export async function script(ctx: StepContext) {
           chapterTitle: c.title,
           narration: s.narration.replace(/\s+/g, " ").trim(),
           ...(s.pace ? { pace: clampPace(s.pace) } : {}),
+          ...(t.editStyle.soundEffects && s.sfx?.length ? { sfx: cleanSfx(s.sfx) } : {}),
           // história animada: a cena com "stick" é sempre do tipo stick
           visual: story && s.visual.stick ? { ...s.visual, type: "stick" } : s.visual,
         });
@@ -376,7 +400,21 @@ export async function script(ctx: StepContext) {
     if (Object.keys(clean).length) st.extra = clean;
     else delete st.extra;
   }
-  const file: ScenesFile = { title: parts[0].title, language: t.language, chapters, scenes, ...(stickRequests.length ? { stickRequests } : {}) };
+  // sons novos pedidos (Fase 25): um por id, só os que alguma cena usa
+  const usedSounds = new Set(scenes.flatMap((s) => (s.sfx ?? []).map((x) => x.id)));
+  const soundRequests = [
+    ...new Map(parts.flatMap((p) => p.newSounds ?? []).map((r) => ({ ...r, id: slugifySound(r.id) })).filter((r) => usedSounds.has(r.id)).map((r) => [r.id, r] as const)).values(),
+  ].slice(0, MAX_NEW_SOUNDS);
+  const musicMood = parts.find((p) => p.musicMood)?.musicMood;
+  const file: ScenesFile = {
+    title: parts[0].title,
+    language: t.language,
+    chapters,
+    scenes,
+    ...(stickRequests.length ? { stickRequests } : {}),
+    ...(musicMood ? { musicMood } : {}),
+    ...(soundRequests.length ? { soundRequests } : {}),
+  };
   writeJson(out, file);
   updateJob(ctx.job.id, { title: file.title });
   const words = scenes.reduce((a, s) => a + countWords(s.narration), 0);

@@ -14,7 +14,11 @@ import { composeDescription } from "../../lib/metadataCompose";
 import { updateVideo } from "../../lib/videos";
 import type { Caption, RenderScene, ScenesFile, VideoProps } from "../../remotion/types";
 import { regroupCaptions } from "../../remotion/captions/style";
-import { buildSfxTrack, sfxCues } from "../../lib/sfx";
+import { allCues, buildSfxTrack, readJobSounds } from "../../lib/sfx";
+import { ensureMusic, guessMood, isMusicMood } from "../../lib/musicSynth";
+import { CATALOG_IDS, moodLabel, type SoundMood } from "../../lib/soundCatalog";
+import { runJobSounds } from "./visuals";
+import type { Research } from "./research";
 import { learnedSpecForJob } from "../../lib/learnedStyles";
 import { readJobPieces, stickPiecesFor } from "../../lib/stickLibrary";
 import { exists, readJson, writeJson, type StepContext } from "../context";
@@ -118,9 +122,9 @@ export function chunkHash(props: VideoProps, dir: string, serveUrl: string, a: n
 
 // ───────────────────────── música ─────────────────────────
 
-/** Escolhe faixas (ordem embaralhada pelo id do job) até cobrir a duração do vídeo. */
-async function pickMusic(jobId: number, durationSec: number): Promise<string[]> {
-  const all = listMusic();
+/** Escolhe faixas da pasta (ordem embaralhada pelo id do job) até cobrir a duração do vídeo. */
+async function pickMusic(jobId: number, durationSec: number, mood?: string): Promise<string[]> {
+  const all = listMusic(mood);
   if (!all.length) return [];
   const start = jobId % all.length;
   const ordered = [...all.slice(start), ...all.slice(0, start)];
@@ -141,18 +145,84 @@ async function pickMusic(jobId: number, durationSec: number): Promise<string[]> 
   return picked;
 }
 
-/** Trilha de efeitos sonoros do ritmo (Fase 23): whoosh nas trocas e impacto no clímax. Falhar aqui não para o vídeo. */
+/** Clima da trilha (Fase 25): o do molde; "auto" = o que o roteiro escolheu; senão, adivinhado pelo nicho/título. */
+export function musicMoodFor(ctx: StepContext): SoundMood {
+  const fixed = ctx.template.editStyle.musicMood;
+  if (isMusicMood(fixed)) return fixed;
+  let scenesMood: string | undefined;
+  let text = `${ctx.template.niche} ${ctx.template.goal}`;
+  try {
+    const sf = readJson<ScenesFile>(path.join(ctx.dir, "scenes.json"));
+    scenesMood = sf.musicMood;
+    text += ` ${sf.title}`;
+  } catch {
+    /* sem roteiro */
+  }
+  if (isMusicMood(scenesMood)) return scenesMood;
+  try {
+    const r = readJson<Research>(path.join(ctx.dir, "research.json"));
+    text += ` ${r.workingTitle} ${r.summary}`;
+  } catch {
+    /* sem pesquisa */
+  }
+  return guessMood(text, ctx.style === "palitinho");
+}
+
+/**
+ * Música de fundo (Fase 25): pasta do dono (preferindo a subpasta do clima) e/ou trilha gerada em código no clima.
+ * loop = a faixa gerada é repetida pelo FFmpeg até cobrir o vídeo (o loop emenda sem corte).
+ */
+export async function chooseMusic(ctx: StepContext, durationSec: number): Promise<{ tracks: string[]; loop: boolean; mood: SoundMood | null }> {
+  const source = ctx.template.editStyle.musicSource ?? "auto";
+  if (source === "nenhuma") return { tracks: [], loop: false, mood: null };
+  const mood = musicMoodFor(ctx);
+  if (source !== "gerada") {
+    const tracks = await pickMusic(ctx.job.id, durationSec, mood);
+    if (tracks.length || source === "pasta") return { tracks, loop: false, mood };
+  }
+  try {
+    return { tracks: [await ensureMusic(mood, ctx.job.id)], loop: true, mood };
+  } catch (e) {
+    ctx.log(`Não consegui gerar a trilha (${e instanceof Error ? e.message.slice(0, 200) : String(e)}); seguindo sem música.`, "warn");
+    return { tracks: [], loop: false, mood };
+  }
+}
+
+/**
+ * Trilha de efeitos sonoros: os marcados pelo roteiro (Fase 25, na palavra certa) + os do ritmo (Fase 23: whoosh
+ * nas trocas e impacto no clímax). Falhar aqui não para o vídeo.
+ */
 async function sfxTrack(ctx: StepContext, durationSec: number): Promise<string | null> {
+  if (ctx.template.editStyle.soundEffects === false) return null;
   try {
     const scenesFile = readJson<ScenesFile>(path.join(ctx.dir, "scenes.json"));
     const timeline = readJson<Timeline>(path.join(ctx.dir, "timeline.json"));
+    // sons novos que ficaram pendentes (limite do Pro na etapa Imagens): tenta de novo agora
+    const needsCustom = scenesFile.scenes.some((s) => s.sfx?.some((x) => !CATALOG_IDS.has(x.id)));
+    if (needsCustom && readJobSounds(ctx.dir)?.status !== "done") await runJobSounds(ctx);
+    const jobSounds = readJobSounds(ctx.dir);
+    const captions = exists(path.join(ctx.dir, "subtitles.json")) ? readJson<Caption[]>(path.join(ctx.dir, "subtitles.json")) : [];
     const byId = new Map(timeline.scenes.map((t) => [t.id, t]));
     const scenes = scenesFile.scenes
       .filter((s) => byId.has(s.id))
-      .map((s) => ({ startSec: byId.get(s.id)!.startFrame / timeline.fps, pace: s.pace, chapterIndex: s.chapterIndex }));
-    const cues = sfxCues(scenes, ctx.template.editStyle.pace);
-    const out = await buildSfxTrack(cues, durationSec, path.join(ctx.dir, "sfx.wav"), ctx.signal);
-    if (out) ctx.log(`Efeitos sonoros do ritmo: ${cues.filter((c) => c.kind === "whoosh").length} whoosh, ${cues.filter((c) => c.kind === "impact").length} impacto(s).`);
+      .map((s) => ({
+        startSec: byId.get(s.id)!.startFrame / timeline.fps,
+        audioSec: byId.get(s.id)!.audioSec,
+        pace: s.pace,
+        chapterIndex: s.chapterIndex,
+        sfx: s.sfx,
+        narration: s.narration,
+      }));
+    const cues = allCues(scenes, captions, ctx.template.editStyle.pace, jobSounds);
+    const out = await buildSfxTrack(cues, durationSec, path.join(ctx.dir, "sfx.wav"), ctx.signal, jobSounds);
+    if (out) {
+      const auto = cues.filter((c) => c.auto);
+      const marked = cues.filter((c) => !c.auto);
+      ctx.log(
+        `Efeitos sonoros do ritmo: ${auto.filter((c) => c.kind === "whoosh").length} whoosh, ${auto.filter((c) => c.kind === "impact").length} impacto(s)` +
+          (marked.length ? `; marcados pelo roteiro: ${marked.length} (${[...new Set(marked.map((c) => c.kind))].join(", ")}).` : "."),
+      );
+    }
     return out;
   } catch (e) {
     if (ctx.signal.aborted) throw e;
@@ -165,13 +235,14 @@ const SFX_VOLUME = 0.35;
 
 export async function mixAudio(ctx: StepContext, silent: string, out: string, durationSec: number) {
   const narration = path.join(ctx.dir, "narration.wav");
-  const tracks = await pickMusic(ctx.job.id, durationSec);
+  const music = await chooseMusic(ctx, durationSec);
+  const tracks = music.tracks;
   const sfx = await sfxTrack(ctx, durationSec);
   const vol = ctx.template.editStyle.musicVolume ?? (Number(getSetting(SETTING_KEYS.musicVolume) ?? "0.18") || 0.18);
   const fmt = "aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo";
   const D = durationSec.toFixed(3);
   const args = ["-i", silent, "-i", narration];
-  for (const t of tracks) args.push("-i", t);
+  for (const t of tracks) args.push(...(music.loop ? ["-stream_loop", "-1"] : []), "-i", t);
   const sfxIn = sfx ? tracks.length + 2 : -1;
   if (sfx) args.push("-i", sfx);
   const sfxChain = sfx ? `[${sfxIn}:a]${fmt},volume=${SFX_VOLUME}[fx]` : "";
@@ -187,12 +258,17 @@ export async function mixAudio(ctx: StepContext, silent: string, out: string, du
       ...(sfx ? [sfxChain] : []),
       `[voice][ducked]${sfx ? "[fx]" : ""}amix=inputs=${sfx ? 3 : 2}:duration=first:normalize=0,alimiter=limit=0.95[aout]`,
     ].join(";");
-    ctx.log(`Música: ${tracks.map((t) => path.basename(t)).join(", ")} (volume ${vol}, com ducking).`);
+    ctx.log(
+      music.loop
+        ? `Música gerada em código: clima ${moodLabel(music.mood ?? "")} (volume ${vol}, com ducking).`
+        : `Música: ${tracks.map((t) => path.basename(t)).join(", ")} (volume ${vol}, com ducking${music.mood ? `, clima ${moodLabel(music.mood)}` : ""}).`,
+    );
   } else {
     filter = sfx
       ? [`[1:a]${fmt}[voice]`, sfxChain, `[voice][fx]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95[aout]`].join(";")
       : `[1:a]${fmt},alimiter=limit=0.95[aout]`;
-    ctx.log("Sem música de fundo: a pasta assets/music está vazia (veja docs/PENDENTE.md).", "warn");
+    if (ctx.template.editStyle.musicSource === "nenhuma") ctx.log("Sem música de fundo (escolha do molde).");
+    else ctx.log("Sem música de fundo: a pasta de músicas está vazia (veja docs/PENDENTE.md).", "warn");
   }
   await ffmpeg(
     [...args, "-filter_complex", filter, "-map", "0:v", "-map", "[aout]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", D, "-movflags", "+faststart", out],

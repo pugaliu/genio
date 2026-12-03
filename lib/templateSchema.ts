@@ -89,6 +89,14 @@ export const FPS_OPTIONS = [
   { id: 60, label: "60", hint: "Bem fluido (jogos, esportes). O render demora cerca de 2x e o arquivo fica maior." },
 ] as const;
 export type FpsOption = (typeof FPS_OPTIONS)[number]["id"];
+export const MUSIC_SOURCES = [
+  { id: "auto", label: "Automático", hint: "Usa a pasta de músicas se ela tiver faixas; senão, gera uma trilha no clima do vídeo." },
+  { id: "pasta", label: "Minha pasta", hint: "Faixas da pasta de músicas (Config). Subpastas com o nome do clima (ex.: terror/) são preferidas." },
+  { id: "gerada", label: "Gerada", hint: "Trilha simples criada em código no clima escolhido (sem direitos autorais)." },
+  { id: "nenhuma", label: "Sem música", hint: "Só voz e efeitos." },
+] as const;
+export type MusicSource = (typeof MUSIC_SOURCES)[number]["id"];
+
 export const DYNAMICS = [
   { id: 0, label: "Parado", hint: "Como antes: só o movimento próprio do estilo." },
   { id: 1, label: "Leve", hint: "Câmera respirando devagar e poucas partículas." },
@@ -117,6 +125,10 @@ export const EditStyleSchema = z.object({
   // Fase 24 (moldes antigos ganham os padrões: 30 qps e movimento médio)
   fps: z.preprocess((v) => nearestFps(v), z.union([z.literal(12), z.literal(24), z.literal(30), z.literal(60)])) as unknown as z.ZodType<FpsOption>,
   dynamics: z.preprocess((v) => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(3, Math.round(v))) : 2), z.number().int().min(0).max(3)) as unknown as z.ZodType<number>,
+  // Fase 25 (moldes antigos: "auto" = pasta de música se tiver faixas, senão trilha gerada; clima escolhido pelo roteiro)
+  musicSource: z.enum(["auto", "pasta", "gerada", "nenhuma"]).default("auto"),
+  musicMood: z.string().trim().max(30).default("auto"), // "auto" ou um clima de SOUND_MOODS
+  soundEffects: z.boolean().default(true), // efeitos sonoros (do ritmo + marcados pelo roteiro)
 });
 export type EditStyle = z.infer<typeof EditStyleSchema>;
 
@@ -231,7 +243,7 @@ export const EDIT_PRESETS = [
 export type EditPresetId = (typeof EDIT_PRESETS)[number]["id"];
 
 export function defaultEditStyle(): EditStyle {
-  return { preset: "documentario-classico", pace: 3, transition: "fade", zoom: "suave", textMix: "medio", musicVolume: null, rules: "", learned: [], fps: 30, dynamics: 2 };
+  return { preset: "documentario-classico", pace: 3, transition: "fade", zoom: "suave", textMix: "medio", musicVolume: null, rules: "", learned: [], fps: 30, dynamics: 2, musicSource: "auto", musicMood: "auto", soundEffects: true };
 }
 
 // ───────────────────────── estilo de legenda (Fase 29) ─────────────────────────
