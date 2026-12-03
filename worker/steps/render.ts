@@ -1,5 +1,6 @@
 // Etapa 5 — render: Remotion desenha o vídeo (sem som) em pedaços de 2 min (retomável, não trava em vídeos longos),
 // o FFmpeg junta os pedaços e mistura narração + música de fundo com ducking (a música abaixa quando a voz fala).
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -9,6 +10,8 @@ import { listMusic } from "../../lib/music";
 import { ffmpeg, mediaDuration } from "../../lib/proc";
 import { getSetting, SETTING_KEYS } from "../../lib/settings";
 import { updateJob } from "../../lib/jobs";
+import { composeDescription } from "../../lib/metadataCompose";
+import { updateVideo } from "../../lib/videos";
 import type { Caption, RenderScene, ScenesFile, VideoProps } from "../../remotion/types";
 import { exists, readJson, writeJson, type StepContext } from "../context";
 import type { Timeline } from "./voice";
@@ -57,6 +60,39 @@ export function buildProps(ctx: StepContext, baseUrl: string): VideoProps {
     scenes,
     captions,
   };
+}
+
+// ───────────────────────── pedaços que mudaram ─────────────────────────
+
+const HASH_MARGIN = 60; // frames antes/depois do pedaço (transições olham a cena vizinha)
+
+/**
+ * Impressão digital de um pedaço [a, b]: tudo que pode mudar os quadros dele (props globais, cenas e legendas que
+ * encostam no trecho, data/tamanho das imagens e versão do bundle). Igual ao do render anterior = reaproveita.
+ */
+export function chunkHash(props: VideoProps, dir: string, serveUrl: string, a: number, b: number): string {
+  const { scenes, captions, totalFrames: _total, ...global } = props;
+  void _total; // a duração total só muda o tamanho da composição, não os quadros deste trecho
+  const lo = a - HASH_MARGIN;
+  const hi = b + HASH_MARGIN;
+  const fileSig = (rel: string | null) => {
+    if (!rel) return null;
+    try {
+      const st = fs.statSync(path.join(dir, ...rel.replace(/^\.\//, "").split("/")));
+      return `${Math.round(st.mtimeMs)}:${st.size}`;
+    } catch {
+      return "missing";
+    }
+  };
+  const near = scenes
+    .filter((s) => s.startFrame <= hi && s.startFrame + s.durationInFrames - 1 >= lo)
+    .map((s) => ({ ...s, imageSig: fileSig(s.imageUrl), blurSig: fileSig(s.blurUrl) }));
+  const fps = props.fps;
+  const caps = captions.filter((c) => c.end * fps >= lo && c.start * fps <= hi);
+  return crypto
+    .createHash("sha1")
+    .update(JSON.stringify({ serveUrl, a, b, global, near, caps }))
+    .digest("hex");
 }
 
 // ───────────────────────── música ─────────────────────────
@@ -144,12 +180,26 @@ export async function render(ctx: StepContext) {
 
     const files: string[] = [];
     const t0 = Date.now();
+    // render/parts.json: hash de cada pedaço já feito. Depois de editar cenas, só os pedaços com hash diferente são refeitos.
+    const partsFile = path.join(partsDir, "parts.json");
+    const hadHashes = exists(partsFile);
+    const hashes: Record<string, string> = hadHashes ? readJson<Record<string, string>>(partsFile) : {};
+    const hashProps = buildProps(ctx, ".");
+    let reused = 0;
     for (let c = 0; c < chunks.length; c++) {
       ctx.checkCancelled();
       const [a, b] = chunks[c];
-      const file = path.join(partsDir, `part-${String(c + 1).padStart(3, "0")}.mp4`);
+      const name = `part-${String(c + 1).padStart(3, "0")}.mp4`;
+      const file = path.join(partsDir, name);
       files.push(file);
-      if (exists(file)) continue;
+      const hash = chunkHash(hashProps, ctx.dir, serveUrl, a, b);
+      if (exists(file) && (hashes[name] === hash || (!hadHashes && !(name in hashes)))) {
+        // mesmo hash = nada mudou; sem parts.json = retomada de um render antigo (de antes do editor de cenas)
+        hashes[name] = hash;
+        reused++;
+        continue;
+      }
+      fs.rmSync(file, { force: true });
       const tmp = file.replace(/\.mp4$/, ".tmp.mp4");
       const c0 = Date.now();
       await renderMedia({
@@ -171,10 +221,14 @@ export async function render(ctx: StepContext) {
         onProgress: ({ progress }) => ctx.progress(((a + progress * (b - a + 1)) / total) * 0.95),
       });
       fs.renameSync(tmp, file);
+      hashes[name] = hash;
+      writeJson(partsFile, hashes);
       const secs = (Date.now() - c0) / 1000;
       ctx.log(`Pedaço ${c + 1}/${chunks.length} pronto em ${Math.round(secs)} s (${((b - a + 1) / secs).toFixed(1)} frames/s).`);
     }
 
+    writeJson(partsFile, hashes);
+    if (reused) ctx.log(`${reused} de ${chunks.length} pedaço(s) não mudaram e foram reaproveitados.`);
     // junta os pedaços (sem recodificar) e mistura o áudio
     ctx.checkCancelled();
     const silent = path.join(ctx.dir, "video_silent.mp4");
@@ -205,9 +259,24 @@ async function finishVideo(ctx: StepContext, file: string, expectedSec: number) 
     .prepare(
       `INSERT INTO videos (job_id, channel_id, title, video_path, duration_sec, status)
        VALUES (?, ?, ?, ?, ?, 'ready')
-       ON CONFLICT(job_id) DO UPDATE SET title = excluded.title, video_path = excluded.video_path,
+       ON CONFLICT(job_id) DO UPDATE SET title = COALESCE(videos.title, excluded.title), video_path = excluded.video_path,
          duration_sec = excluded.duration_sec, updated_at = datetime('now')`,
     )
     .run(ctx.job.id, ctx.template.channelId, title, file, dur);
   ctx.log(`Vídeo pronto: ${Math.floor(dur / 60)} min ${Math.round(dur % 60)} s, ${sizeMb.toFixed(0)} MB.`);
+  // render de novo depois de editar cenas (os metadados já existem): remonta a descrição sem Claude,
+  // com os capítulos nos tempos novos e os créditos das imagens trocadas. Título e tags ficam como estão.
+  const metaFile = path.join(ctx.dir, "metadata.json");
+  if (exists(metaFile)) {
+    try {
+      const meta = readJson<{ intro: string; hashtags: string[] }>(metaFile);
+      const { description, chapters } = composeDescription(ctx.dir, ctx.template, meta.intro, meta.hashtags);
+      writeJson(metaFile, { ...meta, description, chapters });
+      const row = getDb().prepare("SELECT id FROM videos WHERE job_id = ?").get(ctx.job.id) as { id: number } | undefined;
+      if (row) updateVideo(row.id, { description });
+      ctx.log("Descrição remontada com os capítulos e créditos novos (título e tags mantidos).");
+    } catch (e) {
+      ctx.log(`Não consegui remontar a descrição: ${e instanceof Error ? e.message : String(e)}`, "warn");
+    }
+  }
 }

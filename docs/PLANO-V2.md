@@ -20,7 +20,7 @@ Cada fase diz o que **já existe** (não refazer) e o que **falta**. Antes de me
 
 > Execute a Fase 0: o CLAUDE.md ainda é o da v1 (fala em 3 estilos, só vídeos longos etc.). Reescreva o CLAUDE.md para refletir o código atual (estilos, presets de edição, Shorts, vozes locais, fila de upload, painel, aprendizado por avaliação, produto ↔ molde, launcher), mantendo as restrições do dono. Registre a Fase 8 no docs/PROGRESSO.md com o que o código já faz. Não mude código.
 
-## Fase 10 — Editor de cenas (ainda não existe)
+## Fase 10 — Editor de cenas (feita em 02/12/2026, ver PROGRESSO)
 
 > Execute a Fase 10: na aba Upload, linha do tempo do vídeo em cenas (miniatura + narração). Por cena: trocar a imagem (nova busca, escolher entre opções ou enviar a minha), tirar a cena, editar a frase (regera só o áudio dela). Botão "Renderizar de novo" refazendo só o necessário. Para o estilo palitinho, permitir trocar cenário/ação/humor da cena.
 

@@ -22,3 +22,8 @@
 ## V2
 
 - **Fase 0 (documentação):** nada pendente. O `CLAUDE.md` foi reescrito para o estado atual do Gênio; se algo nele não bater com o que você quer, é só ajustar a seção "Restrições do dono".
+- **Fase 10 (editor de cenas):** para poupar tempo e limite, não renderizei nenhum vídeo de teste. Quando puder, faça uma conferência rápida com um vídeo **curto** já pronto: aba Upload → "Revisar e editar" → "🎬 Cenas do vídeo" → troque a imagem de uma cena, edite uma frase e clique em **"🎞️ Renderizar de novo"**; o vídeo some da lista enquanto refaz (acompanhe na aba Produção) e volta pronto. Confira a cena mudada no player.
+  - Vídeos feitos **antes** do editor são renderizados inteiros na primeira vez (eles não têm a "impressão digital" dos pedaços). Daí em diante, só os trechos de 2 min que mudaram.
+  - Frase editada com voz edge-tts precisa de internet (as vozes Kokoro/Piper não).
+  - A thumbnail não muda sozinha quando você troca a imagem de uma cena; se quiser, troque o fundo dela no painel de thumbnails ao lado.
+

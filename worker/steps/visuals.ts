@@ -2,8 +2,8 @@
 // normaliza com o FFmpeg (JPG até 2400 px) e cria uma versão desfocada para fundos de texto.
 import fs from "node:fs";
 import path from "node:path";
-import { download, isGoodShape, relevance, searchImages, type ImageCandidate } from "../../lib/images";
-import { ffmpeg, mediaSize } from "../../lib/proc";
+import { download, isGoodShape, normalizeImage, relevance, searchImages, type ImageCandidate } from "../../lib/images";
+import { mediaSize } from "../../lib/proc";
 import type { ScenesFile } from "../../remotion/types";
 import { exists, readJson, writeJson, type StepContext } from "../context";
 import type { Research } from "./research";
@@ -21,11 +21,6 @@ export type Credit = {
 export type VisualsFile = Record<string, { image: string; blur: string } | null>;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-async function normalize(src: string, jpg: string, blur: string, signal: AbortSignal) {
-  await ffmpeg(["-i", src, "-frames:v", "1", "-vf", "scale='min(2400,iw)':-2:flags=lanczos,format=yuvj420p", "-q:v", "3", jpg], { signal, timeoutMs: 120_000 });
-  await ffmpeg(["-i", jpg, "-frames:v", "1", "-vf", "scale=960:-2,boxblur=24:3,eq=brightness=-0.08", "-q:v", "5", blur], { signal, timeoutMs: 120_000 });
-}
 
 export async function visuals(ctx: StepContext) {
   const outFile = path.join(ctx.dir, "visuals.json");
@@ -85,7 +80,7 @@ export async function visuals(ctx: StepContext) {
           await download(c.url, tmp);
           const size = await mediaSize(tmp);
           if (!size || size.width < 800) throw new Error("imagem pequena");
-          await normalize(tmp, jpg, blur, ctx.signal);
+          await normalizeImage(tmp, jpg, blur, ctx.signal);
           got = c;
           break outer;
         } catch (e) {

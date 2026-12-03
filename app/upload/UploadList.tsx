@@ -12,6 +12,7 @@ import type { Channel } from "@/lib/channels";
 import type { StudioTask } from "@/lib/studio/runner";
 import type { Upload } from "@/lib/studio/uploads";
 import { QueueBar, ScheduledList, UploadPanel } from "./UploadPanel";
+import { SceneEditor } from "./SceneEditor";
 import type { QueueItem } from "@/lib/studio/queue";
 
 type ThumbView = ThumbOption & { index: number; selected: boolean; url: string };
@@ -381,6 +382,10 @@ function VideoEditor({ videoId, worker, onChange }: { videoId: number; worker: W
       </div>
 
       <Thumbnails detail={d} editable={editable} reload={() => load(false).then(onChange)} onRegenerate={() => regenerate("thumbnail")} />
+
+      <div className="lg:col-span-2">
+        <SceneEditor videoId={videoId} onRerender={onChange} />
+      </div>
     </div>
   );
 }

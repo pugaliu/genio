@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { cleanAuthor } from "./metadata";
+import { ffmpeg } from "./proc";
 import { DATA_DIR } from "./paths";
 import { getSetting, SETTING_KEYS } from "./settings";
 
@@ -22,6 +23,7 @@ export type ImageCandidate = {
   license: string;
   licenseUrl: string;
   sourceUrl: string; // página da imagem
+  thumb?: string; // versão pequena para mostrar na tela (editor de cenas)
 };
 
 const stripHtml = (s: string) =>
@@ -79,7 +81,7 @@ function cached<T>(key: string, fn: () => Promise<T>): Promise<T> {
 // ───────────────────────── provedores ─────────────────────────
 
 async function pexels(q: string, key: string): Promise<ImageCandidate[]> {
-  type R = { photos: { id: number; width: number; height: number; url: string; alt: string; photographer: string; src: { large2x: string; original: string } }[] };
+  type R = { photos: { id: number; width: number; height: number; url: string; alt: string; photographer: string; src: { large2x: string; original: string; medium?: string } }[] };
   const data = (await getJson(`https://api.pexels.com/v1/search?query=${encodeURIComponent(q)}&orientation=landscape&per_page=15`, {
     Authorization: key,
   })) as R;
@@ -94,11 +96,12 @@ async function pexels(q: string, key: string): Promise<ImageCandidate[]> {
     license: "Pexels License",
     licenseUrl: "https://www.pexels.com/license/",
     sourceUrl: p.url,
+    thumb: p.src.medium,
   }));
 }
 
 async function pixabay(q: string, key: string): Promise<ImageCandidate[]> {
-  type R = { hits: { id: number; pageURL: string; tags: string; largeImageURL: string; imageWidth: number; imageHeight: number; user: string }[] };
+  type R = { hits: { id: number; pageURL: string; tags: string; largeImageURL: string; webformatURL?: string; imageWidth: number; imageHeight: number; user: string }[] };
   const data = (await getJson(
     `https://pixabay.com/api/?key=${encodeURIComponent(key)}&q=${encodeURIComponent(q)}&image_type=photo&orientation=horizontal&safesearch=true&per_page=20`,
   )) as R;
@@ -113,6 +116,7 @@ async function pixabay(q: string, key: string): Promise<ImageCandidate[]> {
     license: "Pixabay Content License",
     licenseUrl: "https://pixabay.com/service/license-summary/",
     sourceUrl: h.pageURL,
+    thumb: h.webformatURL,
   }));
 }
 
@@ -168,6 +172,7 @@ async function wikimedia(q: string): Promise<ImageCandidate[]> {
       license,
       licenseUrl: md.LicenseUrl?.value ?? "",
       sourceUrl: ii.descriptionurl,
+      thumb: ii.thumburl?.replace(/\/1920px-/, "/480px-"),
     });
   }
   return out;
@@ -187,6 +192,7 @@ async function openverse(q: string): Promise<ImageCandidate[]> {
       license_url: string;
       foreign_landing_url: string;
       filetype: string | null;
+      thumbnail?: string | null;
     }[];
   };
   const params = new URLSearchParams({ q, license_type: "commercial,modification", page_size: "20", mature: "false" });
@@ -204,6 +210,7 @@ async function openverse(q: string): Promise<ImageCandidate[]> {
       license: `${r.license.toUpperCase() === "CC0" || r.license === "pdm" ? r.license.toUpperCase() : `CC ${r.license.toUpperCase()}`}${r.license_version && r.license !== "pdm" ? ` ${r.license_version}` : ""}`,
       licenseUrl: r.license_url,
       sourceUrl: r.foreign_landing_url,
+      thumb: r.thumbnail ?? undefined,
     }));
 }
 
@@ -273,4 +280,10 @@ export async function download(url: string, dest: string): Promise<void> {
   if (buf.length > 30 * 1024 * 1024) throw new Error("arquivo grande demais");
   if (buf.length < 5_000) throw new Error("arquivo pequeno demais");
   fs.writeFileSync(dest, buf);
+}
+
+/** Normaliza uma imagem baixada/enviada: JPG até 2400 px + versão desfocada (fundo de cartões de texto). */
+export async function normalizeImage(src: string, jpg: string, blur: string, signal?: AbortSignal) {
+  await ffmpeg(["-i", src, "-frames:v", "1", "-vf", "scale='min(2400,iw)':-2:flags=lanczos,format=yuvj420p", "-q:v", "3", jpg], { signal, timeoutMs: 120_000 });
+  await ffmpeg(["-i", jpg, "-frames:v", "1", "-vf", "scale=960:-2,boxblur=24:3,eq=brightness=-0.08", "-q:v", "5", blur], { signal, timeoutMs: 120_000 });
 }
