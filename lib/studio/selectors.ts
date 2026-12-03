@@ -26,6 +26,16 @@ export const TEXT = {
   dailyLimit: /(daily upload limit|limite diário de (envio|upload|uploads))/i,
   thumbnailUpload: /^(Enviar arquivo|Fazer upload de arquivo|Upload file|Upload thumbnail|Enviar miniatura)$/i,
   thumbnailPreview: /^(Miniatura enviada|Uploaded thumbnail|Thumbnail uploaded)$/i,
+  // legendas (.srt) — passo "Elementos do vídeo" → Adicionar legendas
+  subtitlesRow: /(Add subtitles|Adicionar legendas)/i,
+  subtitlesAdd: /^(Add|Adicionar)$/i,
+  subtitlesLanguagePrompt: /(Select (your |the )?video('s)? language|Selecione o idioma do vídeo|Selecionar idioma do vídeo|Escolha o idioma do vídeo)/i,
+  confirm: /^(Confirm|Confirmar|OK)$/i,
+  subtitlesUploadFile: /^(Upload file|Enviar arquivo|Fazer upload de arquivo|Carregar arquivo)$/i,
+  subtitlesWithTiming: /(With timing|Com marcação de tempo|Com tempo|Com sincronização)/i,
+  continue: /^(Continue|Continuar)$/i,
+  subtitlesDone: /^(Done|Concluído|Concluir)$/i,
+  close: /^(Close|Fechar|Cancel|Cancelar)$/i,
   thumbnailNeedsVerify: /(verify your account|verifique sua conta|verificar a conta).*thumbnail|thumbnail.*(verify|verifi)/i,
 };
 
@@ -59,6 +69,14 @@ export const sel = {
   dateInput: (p: Page) => p.locator("ytcp-date-picker input").first(),
   timeInput: (p: Page) => p.locator("#time-of-day-container input").first(),
   doneButton: (p: Page) => p.locator("#done-button").or(p.getByRole("button", { name: TEXT.done })).first(),
+  // botão "Adicionar" da linha "Adicionar legendas" (o primeiro "Adicionar" do passo; o id é semântico)
+  subtitlesAddButton: (p: Page) => p.locator("#subtitles-button").or(p.getByRole("button", { name: TEXT.subtitlesAdd })).first(),
+  dialogButton: (p: Page, name: RegExp) => p.getByRole("dialog").getByRole("button", { name }).or(p.getByRole("button", { name })).first(),
+  subtitlesUploadFile: (p: Page) =>
+    p.getByRole("menuitem", { name: TEXT.subtitlesUploadFile }).or(p.getByRole("option", { name: TEXT.subtitlesUploadFile })).or(p.getByRole("button", { name: TEXT.subtitlesUploadFile })).first(),
+  subtitlesWithTiming: (p: Page) => p.getByRole("radio", { name: TEXT.subtitlesWithTiming }).or(p.getByText(TEXT.subtitlesWithTiming)).first(),
+  languageOption: (p: Page, name: RegExp) => p.getByRole("option", { name }).or(p.getByRole("menuitem", { name })).or(p.getByRole("menuitemradio", { name })).first(),
+  languageDropdown: (p: Page) => p.getByRole("dialog").getByRole("button", { name: /(idioma|language)/i }).or(p.getByRole("dialog").getByRole("combobox")).first(),
   videoLink: (p: Page) => p.locator('a[href*="youtu.be/"], a[href*="youtube.com/shorts/"], a[href*="youtube.com/watch"]').first(),
 };
 

@@ -78,7 +78,14 @@ export function buildCaptions(narration: string, words: Word[], offsetSec: numbe
   let cur: Word[] = [];
   const flush = () => {
     if (!cur.length) return;
-    chunks.push({ start: offsetSec + cur[0].start, end: offsetSec + cur[cur.length - 1].end, text: cur.map((w) => w.text).join(" ") });
+    // tempo de cada palavra (karaokê, palavra destacada e reagrupamento dos estilos de legenda)
+    const r3 = (x: number) => Math.round(x * 1000) / 1000;
+    chunks.push({
+      start: offsetSec + cur[0].start,
+      end: offsetSec + cur[cur.length - 1].end,
+      text: cur.map((w) => w.text).join(" "),
+      words: cur.map((w) => ({ t: w.text, s: r3(offsetSec + w.start), e: r3(offsetSec + w.end) })),
+    });
     cur = [];
   };
   for (const w of ws) {

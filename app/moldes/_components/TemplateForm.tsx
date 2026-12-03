@@ -13,6 +13,7 @@ import {
 import type { Voice } from "@/lib/voices";
 import { btn, btnGhost, input, Field, Section } from "./ui";
 import { EditStyleSection } from "./EditStyleSection";
+import { CaptionSection } from "./CaptionSection";
 import { ProductIdeas } from "./ProductIdeas";
 
 type Props = {
@@ -222,7 +223,15 @@ export function TemplateForm({ initial, templateId, banner }: Props) {
         templateId={templateId}
       />
 
-      <Section title="Thumbnail e legendas">
+      <CaptionSection
+        t={t}
+        setT={(fn) => {
+          setSaved(false);
+          setT(fn);
+        }}
+      />
+
+      <Section title="Thumbnail e divulgação">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Estilo de thumbnail" hint={THUMBNAIL_PRESETS.find((p) => p.id === t.thumbnailStyle.preset)?.hint}>
             <select className={input} value={t.thumbnailStyle.preset} onChange={(e) => setThumb("preset", e.target.value)}>
@@ -236,10 +245,6 @@ export function TemplateForm({ initial, templateId, banner }: Props) {
           <Field label="Detalhes da thumbnail">
             <textarea className={input} rows={2} value={t.thumbnailStyle.notes} onChange={(e) => setThumb("notes", e.target.value)} placeholder="Cores, fonte, elementos, o que evitar" />
           </Field>
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={t.burnSubtitles} onChange={(e) => set("burnSubtitles", e.target.checked)} />
-            Legendas queimadas no vídeo
-          </label>
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" className="mt-1" checked={t.syntheticContent} onChange={(e) => set("syntheticContent", e.target.checked)} />
             <span>

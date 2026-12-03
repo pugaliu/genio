@@ -1,4 +1,5 @@
 // Tipos compartilhados entre o worker (Node) e o Remotion (navegador). Sem imports de Node aqui.
+import type { CaptionStyle } from "./captions/style";
 
 export const VISUAL_TYPES = ["stock_image", "text_card", "quote", "list", "stat", "map", "stick"] as const;
 export type VisualType = (typeof VISUAL_TYPES)[number];
@@ -60,7 +61,9 @@ export type ScenesFile = {
   scenes: Scene[];
 };
 
-export type Caption = { start: number; end: number; text: string }; // segundos, absolutos
+/** Uma palavra falada: texto, início e fim (segundos, absolutos). */
+export type CaptionWord = { t: string; s: number; e: number };
+export type Caption = { start: number; end: number; text: string; words?: CaptionWord[] }; // segundos, absolutos
 
 export type StyleId = "documentario" | "keynote" | "terminal" | "colagem" | "pixel" | "popup" | "palitinho";
 export type VideoFormat = "long" | "short";
@@ -91,6 +94,8 @@ export type VideoProps = {
   totalFrames: number;
   title: string;
   burnSubtitles: boolean;
+  /** Estilo de legenda do molde (Fase 29). Ausente = legenda própria do estilo visual. */
+  captionStyle?: CaptionStyle;
   scenes: RenderScene[];
   captions: Caption[];
 };

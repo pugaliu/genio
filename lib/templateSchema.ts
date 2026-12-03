@@ -1,6 +1,15 @@
 // Moldes: tipos, opções fixas e validação (zod). Sem banco: pode ser importado pela interface (client).
 // O formulário da aba Moldes, a API e (na Fase 5) o worker usam o mesmo formato `Template`.
 import { z } from "zod";
+import {
+  CAPTION_ANIMATIONS,
+  CAPTION_BACKGROUNDS,
+  CAPTION_FONTS,
+  CAPTION_HIGHLIGHTS,
+  CAPTION_POSITIONS,
+  DEFAULT_CAPTION_STYLE,
+  type CaptionStyle,
+} from "../remotion/captions/style";
 
 // ───────────────────────── opções fixas ─────────────────────────
 
@@ -156,6 +165,55 @@ export function defaultEditStyle(): EditStyle {
   return { preset: "documentario-classico", pace: "medio", transition: "fade", zoom: "suave", textMix: "medio", musicVolume: null, rules: "", learned: [] };
 }
 
+// ───────────────────────── estilo de legenda (Fase 29) ─────────────────────────
+// Opções e presets em remotion/captions/style.ts (o Remotion e a prévia usam os mesmos).
+
+const hex = z
+  .string()
+  .trim()
+  .regex(/^#[0-9a-fA-F]{6}$/, "Cor no formato #rrggbb.");
+const idsOf = <T extends readonly { id: string }[]>(arr: T) => z.enum(arr.map((x) => x.id) as [T[number]["id"], ...T[number]["id"][]]);
+
+export const CaptionStyleSchema = z.object({
+  preset: z.string().trim().min(1).max(60),
+  font: idsOf(CAPTION_FONTS),
+  size: z.number().min(28).max(140),
+  uppercase: z.boolean(),
+  textColor: hex,
+  highlightColor: hex,
+  outlineColor: hex,
+  outlineWidth: z.number().min(0).max(16),
+  shadow: z.boolean(),
+  background: idsOf(CAPTION_BACKGROUNDS),
+  backgroundColor: hex,
+  backgroundOpacity: z.number().min(0).max(1),
+  position: idsOf(CAPTION_POSITIONS),
+  wordsPerLine: z.number().int().min(1).max(12),
+  animation: idsOf(CAPTION_ANIMATIONS),
+  highlight: idsOf(CAPTION_HIGHLIGHTS),
+  italic: z.boolean(),
+  glow: z.boolean(),
+}) satisfies z.ZodType<CaptionStyle>;
+
+export const defaultCaptionStyle = (): CaptionStyle => ({ ...DEFAULT_CAPTION_STYLE });
+
+/** Lê um estilo salvo (JSON antigo/incompleto vira o padrão, campo a campo). */
+export function parseCaptionStyle(raw: unknown): CaptionStyle {
+  const base = defaultCaptionStyle();
+  if (!raw || typeof raw !== "object") return base;
+  const merged = { ...base, ...(raw as object) };
+  const r = CaptionStyleSchema.safeParse(merged);
+  if (r.success) return r.data;
+  // conserta só os campos inválidos
+  const out: Record<string, unknown> = { ...merged };
+  for (const issue of r.error.issues) {
+    const k = issue.path[0] as keyof CaptionStyle;
+    if (k) out[k] = base[k];
+  }
+  const again = CaptionStyleSchema.safeParse(out);
+  return again.success ? again.data : base;
+}
+
 // Sugestões para os campos de "momento" (o dono pode escrever outro).
 export const MOMENT_SUGGESTIONS = [
   "logo após o gancho (primeiros 60 s)",
@@ -209,6 +267,8 @@ export const TemplateInputSchema = z.object({
   productMoment: text(200),
   syntheticContent: z.boolean(),
   burnSubtitles: z.boolean(),
+  captionStyle: CaptionStyleSchema.default(defaultCaptionStyle),
+  uploadSrt: z.boolean().default(false), // enviar o .srt ao YouTube (legenda que o espectador liga/desliga)
   notes: text(5000),
   referenceLinks: z.array(z.url("Link de referência inválido.").max(500)).max(20),
   mode: z.enum(["manual", "auto"]),
@@ -242,6 +302,8 @@ export function emptyTemplate(): TemplateInput {
     productMoment: "no final do vídeo",
     syntheticContent: false,
     burnSubtitles: false,
+    captionStyle: defaultCaptionStyle(),
+    uploadSrt: false,
     notes: "",
     referenceLinks: [],
     mode: "manual",

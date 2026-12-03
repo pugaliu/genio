@@ -4,6 +4,7 @@ import {
   defaultEditStyle,
   EditStyleSchema,
   emptyTemplate,
+  parseCaptionStyle,
   type EditStyle,
   THUMBNAIL_PRESETS,
   VISUAL_STYLES,
@@ -41,6 +42,7 @@ type Row = {
   product_moment: string | null;
   synthetic_content: number;
   burn_subtitles: number;
+  caption_style: string | null;
   notes: string | null;
   reference_links: string | null;
   mode: "manual" | "auto";
@@ -90,6 +92,10 @@ function fromRow(r: Row): Template {
     productMoment: r.product_moment ?? "",
     syntheticContent: !!r.synthetic_content,
     burnSubtitles: !!r.burn_subtitles,
+    ...(() => {
+      const c = parseJson<{ style?: unknown; uploadSrt?: boolean }>(r.caption_style, {});
+      return { captionStyle: parseCaptionStyle(c.style), uploadSrt: !!c.uploadSrt };
+    })(),
     notes: r.notes ?? "",
     referenceLinks: parseJson<string[]>(r.reference_links, []),
     mode: r.mode,
@@ -119,6 +125,7 @@ function toParams(t: TemplateInput) {
     product_moment: t.productMoment,
     synthetic_content: t.syntheticContent ? 1 : 0,
     burn_subtitles: t.burnSubtitles ? 1 : 0,
+    caption_style: JSON.stringify({ style: t.captionStyle, uploadSrt: t.uploadSrt }),
     notes: t.notes,
     reference_links: JSON.stringify(t.referenceLinks),
     mode: t.mode,

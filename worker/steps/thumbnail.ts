@@ -84,7 +84,7 @@ async function framesFromVideo(ctx: StepContext) {
     const server = await serveDir(ctx.dir);
     try {
       const raw = fs.readFileSync(propsFile, "utf8").replace(/"\.\//g, `"${server.url}/`);
-      const props = { ...(JSON.parse(raw) as VideoProps), burnSubtitles: false };
+      const props = { ...(JSON.parse(raw) as VideoProps), burnSubtitles: false, captionStyle: undefined };
       const serveUrl = await getBundle((m) => ctx.log(m));
       const composition = await selectComposition({ serveUrl, id: "Main", inputProps: props, logLevel: "error" });
       for (const s of picked) {

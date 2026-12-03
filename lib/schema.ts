@@ -274,4 +274,14 @@ export const MIGRATIONS: string[] = [
   );
   CREATE INDEX idx_feedback_template ON template_feedback(template_id, id);
   `,
+  /* 10 — estilos de legenda: o do molde (+ enviar .srt ao YouTube) e os estilos criados pelo dono */ `
+  ALTER TABLE templates ADD COLUMN caption_style TEXT;        -- JSON { style: CaptionStyle, uploadSrt: boolean }
+  CREATE TABLE caption_styles (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    name        TEXT NOT NULL,
+    description TEXT,                                         -- o que o dono pediu (ou de onde veio)
+    style       TEXT NOT NULL,                                -- JSON (CaptionStyle)
+    created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  `,
 ];

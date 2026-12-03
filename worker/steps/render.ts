@@ -13,6 +13,7 @@ import { updateJob } from "../../lib/jobs";
 import { composeDescription } from "../../lib/metadataCompose";
 import { updateVideo } from "../../lib/videos";
 import type { Caption, RenderScene, ScenesFile, VideoProps } from "../../remotion/types";
+import { regroupCaptions } from "../../remotion/captions/style";
 import { exists, readJson, writeJson, type StepContext } from "../context";
 import type { Timeline } from "./voice";
 import type { VisualsFile } from "./visuals";
@@ -26,6 +27,8 @@ export function buildProps(ctx: StepContext, baseUrl: string): VideoProps {
   const timeline = readJson<Timeline>(path.join(ctx.dir, "timeline.json"));
   const visuals = readJson<VisualsFile>(path.join(ctx.dir, "visuals.json"));
   const captions = readJson<Caption[]>(path.join(ctx.dir, "subtitles.json"));
+  const cs = ctx.template.captionStyle;
+  const styled = cs.preset !== "estilo" && (ctx.format === "short" || ctx.template.burnSubtitles);
   const byId = new Map(timeline.scenes.map((t) => [t.id, t]));
   const url = (rel: string | undefined) => (rel ? `${baseUrl}/${rel.split(path.sep).join("/")}` : null);
   const scenes: RenderScene[] = scenesFile.scenes.map((s, i) => {
@@ -57,8 +60,11 @@ export function buildProps(ctx: StepContext, baseUrl: string): VideoProps {
     totalFrames: timeline.totalFrames,
     title: scenesFile.title,
     burnSubtitles: ctx.template.burnSubtitles,
+    // estilo de legenda do molde (Fase 29): só entra nas props se não for o do estilo visual — assim jobs antigos
+    // continuam com o mesmo hash dos pedaços e o mesmo visual
+    ...(styled ? { captionStyle: cs } : {}),
     scenes,
-    captions,
+    captions: styled ? regroupCaptions(captions, cs.wordsPerLine) : captions,
   };
 }
 

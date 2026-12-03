@@ -1,12 +1,14 @@
 // Upload de UM vídeo pelo YouTube Studio no Chrome do dono (perfil do canal).
 // Fluxo: abre o Studio → CONFERE o canal → Enviar vídeo → título, descrição, thumbnail, "não é para crianças",
-// tags, conteúdo alterado/sintético → Próxima ×3 → visibilidade (Agendar com data/hora, ou Privado/Não listado/Público)
+// tags, conteúdo alterado/sintético → Próxima (Elementos: legenda .srt se o molde pedir) → Próxima ×2 → visibilidade (Agendar com data/hora, ou Privado/Não listado/Público)
 // → espera o envio chegar a 100% → (modo revisão) espera o DONO clicar no botão final, ou clica sozinho.
 // Screenshot a cada etapa em data/logs/upload/<id>-video<id>/. Qualquer erro: para, guarda screenshot, "precisa de atenção".
 import fs from "node:fs";
+import path from "node:path";
 import type { BrowserContext, Page } from "playwright-core";
 import { getChannel, isDailyBlocked, setDailyBlock } from "../channels";
 import { getDb } from "../db";
+import { jobDir } from "../jobs";
 import { getVideo } from "../videos";
 import { humanPause, log, makeShooter, openProfile, pause } from "./browser";
 import { CHANNEL_ID_IN_URL, isVisible, LOGIN_URL, pageHasText, sel, STUDIO_URL, TEXT } from "./selectors";
@@ -46,6 +48,79 @@ export function studioDateTime(iso: string, lang: string): { date: string; time:
 
 const youtubeIdFromUrl = (u: string) => /youtu\.be\/([\w-]{11})/.exec(u)?.[1] ?? /[?&]v=([\w-]{11})/.exec(u)?.[1] ?? /shorts\/([\w-]{11})/.exec(u)?.[1] ?? null;
 
+/** O molde pede para enviar o .srt? (coluna caption_style = JSON { style, uploadSrt }) */
+export function wantsSrtUpload(captionStyleJson: string | null): boolean {
+  if (!captionStyleJson) return false;
+  try {
+    return !!(JSON.parse(captionStyleJson) as { uploadSrt?: boolean }).uploadSrt;
+  } catch {
+    return false;
+  }
+}
+
+/** Nome do idioma como o Studio mostra (pt e en), para achar na lista. Ex.: pt-BR → /português \(brasil\)|portuguese \(brazil\)/i */
+export function languageNameRegex(code: string, uiLang: string): RegExp {
+  const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const names = new Set<string>();
+  for (const ui of [uiLang, "pt-BR", "en-US"]) {
+    try {
+      // "Brazilian Portuguese" (dialeto) e "Portuguese (Brazil)" (padrão): o Studio usa um ou outro
+      for (const languageDisplay of ["standard", "dialect"] as const) {
+        const n = new Intl.DisplayNames([ui], { type: "language", languageDisplay }).of(code);
+        if (n) names.add(n);
+      }
+    } catch {
+      /* idioma da interface desconhecido */
+    }
+  }
+  return new RegExp(`^\\s*(${[...names].map(esc).join("|")})\\s*$`, "i");
+}
+
+/**
+ * "Elementos do vídeo" → Adicionar legendas → (idioma do vídeo, se o Studio pedir) → Enviar arquivo → Com marcação de
+ * tempo → Continuar → escolhe o .srt → Concluído. Devolve null se deu certo ou o aviso (nunca lança: o vídeo segue).
+ */
+async function addSubtitles(p: Page, srt: string, language: string, uiLang: string): Promise<string | null> {
+  try {
+    const add = sel.subtitlesAddButton(p);
+    if (!(await isVisible(add, 10_000))) return "Não achei “Adicionar legendas” no passo Elementos do vídeo; a legenda não foi enviada.";
+    await add.scrollIntoViewIfNeeded();
+    await add.click();
+    await humanPause();
+    // o Studio pede o idioma do vídeo antes da primeira legenda
+    if (await pageHasText(p, TEXT.subtitlesLanguagePrompt)) {
+      const dd = sel.languageDropdown(p);
+      if (await isVisible(dd, 5000)) {
+        await dd.click();
+        await humanPause();
+        await sel.languageOption(p, languageNameRegex(language, uiLang)).click({ timeout: 10_000 });
+        await humanPause();
+      }
+      await sel.dialogButton(p, TEXT.confirm).click({ timeout: 10_000 });
+      await humanPause();
+    }
+    await sel.subtitlesUploadFile(p).click({ timeout: 15_000 });
+    await humanPause();
+    const timing = sel.subtitlesWithTiming(p);
+    if (await isVisible(timing, 5000)) await timing.click();
+    const [chooser] = await Promise.all([p.waitForEvent("filechooser", { timeout: 15_000 }), sel.dialogButton(p, TEXT.continue).click({ timeout: 10_000 })]);
+    await chooser.setFiles(srt);
+    await pause(4000);
+    await sel.dialogButton(p, TEXT.subtitlesDone).click({ timeout: 30_000 });
+    await pause(2500);
+    return null;
+  } catch (e) {
+    // fecha o que tiver ficado aberto para o assistente continuar
+    for (let i = 0; i < 2; i++) {
+      await p.keyboard.press("Escape").catch(() => {});
+      await pause(600);
+    }
+    const close = sel.dialogButton(p, TEXT.close);
+    if (await pageHasText(p, TEXT.subtitlesWithTiming)) await close.click({ timeout: 3000 }).catch(() => {});
+    return `Não consegui enviar a legenda .srt (${e instanceof Error ? e.message.split("\n")[0] : e}). Dá para enviar depois no Studio → Legendas.`;
+  }
+}
+
 export async function uploadVideo(uploadId: number): Promise<void> {
   const up = getUpload(uploadId);
   if (!up) throw new Error(`Upload ${uploadId} não existe.`);
@@ -74,11 +149,12 @@ export async function uploadVideo(uploadId: number): Promise<void> {
   if (up.visibility === "scheduled" && (!up.scheduledAt || new Date(up.scheduledAt).getTime() < Date.now() + 10 * 60_000))
     return fail("A data/hora do agendamento precisa ser pelo menos 15 minutos no futuro.");
 
-  const synthetic = !!(
-    getDb().prepare("SELECT t.synthetic_content FROM jobs j JOIN templates t ON t.id = j.template_id WHERE j.id = ?").get(video.jobId) as
-      | { synthetic_content: number }
-      | undefined
-  )?.synthetic_content;
+  const tpl = getDb()
+    .prepare("SELECT t.synthetic_content, t.caption_style, t.language FROM jobs j JOIN templates t ON t.id = j.template_id WHERE j.id = ?")
+    .get(video.jobId) as { synthetic_content: number; caption_style: string | null; language: string } | undefined;
+  const synthetic = !!tpl?.synthetic_content;
+  const srtFile = video.jobId ? path.join(jobDir(video.jobId), "subtitles.srt") : "";
+  const wantSrt = !!srtFile && wantsSrtUpload(tpl?.caption_style ?? null) && fs.existsSync(srtFile);
 
   log(`Upload ${up.id}: vídeo ${video.id} “${video.title}” → canal “${ch.name}” (${ch.ytChannelId}), ${up.visibility}${up.scheduledAt ? ` ${up.scheduledAt}` : ""}, revisão ${up.review ? "sim" : "não"}`);
 
@@ -88,6 +164,7 @@ export async function uploadVideo(uploadId: number): Promise<void> {
   let finished = false; // o botão final já foi clicado (pelo Gênio ou pelo dono)
   let attached = false; // o arquivo já foi anexado no Studio (aí vale deixar a janela aberta se der erro)
   let thumbWarning: string | null = null; // miniatura não entrou (o dono resolve na revisão)
+  let srtWarning: string | null = null; // legenda .srt não entrou (não impede o envio: dá para pôr depois no Studio)
   try {
     step("abrir", "Abrindo o Chrome do canal…");
     ({ context, page } = await openProfile(ch.slug));
@@ -197,12 +274,21 @@ export async function uploadVideo(uploadId: number): Promise<void> {
     await shooter.aria(p, "detalhes-preenchidos");
 
     // 4) Próxima ×3 (Elementos do vídeo → Verificações → Visibilidade)
+    const lang0 = await p.evaluate(() => document.documentElement.lang || navigator.language).catch(() => "pt-BR");
     for (const name of ["elementos", "verificacoes", "visibilidade"]) {
       step(name, "Avançando…");
       await sel.nextButton(p).click();
       await pause(1500);
       await checkLimit();
       await shooter.shot(p, name);
+      if (name === "elementos" && wantSrt) {
+        step("legenda", "Enviando a legenda (.srt) — Adicionar legendas → Enviar arquivo…");
+        srtWarning = await addSubtitles(p, srtFile, tpl!.language, lang0);
+        if (srtWarning) log(`  aviso: ${srtWarning}`);
+        else log("  legenda .srt enviada ✓");
+        await shooter.shot(p, "legenda");
+        await shooter.aria(p, "legenda");
+      }
     }
 
     // 5) visibilidade
@@ -276,7 +362,7 @@ export async function uploadVideo(uploadId: number): Promise<void> {
       setVideoUploadState(up.videoId, "awaiting_review");
       step(
         "revisao",
-        `${dateWarning ? `⚠ ${dateWarning} Corrija na janela. ` : ""}${thumbWarning ? `⚠ ${thumbWarning} Adicione a miniatura à mão na janela. ` : ""}Tudo preenchido. Confira a janela do Chrome e clique em “${finalLabel}” quando estiver tudo certo. (O Gênio espera até 2 h.)`,
+        `${dateWarning ? `⚠ ${dateWarning} Corrija na janela. ` : ""}${thumbWarning ? `⚠ ${thumbWarning} Adicione a miniatura à mão na janela. ` : ""}${srtWarning ? `⚠ ${srtWarning} ` : ""}Tudo preenchido. Confira a janela do Chrome e clique em “${finalLabel}” quando estiver tudo certo. (O Gênio espera até 2 h.)`,
       );
       const ok = await waitUntil(async () => !alive() || !(await isVisible(done)), REVIEW_WAIT_MS, 1500);
       if (!alive()) {
@@ -299,7 +385,7 @@ export async function uploadVideo(uploadId: number): Promise<void> {
     // pega o link de novo se ainda não tinha (diálogo "Vídeo programado/publicado")
     if (!link) link = await sel.videoLink(p).getAttribute("href").catch(() => null);
     const finalStatus = up.visibility === "scheduled" ? "scheduled" : "published";
-    const msg = `${up.visibility === "scheduled" ? "Agendado" : up.visibility === "private" ? "Salvo como privado" : up.visibility === "unlisted" ? "Salvo como não listado" : "Publicado"} ✓${link ? ` — ${link}` : ""}`;
+    const msg = `${up.visibility === "scheduled" ? "Agendado" : up.visibility === "private" ? "Salvo como privado" : up.visibility === "unlisted" ? "Salvo como não listado" : "Publicado"} ✓${link ? ` — ${link}` : ""}${srtWarning ? ` (⚠ ${srtWarning})` : wantSrt ? " (com legenda .srt)" : ""}`;
     updateUpload(up.id, { status: "success", step: "fim", message: msg, ...(link ? { youtubeUrl: link } : {}) });
     setVideoUploadState(up.videoId, finalStatus, { error: null, ...(link ? { youtubeUrl: link, youtubeVideoId: youtubeIdFromUrl(link) } : {}) });
     log(`  [upload ${up.id}] ${msg}`);

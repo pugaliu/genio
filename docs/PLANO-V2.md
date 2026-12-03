@@ -124,7 +124,7 @@ Hoje o país só entra se o pedido citar (`lib/ideas.ts`).
 
 > Execute a Fase 28: (1) caçada prioriza conteúdo gringo por padrão (EUA e outros), com opção de mudar. (2) Antes de criar thumbnails, o Claude analisa as thumbs dos outliers do mesmo nicho e cria no mesmo padrão de sucesso, no estilo visual do canal. Inspiração, nunca cópia (risco de strike e de "conteúdo reutilizado").
 
-## Fase 29 — Legendas: estilos (parcial)
+## Fase 29 — Legendas: estilos (feita em 03/12/2026, ver PROGRESSO)
 
 Já existe: liga/desliga legenda queimada. Falta:
 

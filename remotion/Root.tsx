@@ -5,6 +5,8 @@ import { loadFont as loadBaloo } from "@remotion/google-fonts/Baloo2";
 import { FadeIn, ShortCaptions, VerticalFrame } from "./common";
 import { STYLES } from "./styles";
 import { sampleThumbnail, Thumbnail } from "./thumbnail/Thumbnail";
+import { CaptionPreview, StyledCaptions, type CaptionPreviewProps } from "./captions/StyledCaptions";
+import { SAMPLE_DURATION, presetStyle } from "./captions/style";
 import { FADE_FRAMES, type VideoProps } from "./types";
 
 loadBaloo("normal", { weights: ["800"], subsets: ["latin", "latin-ext"] });
@@ -38,7 +40,10 @@ export const Video: React.FC<VideoProps> = (props) => {
           </FadeIn>
         </Sequence>
       ))}
-      {short ? (
+      {/* Shorts sempre têm legenda; vídeos longos só se o molde pedir. Com estilo de legenda do molde, ele vale para os dois. */}
+      {props.captionStyle && props.captionStyle.preset !== "estilo" ? (
+        (short || props.burnSubtitles) && <StyledCaptions captions={props.captions} style={props.captionStyle} />
+      ) : short ? (
         <ShortCaptions captions={props.captions} font={style.shortFont} accent={style.accent} y={style.shortCaptionY} />
       ) : (
         props.burnSubtitles && <style.Captions captions={props.captions} />
@@ -111,5 +116,16 @@ export const RemotionRoot: React.FC = () => (
     />
     {/* Thumbnail 1280x720 (props vêm do worker: data/jobs/<id>/thumbnails.json) */}
     <Composition id="Thumbnail" component={Thumbnail} durationInFrames={1} fps={30} width={1280} height={720} defaultProps={sampleThumbnail} />
+    {/* Prévia de um estilo de legenda (teste com renderStill: npm run test:captions) */}
+    <Composition
+      id="CaptionPreview"
+      component={CaptionPreview}
+      durationInFrames={Math.ceil(SAMPLE_DURATION * 30)}
+      fps={30}
+      width={1920}
+      height={1080}
+      defaultProps={{ style: presetStyle("karaoke"), imageUrl: null, vertical: false } as CaptionPreviewProps}
+      calculateMetadata={({ props }) => ({ width: props.vertical ? 1080 : 1920, height: props.vertical ? 1920 : 1080 })}
+    />
   </>
 );
