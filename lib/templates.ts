@@ -86,7 +86,7 @@ function fromRow(r: Row): Template {
     visualStyle: (VISUAL_STYLES.some((s) => s.id === r.visual_style) ? r.visual_style : "documentario") as VisualStyleId,
     learnedStyleId: r.learned_style_id ?? null,
     scriptRules: { ...base.scriptRules, ...rules },
-    thumbnailStyle: { preset, notes: thumb.notes ?? "" },
+    thumbnailStyle: { preset, notes: thumb.notes ?? "", references: thumb.references !== false },
     editStyle: (() => {
       const e = EditStyleSchema.safeParse({ ...defaultEditStyle(), ...parseJson<Partial<EditStyle>>(r.edit_style, {}) });
       return e.success ? e.data : defaultEditStyle();

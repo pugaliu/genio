@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { HuntResult, IdeaCard, SearchInfo } from "@/lib/ideas";
+import type { HuntResult, IdeaCard, Market, SearchInfo } from "@/lib/ideas";
 
 type State = {
   hasKey: boolean;
@@ -10,6 +10,8 @@ type State = {
   recent: SearchInfo[];
   templates: { id: number; name: string }[];
   templateId: number | null;
+  market: Market;
+  markets: { id: Market; label: string; hint: string }[];
   result: HuntResult | null;
 };
 
@@ -20,10 +22,18 @@ const btnGhostSm = "btn btn-secondary btn-sm";
 const chip = "chip";
 
 const EXAMPLES = [
-  "cace 15 ideias do nicho aquarismo, em inglês, últimos 30 dias",
-  "10 ideias de história antiga em português, vídeos de mais de 20 minutos",
-  "ideias de pinturas famosas em inglês, último ano",
+  "cace 15 ideias do nicho aquarismo, últimos 30 dias",
+  "10 ideias de história antiga, vídeos de mais de 20 minutos",
+  "ideias de pinturas famosas em português, último ano",
 ];
+
+const MARKET_NAMES: Record<Market, string> = { gringo: "gringo", brasil: "Brasil", mundo: "qualquer lugar" };
+
+/** Bandeira (emoji) do código de país ISO de 2 letras. */
+function flag(cc: string | null) {
+  if (!cc || !/^[A-Z]{2}$/.test(cc)) return "";
+  return String.fromCodePoint(...[...cc].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65));
+}
 
 const compact = new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 });
 const fmt = (n: number | null | undefined) => (n == null ? "—" : compact.format(n));
@@ -85,7 +95,7 @@ export function IdeasHunt() {
     setBusy(refresh ? "refresh" : "hunt");
     setError(null);
     try {
-      const { ok, data } = await postJson("/api/ideas", { text, refresh });
+      const { ok, data } = await postJson("/api/ideas", { text, refresh, market: st?.market });
       if (!ok) {
         setError(data.error ?? "Erro ao caçar ideias.");
         if (data.quota) setSt((s) => (s ? { ...s, quota: data.quota } : s));
@@ -95,6 +105,11 @@ export function IdeasHunt() {
     } finally {
       setBusy(null);
     }
+  }
+
+  async function changeMarket(market: Market) {
+    setSt((s) => (s ? { ...s, market } : s));
+    await postJson("/api/ideas", { market }, "PATCH").catch(() => {});
   }
 
   function patchIdea(idea: IdeaCard) {
@@ -146,6 +161,23 @@ export function IdeasHunt() {
             {busy === "hunt" ? "Caçando…" : "🔎 Caçar ideias"}
           </button>
         </div>
+        <div className="flex flex-wrap items-center gap-2 text-sm" role="radiogroup" aria-label="Onde caçar">
+          <span className="text-xs text-muted">Onde caçar:</span>
+          {st.markets.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              role="radio"
+              aria-checked={st.market === m.id}
+              title={m.hint}
+              className={st.market === m.id ? btnSm : btnGhostSm}
+              onClick={() => changeMarket(m.id)}
+            >
+              {m.label}
+            </button>
+          ))}
+          <span className="text-xs text-muted">{st.markets.find((m) => m.id === st.market)?.hint}. Se o pedido citar idioma ou país, vale o pedido.</span>
+        </div>
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
           <span>Exemplos:</span>
           {EXAMPLES.map((ex) => (
@@ -174,7 +206,15 @@ export function IdeasHunt() {
                   <span key={q} className={chip}>“{q}”</span>
                 ))}
                 <span className={chip}>idioma {res.search.params.language}</span>
-                {res.search.params.regionCode && <span className={chip}>país {res.search.params.regionCode}</span>}
+                <span className={chip}>{MARKET_NAMES[res.search.params.market] ?? res.search.params.market}</span>
+                {res.search.params.regions.length > 0 && (
+                  <span className={chip} title="Um país por termo de busca, em rodízio">
+                    {res.search.params.regions.length > 1 ? "países" : "país"} {res.search.params.regions.map((r) => `${flag(r)} ${r}`).join(" · ")}
+                  </span>
+                )}
+                {res.search.params.excludeCountries.length > 0 && (
+                  <span className={chip} title="Canais destes países ficam de fora">sem canais {res.search.params.excludeCountries.join("/")}</span>
+                )}
                 <span className={chip}>{res.search.params.publishedWithinDays ? `últimos ${res.search.params.publishedWithinDays} dias` : "qualquer data"}</span>
                 <span className={chip}>
                   {res.search.params.minDurationMinutes}
@@ -294,7 +334,8 @@ function IdeaCardView({ idea, rank, onChange }: { idea: IdeaCard; rank: number; 
             <a href={`https://www.youtube.com/channel/${idea.channelId}`} target="_blank" rel="noreferrer" className="hover:underline">{idea.channelTitle}</a>
           ) : (
             idea.channelTitle
-          )}{" "}
+          )}
+          {idea.channelCountry && <span title={`País do canal: ${idea.channelCountry}`}> {flag(idea.channelCountry)}</span>}{" "}
           · {idea.channelSubscribers == null ? "inscritos ocultos" : `${fmt(idea.channelSubscribers)} inscritos`}
         </p>
         <dl className="grid grid-cols-3 gap-1 text-center text-xs">

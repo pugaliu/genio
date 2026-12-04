@@ -39,7 +39,7 @@ async function main() {
     channelId,
     niche: "aquarismo",
     scriptRules: { hook: "pergunta", structure: "5 capítulos", subscribeCta: "Inscreva-se", subscribeCtaMoment: "após o 1º capítulo" },
-    thumbnailStyle: { preset: "numero" as const, notes: "amarelo" },
+    thumbnailStyle: { preset: "numero" as const, notes: "amarelo", references: true },
     productName: "Guia",
     productUrl: "https://exemplo.com/guia",
     syntheticContent: true,

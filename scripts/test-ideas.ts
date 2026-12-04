@@ -2,7 +2,22 @@
 // --live faz a caçada de verdade ("cace 10 ideias do nicho aquarismo em inglês"):
 //   precisa da chave na Config, gasta 1 chamada do Claude e ~100–300 unidades de cota.
 import assert from "node:assert/strict";
-import { filterCandidates, huntIdeas, IdeaParamsSchema, normalizeQueryText, paramsHash, type IdeaParams } from "../lib/ideas";
+import {
+  applyMarket,
+  ClaudeIdeaParamsSchema,
+  filterByCountry,
+  filterCandidates,
+  huntIdeas,
+  IdeaParamsSchema,
+  MARKETS,
+  normalizeQueryText,
+  normalizeStoredParams,
+  paramsHash,
+  paramsPrompt,
+  regionFor,
+  type ClaudeIdeaParams,
+  type IdeaParams,
+} from "../lib/ideas";
 import { channelAverageViews, outlierScore, sortByOutlier } from "../lib/outlier";
 import { getApiKey, getQuotaUsed, parseIsoDuration, quotaDay, type VideoInfo } from "../lib/youtube";
 
@@ -11,7 +26,9 @@ const live = process.argv.includes("--live");
 const baseParams: IdeaParams = {
   queries: ["aquarium setup"],
   language: "en",
-  regionCode: null,
+  market: "gringo",
+  regions: ["US", "GB", "CA", "AU"],
+  excludeCountries: ["BR", "PT"],
   publishedWithinDays: 365,
   count: 10,
   minDurationMinutes: 8,
@@ -88,19 +105,64 @@ async function main() {
   assert.notEqual(paramsHash(baseParams), paramsHash({ ...baseParams, count: 11 }));
   assert.equal(normalizeQueryText("  Cace  10 IDEIAS "), "cace 10 ideias");
   assert.match(quotaDay(), /^\d{4}-\d{2}-\d{2}$/);
+  assert.notEqual(paramsHash(baseParams), paramsHash({ ...baseParams, regions: ["BR"] }), "mercado muda o hash");
   console.log("✓ parâmetros e cache (hash)");
+
+  // 5) Fase 28: mercado (gringo por padrão, o pedido vence)
+  const raw: ClaudeIdeaParams = { ...baseParams, language: null, regionCode: null };
+  assert.ok(ClaudeIdeaParamsSchema.safeParse(raw).success, "Claude pode devolver idioma null");
+  const g = applyMarket(raw, "gringo");
+  assert.equal(g.language, "en");
+  assert.deepEqual(g.regions, ["US", "GB", "CA", "AU"]);
+  assert.deepEqual(g.excludeCountries, ["BR", "PT"]);
+  assert.ok(IdeaParamsSchema.safeParse(g).success);
+  const br = applyMarket(raw, "brasil");
+  assert.equal(br.language, "pt");
+  assert.deepEqual(br.regions, ["BR"]);
+  assert.deepEqual(br.excludeCountries, []);
+  const mundo = applyMarket(raw, "mundo");
+  assert.equal(mundo.language, "en");
+  assert.deepEqual(mundo.regions, []);
+  // pedido "em português" no mercado gringo: vale o pedido (sem país gringo, sem excluir o Brasil)
+  const ptInGringo = applyMarket({ ...raw, language: "pt" }, "gringo");
+  assert.equal(ptInGringo.language, "pt");
+  assert.deepEqual(ptInGringo.regions, []);
+  assert.deepEqual(ptInGringo.excludeCountries, []);
+  // pedido cita um país: só ele
+  const uk = applyMarket({ ...raw, regionCode: "GB" }, "gringo");
+  assert.deepEqual(uk.regions, ["GB"]);
+  assert.deepEqual(uk.excludeCountries, []);
+  // rodízio de países por termo
+  assert.equal(regionFor(g, 0), "US");
+  assert.equal(regionFor(g, 1), "GB");
+  assert.equal(regionFor(g, 4), "US");
+  assert.equal(regionFor(mundo, 0), null);
+  // canais do Brasil/Portugal saem no gringo; país não informado fica
+  const chans = [{ id: 1, channelCountry: "US" }, { id: 2, channelCountry: "BR" }, { id: 3, channelCountry: null }, { id: 4, channelCountry: "PT" }];
+  assert.deepEqual(filterByCountry(chans, g.excludeCountries).map((c) => c.id), [1, 3]);
+  assert.deepEqual(filterByCountry(chans, []).map((c) => c.id), [1, 2, 3, 4]);
+  // buscas antigas (antes do mercado) continuam abrindo
+  const legacy = normalizeStoredParams(JSON.stringify({ ...raw, language: "pt", regionCode: "BR", market: undefined, regions: undefined, excludeCountries: undefined }));
+  assert.equal(legacy.market, "mundo");
+  assert.deepEqual(legacy.regions, ["BR"]);
+  assert.deepEqual(legacy.excludeCountries, []);
+  // o prompt diz ao Claude o idioma padrão do mercado
+  assert.match(paramsPrompt("cace ideias de aquarismo", "2026-12-03", "gringo"), /inglês \(en\)/);
+  assert.match(paramsPrompt("cace ideias de aquarismo", "2026-12-03", "brasil"), /português \(pt\)/);
+  assert.equal(Object.keys(MARKETS).length, 3);
+  console.log("✓ mercado: gringo por padrão (EUA/GB/CA/AU, sem canais BR/PT), Brasil, qualquer lugar; o pedido vence");
 
   if (!live) {
     console.log("\n(Use --live para a caçada de verdade.)");
     return;
   }
 
-  // 5) Caçada real
+  // 6) Caçada real
   assert.ok(getApiKey(), "Cole a chave da YouTube Data API na Config antes do --live.");
-  const text = "cace 10 ideias do nicho aquarismo em inglês";
+  const text = "cace 10 ideias do nicho aquarismo";
   const q0 = getQuotaUsed();
   const t0 = Date.now();
-  const r1 = await huntIdeas(text, { refresh: true });
+  const r1 = await huntIdeas(text, { refresh: true, market: "gringo" });
   const q1 = getQuotaUsed();
   console.log(`\nCaçada: ${((Date.now() - t0) / 1000).toFixed(1)} s, cota +${q1 - q0}, parâmetros ${r1.fromCache.params ? "do cache" : "do Claude"}`);
   console.log("Parâmetros:", JSON.stringify(r1.search.params));
@@ -113,7 +175,7 @@ async function main() {
     );
 
   // mesmo texto de novo → cache total (sem Claude, sem cota)
-  const r2 = await huntIdeas(text);
+  const r2 = await huntIdeas(text, { market: "gringo" });
   assert.ok(r2.fromCache.params && r2.fromCache.results, "a segunda busca deveria vir do cache");
   assert.equal(getQuotaUsed(), q1, "o cache não deveria gastar cota");
   assert.deepEqual(r2.ideas.map((i) => i.id), r1.ideas.map((i) => i.id));

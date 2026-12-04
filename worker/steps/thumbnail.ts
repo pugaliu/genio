@@ -24,6 +24,7 @@ import { render } from "./render";
 import { thumbScores } from "../../lib/imageReview";
 import { hintLines } from "../../lib/quality";
 import { makeContactSheet } from "../../lib/vision";
+import { copiesReference, prepareReferences, referencePromptLines, saveReferencePattern, type RefThumb } from "../../lib/thumbReferences";
 import type { Timeline } from "./voice";
 import { ffmpeg } from "../../lib/proc";
 import { getBundle, serveDir } from "../../lib/remotion";
@@ -44,6 +45,22 @@ const ClaudeOption = z.object({
   image2Scene: z.string().trim().max(10),
 });
 const ClaudeThumbs = z.object({ options: z.array(ClaudeOption).min(1).max(5) });
+// Fase 28: com referências, o Claude primeiro descreve o padrão de sucesso das thumbs dos outliers do nicho
+const ClaudeThumbsWithRefs = z.object({
+  referencePattern: z.string().trim().min(1).max(800),
+  options: z.array(ClaudeOption).min(1).max(5),
+});
+
+/** Tira opções cujo texto copia um pedaço do título de uma referência (fica pelo menos uma). */
+export function dropCopies<T extends { text: string }>(options: T[], refs: RefThumb[], log: (m: string) => void = () => {}): T[] {
+  if (!refs.length) return options;
+  const ok = options.filter((o) => {
+    const r = copiesReference(o.text, refs);
+    if (r) log(`Opção “${o.text}” repete o título de uma referência (“${r.title.slice(0, 60)}”): descartada (inspiração, não cópia).`);
+    return !r;
+  });
+  return ok.length ? ok : options;
+}
 
 type Candidate = { id: string; desc: string; file: string | null; order: number };
 
@@ -234,6 +251,16 @@ export async function thumbnail(ctx: StepContext) {
   const cands = visual ? visual.shown : allCands;
   const valid = new Set(cands.map((c) => c.id));
   const fallback = cands[0]?.id ?? firstImageScene(ctx.dir);
+  // Fase 28: thumbnails dos outliers do mesmo nicho (aba Ideias / busca pelo nicho), vistas numa 2ª grade
+  const refs =
+    t.thumbnailStyle.references !== false
+      ? await prepareReferences(
+          ctx.dir,
+          { ideaId: ctx.job.ideaId, templateId: t.id, niche: t.niche, language: t.language },
+          { log: (m, level) => ctx.log(m, level), signal: ctx.signal },
+        )
+      : null;
+  ctx.checkCancelled();
   const presetInfo = THUMBNAIL_PRESETS.map((p) => `- ${p.id}: ${p.hint}`).join("\n");
   const molde = THUMBNAIL_PRESETS.find((p) => p.id === t.thumbnailStyle.preset);
 
@@ -248,6 +275,7 @@ export async function thumbnail(ctx: StepContext) {
     `Nicho: ${t.niche || "(não informado)"} · Público: ${t.audience || "(não informado)"}`,
     "",
     "## Estilo do canal (molde)",
+    `Estilo visual do vídeo: ${ctx.style}`,
     `Preset preferido: ${molde?.id ?? "impacto"} — ${molde?.hint ?? ""}`,
     t.thumbnailStyle.notes ? `Observações do dono: ${t.thumbnailStyle.notes}` : "",
     "",
@@ -255,7 +283,7 @@ export async function thumbnail(ctx: StepContext) {
     presetInfo,
     "",
     visual
-      ? "## Imagens disponíveis — VEJA a grade anexada: cada foto tem o id da cena escrito no canto (escolha pelo id)"
+      ? `## Imagens disponíveis — VEJA a ${refs ? "1ª grade anexada (imagens DESTE vídeo)" : "grade anexada"}: cada foto tem o id da cena escrito no canto (escolha pelo id)`
       : "## Imagens disponíveis (escolha pelo id da cena)",
     ...cands.map((c) => `- ${c.id}: ${c.desc}`),
     "",
@@ -271,21 +299,32 @@ export async function thumbnail(ctx: StepContext) {
       ? "- imageScene: id da foto da grade que fica melhor de fundo — olhe a foto: rosto expressivo ou objeto único, nítida, cores fortes, com espaço para o texto, legível em tamanho pequeno; nada de foto confusa, escura ou com texto/marca d'água. Use imagens diferentes em cada opção."
       : "- imageScene: id da imagem de fundo mais chamativa e legível em tamanho pequeno (rosto, objeto único, cor forte). Use imagens diferentes em cada opção.",
     "- image2Scene: só no preset 'comparacao' (imagem do lado direito); vazio nos outros.",
+    ...(refs ? ["", ...referencePromptLines(refs.refs, visual ? "a 2ª grade anexada" : "a grade anexada")] : []),
     ...hintLines(ctx.dir, "thumbnail"), // Fase 27: refazendo por nota baixa
   ]
     .filter((l) => l !== "")
     .join("\n");
 
-  ctx.log(`Pedindo ${OPTION_COUNT} ideias de thumbnail ao Claude${visual ? ` (vendo ${cands.length} imagens do vídeo)` : ""}…`);
-  const r = await runClaude({
-    prompt,
-    schema: ClaudeThumbs,
-    purpose: "thumbnail",
-    jobId: ctx.job.id,
-    timeoutMs: 5 * 60_000,
-    images: visual ? [visual.sheet] : undefined,
-  });
-  const inputs = r.data.options.slice(0, OPTION_COUNT).map((o) => normalizeOption(o, valid, fallback));
+  ctx.log(
+    `Pedindo ${OPTION_COUNT} ideias de thumbnail ao Claude${visual ? ` (vendo ${cands.length} imagens do vídeo)` : ""}${refs ? ` e ${refs.refs.length} thumbnails de sucesso do nicho` : ""}…`,
+  );
+  // a grade das imagens do vídeo é sempre a 1ª; a das referências vem depois (sem imagens do vídeo, ela vai sozinha)
+  const images = [...(visual ? [visual.sheet] : []), ...(refs ? [refs.sheet] : [])];
+  const common = { prompt, purpose: "thumbnail", jobId: ctx.job.id, timeoutMs: 5 * 60_000, images: images.length ? images : undefined };
+  let picked: z.infer<typeof ClaudeOption>[];
+  let durationMs: number;
+  if (refs) {
+    const r = await runClaude({ ...common, schema: ClaudeThumbsWithRefs });
+    saveReferencePattern(ctx.dir, r.data.referencePattern);
+    ctx.log(`Padrão de sucesso das thumbnails do nicho: ${r.data.referencePattern}`);
+    picked = dropCopies(r.data.options, refs.refs, (m) => ctx.log(m, "warn"));
+    durationMs = r.durationMs;
+  } else {
+    const r = await runClaude({ ...common, schema: ClaudeThumbs });
+    picked = r.data.options;
+    durationMs = r.durationMs;
+  }
+  const inputs = picked.slice(0, OPTION_COUNT).map((o) => normalizeOption(o, valid, fallback));
   ctx.checkCancelled();
 
   const options: ThumbOption[] = inputs.map((o, i) => ({ ...o, file: `thumbnails/thumb-${i + 1}.jpg` }));
@@ -300,5 +339,5 @@ export async function thumbnail(ctx: StepContext) {
   const data: ThumbnailsFile = { options };
   writeThumbs(ctx.dir, data);
   applyThumbsToVideo(ctx, data);
-  ctx.log(`Thumbnails prontas em thumbnails/ (${Math.round(r.durationMs / 1000)} s de Claude).`);
+  ctx.log(`Thumbnails prontas em thumbnails/ (${Math.round(durationMs / 1000)} s de Claude).`);
 }

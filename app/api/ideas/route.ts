@@ -2,7 +2,7 @@
 import { connection, type NextRequest } from "next/server";
 import { z } from "zod";
 import { ClaudeError, ClaudeLimitError } from "@/lib/claude";
-import { deleteSearch, getSearch, huntIdeas, listRecentSearches } from "@/lib/ideas";
+import { deleteSearch, getMarket, getSearch, huntIdeas, listRecentSearches, MARKET_IDS, MARKETS, setMarket } from "@/lib/ideas";
 import { getSetting, setSetting, SETTING_KEYS } from "@/lib/settings";
 import { listTemplates } from "@/lib/templates";
 import { DAILY_QUOTA, getApiKey, getQuotaUsed, YouTubeApiError } from "@/lib/youtube";
@@ -16,6 +16,8 @@ function state() {
     recent: listRecentSearches(),
     templates,
     templateId: templates.some((t) => t.id === saved) ? saved : (templates[0]?.id ?? null),
+    market: getMarket(),
+    markets: MARKET_IDS.map((id) => ({ id, label: MARKETS[id].label, hint: MARKETS[id].hint })),
   };
 }
 
@@ -26,13 +28,18 @@ export async function GET(req: NextRequest) {
   return Response.json({ ...state(), result });
 }
 
-const HuntBody = z.object({ text: z.string().trim().min(3, "Escreva o que você quer caçar.").max(500), refresh: z.boolean().optional() });
+const HuntBody = z.object({
+  text: z.string().trim().min(3, "Escreva o que você quer caçar.").max(500),
+  refresh: z.boolean().optional(),
+  market: z.enum(MARKET_IDS).optional(),
+});
 
 export async function POST(req: Request) {
   const body = HuntBody.safeParse(await req.json().catch(() => null));
   if (!body.success) return Response.json({ error: body.error.issues[0]?.message ?? "Pedido inválido." }, { status: 400 });
   try {
-    const result = await huntIdeas(body.data.text, { refresh: body.data.refresh });
+    if (body.data.market) setMarket(body.data.market);
+    const result = await huntIdeas(body.data.text, { refresh: body.data.refresh, market: body.data.market });
     return Response.json({ ...state(), result });
   } catch (e) {
     const quota = { used: getQuotaUsed(), limit: DAILY_QUOTA };
@@ -44,12 +51,15 @@ export async function POST(req: Request) {
   }
 }
 
-/** Lembra o molde escolhido para "Adicionar à fila". */
+/** Lembra o molde escolhido para "Adicionar à fila" e/ou o mercado da caçada (gringo/brasil/mundo). */
 export async function PATCH(req: Request) {
-  const body = z.object({ templateId: z.number().int().positive() }).safeParse(await req.json().catch(() => null));
+  const body = z
+    .object({ templateId: z.number().int().positive().optional(), market: z.enum(MARKET_IDS).optional() })
+    .safeParse(await req.json().catch(() => null));
   if (!body.success) return Response.json({ error: "Pedido inválido." }, { status: 400 });
-  setSetting(SETTING_KEYS.ideasTemplateId, String(body.data.templateId));
-  return Response.json({ ok: true });
+  if (body.data.templateId) setSetting(SETTING_KEYS.ideasTemplateId, String(body.data.templateId));
+  if (body.data.market) setMarket(body.data.market);
+  return Response.json({ ok: true, market: getMarket() });
 }
 
 export async function DELETE(req: NextRequest) {

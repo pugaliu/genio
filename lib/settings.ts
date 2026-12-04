@@ -10,6 +10,7 @@ export const SETTING_KEYS = {
   youtubeKey: "youtube_api_key", // YouTube Data API v3 (só leitura, aba Ideias)
   youtubeQuota: "youtube_quota", // JSON { day (Pacífico), units } — consumo do dia
   ideasTemplateId: "ideas_template_id", // último molde escolhido na aba Ideias
+  ideasMarket: "ideas_market", // onde caçar ideias: gringo (padrão) | brasil | mundo (lib/ideas.ts MARKETS)
 } as const;
 
 export function getSetting(key: string): string | null {

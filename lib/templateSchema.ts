@@ -347,6 +347,8 @@ export type ScriptRules = z.infer<typeof ScriptRulesSchema>;
 export const ThumbnailStyleSchema = z.object({
   preset: z.enum(THUMBNAIL_PRESETS.map((p) => p.id) as [ThumbnailPresetId, ...ThumbnailPresetId[]]),
   notes: text(1000), // cores, fonte, elementos, o que evitar
+  // Fase 28: antes de criar, o Claude olha as thumbnails dos outliers do nicho e segue o padrão de sucesso (sem copiar)
+  references: z.boolean().default(true),
 });
 export type ThumbnailStyle = z.infer<typeof ThumbnailStyleSchema>;
 
@@ -401,7 +403,7 @@ export function emptyTemplate(): TemplateInput {
       subscribeCta: "",
       subscribeCtaMoment: "após o 1º capítulo",
     },
-    thumbnailStyle: { preset: "impacto", notes: "" },
+    thumbnailStyle: { preset: "impacto", notes: "", references: true },
     editStyle: defaultEditStyle(),
     productName: "",
     productUrl: "",

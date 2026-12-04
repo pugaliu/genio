@@ -139,6 +139,7 @@ export function draftToTemplate(d: Draft, req: AutoRequest, voices: Voice[]): Te
     thumbnailStyle: {
       preset: d.thumbnailStyle.preset as TemplateInput["thumbnailStyle"]["preset"],
       notes: d.thumbnailStyle.notes.trim().slice(0, 1000),
+      references: true,
     },
     productName: d.productName.trim().slice(0, 200),
     productUrl: isUrl(d.productUrl) ? d.productUrl.trim() : "",

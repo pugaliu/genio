@@ -118,7 +118,7 @@ Já existe: avaliação 👍/👎 do dono que vira regra aprendida. Falta:
 
 > Execute a Fase 27: avaliação automática pelo Claude (quadros do vídeo em grade, roteiro, thumbnail, título) com nota 0–10 por critério (gancho, ritmo, imagem×narração, dinamismo, voz, thumbnail, título). Nota de corte no molde; abaixo dela, refaz só as partes fracas (até 2 vezes). O resultado também alimenta as regras aprendidas.
 
-## Fase 28 — Caçada gringa e thumbnails com contexto
+## Fase 28 — Caçada gringa e thumbnails com contexto (feita em 03/12/2026, ver PROGRESSO)
 
 Hoje o país só entra se o pedido citar (`lib/ideas.ts`).
 

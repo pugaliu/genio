@@ -215,12 +215,13 @@ export type ChannelInfo = {
   subscribers: number | null; // null quando o canal esconde
   views: number;
   videoCount: number;
+  country: string | null; // país declarado pelo canal (ISO 3166-1), quando informado
 };
 
 type ChannelsResponse = {
   items?: {
     id: string;
-    snippet?: { title?: string; thumbnails?: Thumbs };
+    snippet?: { title?: string; thumbnails?: Thumbs; country?: string };
     statistics?: { viewCount?: string; subscriberCount?: string; hiddenSubscriberCount?: boolean; videoCount?: string };
   }[];
 };
@@ -239,6 +240,7 @@ export async function getChannels(ids: string[]): Promise<Map<string, ChannelInf
         subscribers: st.hiddenSubscriberCount ? null : num(st.subscriberCount),
         views: Number(st.viewCount ?? 0),
         videoCount: Number(st.videoCount ?? 0),
+        country: c.snippet?.country?.toUpperCase() || null,
       });
     }
   }

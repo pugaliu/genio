@@ -334,4 +334,9 @@ export const MIGRATIONS: string[] = [
     created_at  TEXT NOT NULL DEFAULT (datetime('now'))
   );
   `,
+  /* 16 — caçada gringa e thumbnails com contexto (Fase 28): mercado da busca, parâmetros crus do Claude e país do canal */ `
+  ALTER TABLE idea_searches ADD COLUMN market TEXT;
+  ALTER TABLE idea_searches ADD COLUMN claude_params_json TEXT;   -- o que o Claude devolveu (antes de aplicar o mercado)
+  ALTER TABLE ideas ADD COLUMN channel_country TEXT;              -- país declarado pelo canal (ISO 3166-1)
+  `,
 ];

@@ -254,6 +254,21 @@ export function TemplateForm({ initial, templateId, banner }: Props) {
           <Field label="Detalhes da thumbnail">
             <textarea className={input} rows={2} value={t.thumbnailStyle.notes} onChange={(e) => setThumb("notes", e.target.value)} placeholder="Cores, fonte, elementos, o que evitar" />
           </Field>
+          <label className="flex items-start gap-2 text-sm sm:col-span-2">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={t.thumbnailStyle.references !== false}
+              onChange={(e) => set("thumbnailStyle", { ...t.thumbnailStyle, references: e.target.checked })}
+            />
+            <span>
+              Aprender com as thumbnails de sucesso do nicho
+              <span className="block text-xs text-muted">
+                Antes de criar, o Claude olha as thumbnails dos vídeos outliers do mesmo nicho (da aba Ideias) e cria no mesmo padrão de sucesso, no
+                estilo deste canal e com as imagens do vídeo. Só inspiração: nunca copia texto, composição, rosto ou marca.
+              </span>
+            </span>
+          </label>
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" className="mt-1" checked={t.syntheticContent} onChange={(e) => set("syntheticContent", e.target.checked)} />
             <span>
