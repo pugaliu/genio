@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   LANGUAGES,
@@ -124,6 +125,18 @@ export function TemplateForm({ initial, templateId, banner }: Props) {
   return (
     <form onSubmit={save} className="space-y-6">
       {banner}
+
+      {templateId && (
+        <div className="card flex flex-wrap items-center justify-between gap-3 p-4">
+          <div className="text-sm">
+            <p className="font-semibold">🏗️ Kit do canal</p>
+            <p className="text-muted">Banner, foto de perfil, marca d&apos;água, texto do “Sobre” e 3 playlists — você aprova e o Gênio aplica no Studio.</p>
+          </div>
+          <Link href={`/moldes/${templateId}/canal`} className="btn btn-primary btn-sm">
+            Montar canal
+          </Link>
+        </div>
+      )}
 
       <Section title="Canal">
         <div className="grid gap-4 sm:grid-cols-2">

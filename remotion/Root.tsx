@@ -12,6 +12,7 @@ import { toBase } from "./clock";
 import { SceneMotion } from "./motion";
 import { paceProfile, scenePace } from "./pace";
 import { learnedFontCss } from "./learned";
+import { ChannelAvatar, ChannelBanner, ChannelWatermark, sampleKit } from "./kit/ChannelKit";
 
 loadBaloo("normal", { weights: ["800"], subsets: ["latin", "latin-ext"] });
 
@@ -150,6 +151,10 @@ export const RemotionRoot: React.FC = () => (
     />
     {/* Thumbnail 1280x720 (props vêm do worker: data/jobs/<id>/thumbnails.json) */}
     <Composition id="Thumbnail" component={Thumbnail} durationInFrames={1} fps={30} width={1280} height={720} defaultProps={sampleThumbnail} />
+    {/* Kit do canal (Fase 15): banner, foto de perfil e marca d'água (props vêm de scripts/render-kit.ts) */}
+    <Composition id="ChannelBanner" component={ChannelBanner} durationInFrames={1} fps={30} width={2560} height={1440} defaultProps={sampleKit} />
+    <Composition id="ChannelAvatar" component={ChannelAvatar} durationInFrames={1} fps={30} width={800} height={800} defaultProps={sampleKit} />
+    <Composition id="ChannelWatermark" component={ChannelWatermark} durationInFrames={1} fps={30} width={150} height={150} defaultProps={sampleKit} />
     {/* Prévia de um estilo de legenda (teste com renderStill: npm run test:captions) */}
     <Composition
       id="CaptionPreview"

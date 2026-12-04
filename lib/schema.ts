@@ -339,4 +339,22 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE idea_searches ADD COLUMN claude_params_json TEXT;   -- o que o Claude devolveu (antes de aplicar o mercado)
   ALTER TABLE ideas ADD COLUMN channel_country TEXT;              -- país declarado pelo canal (ISO 3166-1)
   `,
+  /* 17 — kit do canal (Fase 15): banner, foto de perfil, marca d'água, "Sobre" e 3 playlists de cada molde, para aprovar e aplicar no Studio */ `
+  CREATE TABLE channel_kits (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    template_id    INTEGER NOT NULL UNIQUE REFERENCES templates(id) ON DELETE CASCADE,
+    spec           TEXT NOT NULL,                             -- JSON (ChannelKitSpec, lib/channelKitSchema.ts)
+    notes          TEXT,                                      -- por que o Claude escolheu assim
+    status         TEXT NOT NULL DEFAULT 'draft',             -- draft (esperando aprovação) | approved
+    approved_at    TEXT,
+    render_error   TEXT,                                      -- falha ao desenhar as imagens
+    apply_status   TEXT NOT NULL DEFAULT 'idle',              -- idle | running | success | partial | error
+    apply_message  TEXT,
+    apply_result   TEXT,                                      -- JSON (KitApplyResult): o que entrou no Studio
+    applied_at     TEXT,
+    screenshot_dir TEXT,
+    created_at     TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at     TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  `,
 ];

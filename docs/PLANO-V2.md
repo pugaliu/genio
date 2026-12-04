@@ -48,7 +48,7 @@ Já existe: vendas manuais. Falta:
 
 > Execute a Fase 14: importar o CSV de vendas da Kiwify (arrastar o arquivo), sem duplicar, separando por canal pelo `utm` da Fase 13. Se a conta Kiwify tiver API, deixe a sincronização pronta e anote o que falta em docs/PENDENTE.md.
 
-## Fase 15 — Kit do canal
+## Fase 15 — Kit do canal (feita em 03/12/2026, ver PROGRESSO)
 
 > Execute a Fase 15: botão "Montar canal" no molde: banner 2560x1440, foto de perfil, texto do "Sobre", marca d'água e 3 playlists. Mostra para eu aprovar e aplica no Studio pelo Chrome (com o perfil do canal).
 

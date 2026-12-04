@@ -39,6 +39,33 @@ export const TEXT = {
   thumbnailNeedsVerify: /(verify your account|verifique sua conta|verificar a conta).*thumbnail|thumbnail.*(verify|verifi)/i,
 };
 
+/**
+ * Kit do canal (Fase 15): Personalização do canal (Identidade visual / Informações básicas) e Playlists.
+ * Ainda não conferidos no Studio de verdade (ver docs/PENDENTE.md): cada passo salva screenshot + árvore de acessibilidade.
+ */
+export const KIT_TEXT = {
+  brandingTab: /^(Branding|Identidade visual|Marca|Imagens)$/i,
+  basicInfoTab: /^(Basic info|Informações básicas)$/i,
+  profileTab: /^(Profile|Perfil)$/i,
+  pictureSection: /^(Picture|Profile picture|Imagem|Imagem do perfil|Foto do perfil|Foto de perfil)$/i,
+  bannerSection: /^(Banner image|Banner|Imagem do banner)$/i,
+  watermarkSection: /^(Video watermark|Marca d.água do vídeo|Marca d.água)$/i,
+  // o botão é "Enviar" quando não tem imagem e "Alterar" quando já tem
+  uploadButton: /^(Upload|Change|Enviar|Alterar|Fazer upload|Carregar)$/i,
+  dialogDone: /^(Done|Concluído|Concluir|Save|Salvar)$/i,
+  watermarkEntireVideo: /^(Entire video|Vídeo inteiro|Todo o vídeo)$/i,
+  descriptionBox: /(Description|Descrição|Tell viewers about your channel|Fale sobre seu canal|Conte aos espectadores)/i,
+  publish: /^(Publish|Publicar)$/i,
+  published: /(Changes published|Alterações publicadas|published|publicad[ao]s?)/i,
+  imageTooBig: /(file is too (big|large)|arquivo (é )?muito grande|too small|muito pequen)/i,
+  newPlaylist: /^(New playlist|Nova playlist|Criar playlist|Create playlist)$/i,
+  playlistTitle: /(Title|Título|Add title|Adicionar título|Escolha um título|Choose a title)/i,
+  playlistDescription: /(Description|Descrição|Add description|Adicionar descrição)/i,
+  playlistVisibility: /^(Visibility|Visibilidade)/i,
+  public: /^(Public|Público)$/i,
+  createPlaylist: /^(Create|Criar)$/i,
+};
+
 /** Rádios do Studio têm atributo name semântico (não é classe CSS). */
 export const RADIO = {
   notForKids: '[name="VIDEO_MADE_FOR_KIDS_NOT_MFK"]',
@@ -78,6 +105,27 @@ export const sel = {
   languageOption: (p: Page, name: RegExp) => p.getByRole("option", { name }).or(p.getByRole("menuitem", { name })).or(p.getByRole("menuitemradio", { name })).first(),
   languageDropdown: (p: Page) => p.getByRole("dialog").getByRole("button", { name: /(idioma|language)/i }).or(p.getByRole("dialog").getByRole("combobox")).first(),
   videoLink: (p: Page) => p.locator('a[href*="youtu.be/"], a[href*="youtube.com/shorts/"], a[href*="youtube.com/watch"]').first(),
+};
+
+/** Seções da Personalização do canal: o título da seção e o menor bloco em volta dele que tem o botão de enviar. */
+export function kitSection(p: Page, heading: RegExp): Locator {
+  return p.getByText(heading).first().locator("xpath=ancestor::*[.//button][1]");
+}
+
+export const kitSel = {
+  tab: (p: Page, name: RegExp) => p.getByRole("tab", { name }).first(),
+  uploadIn: (section: Locator) => section.getByRole("button", { name: KIT_TEXT.uploadButton }).first(),
+  dialogDone: (p: Page) => p.getByRole("dialog").getByRole("button", { name: KIT_TEXT.dialogDone }).last(),
+  descriptionBox: (p: Page) => p.getByRole("textbox", { name: KIT_TEXT.descriptionBox }).first(),
+  publish: (p: Page) => p.getByRole("button", { name: KIT_TEXT.publish }).first(),
+  newPlaylist: (p: Page) => p.getByRole("button", { name: KIT_TEXT.newPlaylist }).first(),
+  newPlaylistMenu: (p: Page) => p.getByRole("menuitem", { name: KIT_TEXT.newPlaylist }).first(),
+  playlistTitle: (p: Page) => p.getByRole("dialog").getByRole("textbox", { name: KIT_TEXT.playlistTitle }).first(),
+  playlistDescription: (p: Page) => p.getByRole("dialog").getByRole("textbox", { name: KIT_TEXT.playlistDescription }).first(),
+  playlistVisibility: (p: Page) => p.getByRole("dialog").getByRole("button", { name: KIT_TEXT.playlistVisibility }).or(p.getByRole("dialog").getByRole("combobox")).first(),
+  publicOption: (p: Page) => p.getByRole("option", { name: KIT_TEXT.public }).or(p.getByRole("menuitemradio", { name: KIT_TEXT.public })).or(p.getByRole("radio", { name: KIT_TEXT.public })).first(),
+  createPlaylist: (p: Page) => p.getByRole("dialog").getByRole("button", { name: KIT_TEXT.createPlaylist }).last(),
+  watermarkEntireVideo: (p: Page) => p.getByRole("radio", { name: KIT_TEXT.watermarkEntireVideo }).first(),
 };
 
 /** Procura um texto em qualquer lugar da página (para avisos como limite diário). */

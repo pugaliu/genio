@@ -2,6 +2,7 @@
 //   npx tsx scripts/studio.ts connect <canalId>
 //   npx tsx scripts/studio.ts upload <uploadId>
 //   npx tsx scripts/studio.ts analytics 0      (lê o Painel do Studio de todos os canais conectados)
+//   npx tsx scripts/studio.ts kit <moldeId>    (aplica o kit do canal aprovado: imagens, Sobre e playlists)
 // Uma tarefa por vez (trava em settings.studio_task). Log em data/logs/upload/studio.log.
 import { setConnectState } from "../lib/channels";
 import { connectChannel } from "../lib/studio/connect";
@@ -9,6 +10,8 @@ import { log } from "../lib/studio/browser";
 import { getStudioTask, setStudioTask, type StudioTaskKind } from "../lib/studio/runner";
 import { uploadVideo } from "../lib/studio/upload";
 import { refreshAnalytics } from "../lib/studio/analytics";
+import { applyKit } from "../lib/studio/kit";
+import { setKitApply } from "../lib/channelKit";
 import { getUpload, setVideoUploadState, updateUpload } from "../lib/studio/uploads";
 import { isQueuePaused, listQueue, startNextQueuedUpload } from "../lib/studio/queue";
 
@@ -17,14 +20,15 @@ const QUEUE_GAP_MS = 45_000; // pausa entre um upload e o próximo
 async function main() {
   const kind = process.argv[2] as StudioTaskKind;
   const id = Number(process.argv[3]);
-  if (!["connect", "upload", "analytics"].includes(kind) || !Number.isInteger(id) || id < 0 || (kind !== "analytics" && id === 0)) {
-    console.error("Uso: tsx scripts/studio.ts connect <canalId> | upload <uploadId> | analytics 0");
+  if (!["connect", "upload", "analytics", "kit"].includes(kind) || !Number.isInteger(id) || id < 0 || (kind !== "analytics" && id === 0)) {
+    console.error("Uso: tsx scripts/studio.ts connect <canalId> | upload <uploadId> | analytics 0 | kit <moldeId>");
     process.exit(2);
   }
   const running = getStudioTask();
   // o app grava o pid do tsx (processo pai deste script): isso não é "outra tarefa"
   if (running && running.pid !== process.pid && running.pid !== process.ppid) {
     log(`Recusado: já existe uma tarefa (${running.kind} ${running.targetId}, pid ${running.pid}).`);
+    if (kind === "kit") setKitApply(id, { status: "error", message: "Outra tarefa do navegador estava rodando. Tente de novo." });
     if (kind === "upload") {
       const up = getUpload(id);
       if (up?.status === "running") {
@@ -38,11 +42,13 @@ async function main() {
   try {
     if (kind === "connect") await connectChannel(id);
     else if (kind === "analytics") await refreshAnalytics();
+    else if (kind === "kit") await applyKit(id);
     else await uploadVideo(id);
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     log(`ERRO (${kind} ${id}): ${msg}`);
     if (kind === "connect") setConnectState(id, "error", msg);
+    else if (kind === "kit") setKitApply(id, { status: "error", message: msg });
     else if (kind === "upload") {
       const up = getUpload(id);
       if (up && up.status === "running") {

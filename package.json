@@ -27,7 +27,8 @@
     "test:stick": "tsx scripts/test-stick-library.ts",
     "test:sounds": "tsx scripts/test-sounds.ts",
     "test:music": "tsx scripts/test-music-mood.ts",
-    "test:thumb-refs": "tsx scripts/test-thumb-refs.ts"
+    "test:thumb-refs": "tsx scripts/test-thumb-refs.ts",
+    "test:kit": "tsx scripts/test-kit.ts"
   },
   "dependencies": {
     "@remotion/bundler": "^4.0.548",
