@@ -25,7 +25,7 @@ import { exists, readJson, writeJson, type StepContext } from "../context";
 import { languageLabel, type Research } from "./research";
 import { getPiece, libraryPromptLines, MAX_NEW_PIECES, PIECE_ID_RE } from "../../lib/stickLibrary";
 import { extraIds, PIECE_KINDS } from "../../remotion/stick/pieces";
-import { MAX_NEW_SOUNDS, MAX_SFX_PER_SCENE, slugifySound, SOUND_ID_RE, soundPromptLines } from "../../lib/soundLibrary";
+import { MAX_NEW_SOUNDS, MAX_SFX_PER_SCENE, musicMoodPromptLines, slugifySound, SOUND_ID_RE, soundPromptLines } from "../../lib/soundLibrary";
 import { SOUND_MOOD_IDS } from "../../lib/soundCatalog";
 
 const BASE_WPM = 150; // palavras por minuto da voz neural com velocidade +0%
@@ -90,7 +90,14 @@ export function blockSchema(chapterCount: number) {
     newSounds: z.array(z.object({ id: soundId, mood: z.enum(SOUND_MOOD_IDS), description: z.string().trim().min(3).max(300) })).max(6).optional(),
     musicMood: z.enum(SOUND_MOOD_IDS).optional(),
     chapters: z
-      .array(z.object({ title: z.string().trim().min(2).max(120), scenes: z.array(SceneOutSchema).min(1).max(120) }))
+      .array(
+        z.object({
+          title: z.string().trim().min(2).max(120),
+          // Fase 21: clima da trilha neste capítulo (o render troca de música com transição quando o clima muda)
+          musicMood: z.enum(SOUND_MOOD_IDS).optional(),
+          scenes: z.array(SceneOutSchema).min(1).max(120),
+        }),
+      )
       .length(chapterCount, `Devolva exatamente ${chapterCount} capítulo(s).`),
   });
 }
@@ -311,6 +318,7 @@ export async function script(ctx: StepContext) {
       short ? "" : sceneSizeLine(t.editStyle.pace, story),
       ...paceMarkLines(short ? clampPace(Math.max(4, t.editStyle.pace)) : t.editStyle.pace, short),
       ...(t.editStyle.soundEffects ? soundPromptLines(short ? Math.max(4, t.editStyle.pace) : t.editStyle.pace, short) : []),
+      ...musicMoodPromptLines(t.editStyle, short),
       short ? "- SHORT: a primeira frase é o gancho (prende em 1–2 segundos, sem 'olá'); uma ideia só; termina com virada ou frase de impacto que dá vontade de rever." : "",
       "",
       "## Narração (vai para uma voz sintética)",
@@ -366,11 +374,12 @@ export async function script(ctx: StepContext) {
 
   // Junta os blocos no scenes.json
   const scenes: Scene[] = [];
-  const chapters: { title: string }[] = [];
+  const chapters: ScenesFile["chapters"] = [];
+  const fixedMood = t.editStyle.musicMood !== "auto";
   for (const p of parts) {
     for (const c of p.chapters) {
       const ci = chapters.length;
-      chapters.push({ title: c.title });
+      chapters.push({ title: c.title, ...(c.musicMood && !fixedMood && !short ? { musicMood: c.musicMood } : {}) });
       for (const s of c.scenes) {
         scenes.push({
           id: `s${String(scenes.length + 1).padStart(3, "0")}`,
@@ -405,7 +414,7 @@ export async function script(ctx: StepContext) {
   const soundRequests = [
     ...new Map(parts.flatMap((p) => p.newSounds ?? []).map((r) => ({ ...r, id: slugifySound(r.id) })).filter((r) => usedSounds.has(r.id)).map((r) => [r.id, r] as const)).values(),
   ].slice(0, MAX_NEW_SOUNDS);
-  const musicMood = parts.find((p) => p.musicMood)?.musicMood;
+  const musicMood = parts.find((p) => p.musicMood)?.musicMood ?? parts.flatMap((p) => p.chapters).find((c) => c.musicMood)?.musicMood;
   const file: ScenesFile = {
     title: parts[0].title,
     language: t.language,

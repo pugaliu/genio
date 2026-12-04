@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { getDb } from "../../lib/db";
 import { getBundle, serveDir } from "../../lib/remotion";
-import { listMusic } from "../../lib/music";
+import { listMusic, moodFolderTracks } from "../../lib/music";
 import { ffmpeg, mediaDuration } from "../../lib/proc";
 import { getSetting, SETTING_KEYS } from "../../lib/settings";
 import { updateJob } from "../../lib/jobs";
@@ -122,11 +122,18 @@ export function chunkHash(props: VideoProps, dir: string, serveUrl: string, a: n
 
 // ───────────────────────── música ─────────────────────────
 
-/** Escolhe faixas da pasta (ordem embaralhada pelo id do job) até cobrir a duração do vídeo. */
-async function pickMusic(jobId: number, durationSec: number, mood?: string): Promise<string[]> {
+/** Transição entre duas faixas do mesmo clima e entre climas (Fase 21), em segundos. */
+export const TRACK_XFADE_SEC = 3;
+export const MOOD_XFADE_SEC = 4;
+/** Trecho de clima mais curto que isso é juntado ao vizinho (troca de música a cada 20 s cansa). */
+export const MIN_MOOD_SEGMENT_SEC = 25;
+const MIN_TRACK_SEC = 2 * TRACK_XFADE_SEC + 1;
+
+/** Escolhe faixas da pasta (ordem embaralhada pelo id do job) até cobrir a duração, contando a transição entre elas. */
+async function pickMusic(seed: number, durationSec: number, mood?: string): Promise<string[]> {
   const all = listMusic(mood);
   if (!all.length) return [];
-  const start = jobId % all.length;
+  const start = seed % all.length;
   const ordered = [...all.slice(start), ...all.slice(0, start)];
   const picked: string[] = [];
   let total = 0;
@@ -138,9 +145,9 @@ async function pickMusic(jobId: number, durationSec: number, mood?: string): Pro
     } catch {
       continue;
     }
-    if (d < 5) continue;
+    if (d < MIN_TRACK_SEC) continue;
+    total += picked.length ? d - TRACK_XFADE_SEC : d;
     picked.push(f);
-    total += d;
   }
   return picked;
 }
@@ -153,7 +160,7 @@ export function musicMoodFor(ctx: StepContext): SoundMood {
   let text = `${ctx.template.niche} ${ctx.template.goal}`;
   try {
     const sf = readJson<ScenesFile>(path.join(ctx.dir, "scenes.json"));
-    scenesMood = sf.musicMood;
+    scenesMood = sf.musicMood ?? sf.chapters.find((c) => isMusicMood(c.musicMood))?.musicMood;
     text += ` ${sf.title}`;
   } catch {
     /* sem roteiro */
@@ -168,25 +175,168 @@ export function musicMoodFor(ctx: StepContext): SoundMood {
   return guessMood(text, ctx.style === "palitinho");
 }
 
+export type MoodSegment = { mood: SoundMood; startSec: number; endSec: number };
+
 /**
- * Música de fundo (Fase 25): pasta do dono (preferindo a subpasta do clima) e/ou trilha gerada em código no clima.
- * loop = a faixa gerada é repetida pelo FFmpeg até cobrir o vídeo (o loop emenda sem corte).
+ * Trechos de clima (Fase 21) a partir do clima de cada capítulo e do início de cada capítulo (s). Capítulo sem clima
+ * herda o anterior (o 1º, o do vídeo); climas iguais em sequência viram um trecho; trechos curtos juntam ao vizinho.
  */
-export async function chooseMusic(ctx: StepContext, durationSec: number): Promise<{ tracks: string[]; loop: boolean; mood: SoundMood | null }> {
-  const source = ctx.template.editStyle.musicSource ?? "auto";
-  if (source === "nenhuma") return { tracks: [], loop: false, mood: null };
-  const mood = musicMoodFor(ctx);
-  if (source !== "gerada") {
-    const tracks = await pickMusic(ctx.job.id, durationSec, mood);
-    if (tracks.length || source === "pasta") return { tracks, loop: false, mood };
+export function moodSegments(chapterMoods: (string | undefined)[], chapterStarts: (number | undefined)[], durationSec: number, fallback: SoundMood): MoodSegment[] {
+  const raw: MoodSegment[] = [];
+  let prev: SoundMood = fallback;
+  for (let i = 0; i < chapterMoods.length; i++) {
+    const m = chapterMoods[i];
+    const mood = isMusicMood(m) ? m : prev;
+    prev = mood;
+    const start = raw.length === 0 ? 0 : chapterStarts[i];
+    if (start === undefined || start >= durationSec) continue;
+    if (raw.length) raw[raw.length - 1].endSec = start;
+    raw.push({ mood, startSec: start, endSec: durationSec });
   }
+  if (!raw.length) return [{ mood: fallback, startSec: 0, endSec: durationSec }];
+  const merge = (list: MoodSegment[]) =>
+    list.reduce<MoodSegment[]>((acc, s) => {
+      const last = acc[acc.length - 1];
+      if (last && last.mood === s.mood) last.endSec = s.endSec;
+      else if (s.endSec > s.startSec) acc.push({ ...s });
+      return acc;
+    }, []);
+  let segs = merge(raw);
+  // trecho curto: entra no anterior (o primeiro, no seguinte)
+  for (let guard = 0; segs.length > 1 && guard < 100; guard++) {
+    const i = segs.findIndex((s) => s.endSec - s.startSec < MIN_MOOD_SEGMENT_SEC);
+    if (i < 0) break;
+    if (i === 0) segs[1].startSec = 0;
+    else segs[i - 1].endSec = segs[i].endSec;
+    segs.splice(i, 1);
+    segs = merge(segs);
+  }
+  return segs;
+}
+
+/** Trechos de clima deste vídeo: um só quando o molde fixa o clima, nos Shorts ou se o roteiro não marcou capítulos. */
+export function musicMoodSegments(ctx: StepContext, durationSec: number): MoodSegment[] {
+  const main = musicMoodFor(ctx);
+  const single = [{ mood: main, startSec: 0, endSec: durationSec }];
+  if (isMusicMood(ctx.template.editStyle.musicMood) || ctx.format === "short") return single;
   try {
-    return { tracks: [await ensureMusic(mood, ctx.job.id)], loop: true, mood };
-  } catch (e) {
-    ctx.log(`Não consegui gerar a trilha (${e instanceof Error ? e.message.slice(0, 200) : String(e)}); seguindo sem música.`, "warn");
-    return { tracks: [], loop: false, mood };
+    const sf = readJson<ScenesFile>(path.join(ctx.dir, "scenes.json"));
+    if (!sf.chapters.some((c) => isMusicMood(c.musicMood))) return single;
+    const timeline = readJson<Timeline>(path.join(ctx.dir, "timeline.json"));
+    const startOf = new Map(timeline.scenes.map((t) => [t.id, t.startFrame / timeline.fps]));
+    const starts: (number | undefined)[] = sf.chapters.map((_, ci) => {
+      const first = sf.scenes.find((s) => s.chapterIndex === ci && startOf.has(s.id));
+      return first ? startOf.get(first.id) : undefined;
+    });
+    const firstMood = sf.chapters.find((c) => isMusicMood(c.musicMood))?.musicMood as SoundMood;
+    return moodSegments(
+      sf.chapters.map((c) => c.musicMood),
+      starts,
+      durationSec,
+      isMusicMood(sf.musicMood) ? sf.musicMood : firstMood,
+    );
+  } catch {
+    return single;
   }
 }
+
+/** Um trecho da trilha: faixas da pasta (com transição entre elas) ou o loop gerado no clima. */
+export type MusicSegment = MoodSegment & { tracks: string[]; loop: boolean; fromMoodFolder: boolean };
+
+/**
+ * Música de fundo (Fases 21/25): para cada trecho de clima, a subpasta do clima na pasta do dono (senão as faixas
+ * soltas) e/ou a trilha gerada em código no clima. Trechos vizinhos que cairiam na mesma fonte (ex.: só há faixas
+ * soltas) viram um só. tracks/loop/mood = os do 1º trecho (compatível com a Fase 25).
+ */
+export async function chooseMusic(
+  ctx: StepContext,
+  durationSec: number,
+): Promise<{ tracks: string[]; loop: boolean; mood: SoundMood | null; segments: MusicSegment[] }> {
+  const source = ctx.template.editStyle.musicSource ?? "auto";
+  const none = (mood: SoundMood | null) => ({ tracks: [], loop: false, mood, segments: [] });
+  if (source === "nenhuma") return none(null);
+  const moods = musicMoodSegments(ctx, durationSec);
+  // fonte de cada trecho: pasta do clima, faixas soltas ou gerada
+  const keyed = moods.map((m) => {
+    if (source !== "gerada") {
+      const own = moodFolderTracks(m.mood).length > 0;
+      if (own) return { ...m, key: `pasta:${m.mood}` };
+      if (listMusic().length) return { ...m, key: "pasta:" };
+      if (source === "pasta") return { ...m, key: "nada" };
+    }
+    return { ...m, key: `gerada:${m.mood}` };
+  });
+  const merged = keyed.reduce<typeof keyed>((acc, s) => {
+    const last = acc[acc.length - 1];
+    if (last && last.key === s.key) last.endSec = s.endSec;
+    else acc.push({ ...s });
+    return acc;
+  }, []);
+  if (merged.every((s) => s.key === "nada")) return none(moods[0].mood);
+  const segments: MusicSegment[] = [];
+  for (let i = 0; i < merged.length; i++) {
+    const s = merged[i];
+    const base = { mood: s.mood, startSec: s.startSec, endSec: s.endSec };
+    const need = s.endSec - s.startSec + (merged.length > 1 ? MOOD_XFADE_SEC : 0);
+    if (s.key.startsWith("pasta:")) {
+      const tracks = await pickMusic(ctx.job.id + i * 7, need, s.mood);
+      if (tracks.length) {
+        segments.push({ ...base, tracks, loop: false, fromMoodFolder: s.key !== "pasta:" });
+        continue;
+      }
+      if (source === "pasta") continue;
+    }
+    if (s.key === "nada") continue;
+    try {
+      segments.push({ ...base, tracks: [await ensureMusic(s.mood, ctx.job.id + i)], loop: true, fromMoodFolder: false });
+    } catch (e) {
+      ctx.log(`Não consegui gerar a trilha (${e instanceof Error ? e.message.slice(0, 200) : String(e)}); seguindo sem música.`, "warn");
+      return none(s.mood);
+    }
+  }
+  if (!segments.length) return none(moods[0].mood);
+  // trecho que ficou sem fonte (só no modo "pasta"): o vizinho cobre
+  for (let i = 1; i < segments.length; i++) segments[i].startSec = segments[i - 1].endSec;
+  segments[0].startSec = 0;
+  segments[segments.length - 1].endSec = durationSec;
+  return { tracks: segments[0].tracks, loop: segments[0].loop, mood: segments[0].mood, segments };
+}
+
+/**
+ * Filtro do FFmpeg que monta a trilha de fundo [bed] com os trechos: dentro do trecho, faixas emendadas com transição
+ * (acrossfade); entre trechos, transição de MOOD_XFADE_SEC centrada no início do capítulo. firstInput = índice da 1ª
+ * entrada de música no comando. Devolve as entradas (-i) e o filtro.
+ */
+export function musicBedFilter(segments: MusicSegment[], firstInput: number, fmt: string): { inputs: string[]; filter: string[] } {
+  const inputs: string[] = [];
+  const filter: string[] = [];
+  let idx = firstInput;
+  const n = segments.length;
+  const half = MOOD_XFADE_SEC / 2;
+  segments.forEach((seg, si) => {
+    const need = seg.endSec - seg.startSec + (si > 0 ? half : 0) + (si < n - 1 ? half : 0);
+    const labels = seg.tracks.map((t, ti) => {
+      inputs.push(...(seg.loop ? ["-stream_loop", "-1"] : []), "-i", t);
+      filter.push(`[${idx++}:a]${fmt}[t${si}_${ti}]`);
+      return `[t${si}_${ti}]`;
+    });
+    let cur = labels[0];
+    for (let ti = 1; ti < labels.length; ti++) {
+      filter.push(`${cur}${labels[ti]}acrossfade=d=${TRACK_XFADE_SEC}:c1=qsin:c2=qsin[x${si}_${ti}]`);
+      cur = `[x${si}_${ti}]`;
+    }
+    filter.push(`${cur}apad,atrim=0:${need.toFixed(3)},asetpts=PTS-STARTPTS[seg${si}]`);
+  });
+  let cur = "[seg0]";
+  for (let si = 1; si < n; si++) {
+    filter.push(`${cur}[seg${si}]acrossfade=d=${MOOD_XFADE_SEC}:c1=qsin:c2=qsin[mx${si}]`);
+    cur = `[mx${si}]`;
+  }
+  filter.push(`${cur}anull[bed]`);
+  return { inputs, filter };
+}
+
+const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
 
 /**
  * Trilha de efeitos sonoros: os marcados pelo roteiro (Fase 25, na palavra certa) + os do ritmo (Fase 23: whoosh
@@ -236,33 +386,41 @@ const SFX_VOLUME = 0.35;
 export async function mixAudio(ctx: StepContext, silent: string, out: string, durationSec: number) {
   const narration = path.join(ctx.dir, "narration.wav");
   const music = await chooseMusic(ctx, durationSec);
-  const tracks = music.tracks;
+  const segments = music.segments;
   const sfx = await sfxTrack(ctx, durationSec);
   const vol = ctx.template.editStyle.musicVolume ?? (Number(getSetting(SETTING_KEYS.musicVolume) ?? "0.18") || 0.18);
   const fmt = "aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo";
   const D = durationSec.toFixed(3);
   const args = ["-i", silent, "-i", narration];
-  for (const t of tracks) args.push(...(music.loop ? ["-stream_loop", "-1"] : []), "-i", t);
-  const sfxIn = sfx ? tracks.length + 2 : -1;
+  const bed = segments.length ? musicBedFilter(segments, 2, fmt) : null;
+  if (bed) args.push(...bed.inputs);
+  const sfxIn = sfx ? args.filter((a) => a === "-i").length : -1;
   if (sfx) args.push("-i", sfx);
   const sfxChain = sfx ? `[${sfxIn}:a]${fmt},volume=${SFX_VOLUME}[fx]` : "";
   let filter: string;
-  if (tracks.length) {
-    const ins = tracks.map((_, i) => `[${i + 2}:a]${fmt}[m${i}]`).join(";");
-    const cat = tracks.map((_, i) => `[m${i}]`).join("");
+  if (bed) {
     filter = [
       `[1:a]${fmt},asplit=2[voice][sc]`,
-      ins,
-      `${cat}concat=n=${tracks.length}:v=0:a=1,volume=${vol},atrim=0:${D},afade=t=in:d=2,afade=t=out:st=${Math.max(0, durationSec - 4).toFixed(3)}:d=4[mus]`,
+      ...bed.filter,
+      `[bed]volume=${vol},atrim=0:${D},afade=t=in:d=2,afade=t=out:st=${Math.max(0, durationSec - 4).toFixed(3)}:d=4[mus]`,
       `[mus][sc]sidechaincompress=threshold=0.02:ratio=8:attack=20:release=450[ducked]`,
       ...(sfx ? [sfxChain] : []),
       `[voice][ducked]${sfx ? "[fx]" : ""}amix=inputs=${sfx ? 3 : 2}:duration=first:normalize=0,alimiter=limit=0.95[aout]`,
     ].join(";");
-    ctx.log(
-      music.loop
-        ? `Música gerada em código: clima ${moodLabel(music.mood ?? "")} (volume ${vol}, com ducking).`
-        : `Música: ${tracks.map((t) => path.basename(t)).join(", ")} (volume ${vol}, com ducking${music.mood ? `, clima ${moodLabel(music.mood)}` : ""}).`,
-    );
+    const describe = (s: MusicSegment) =>
+      s.loop ? `gerada, clima ${moodLabel(s.mood)}` : `${s.tracks.map((t) => path.basename(t)).join(", ")}${s.fromMoodFolder ? `, pasta ${s.mood}` : ""}`;
+    if (segments.length > 1)
+      ctx.log(
+        `Música por clima (${segments.length} trechos, transição de ${MOOD_XFADE_SEC} s, volume ${vol}, com ducking): ` +
+          segments.map((s) => `${clock(s.startSec)}–${clock(s.endSec)} ${moodLabel(s.mood)} (${describe(s)})`).join(" → ") +
+          ".",
+      );
+    else
+      ctx.log(
+        music.loop
+          ? `Música gerada em código: clima ${moodLabel(music.mood ?? "")} (volume ${vol}, com ducking).`
+          : `Música: ${music.tracks.map((t) => path.basename(t)).join(", ")} (volume ${vol}, com ducking${music.mood ? `, clima ${moodLabel(music.mood)}` : ""}${music.tracks.length > 1 ? `, transição de ${TRACK_XFADE_SEC} s entre faixas` : ""}).`,
+      );
   } else {
     filter = sfx
       ? [`[1:a]${fmt}[voice]`, sfxChain, `[voice][fx]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95[aout]`].join(";")

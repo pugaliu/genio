@@ -106,7 +106,23 @@ export function soundPromptLines(pace: number, short: boolean): string[] {
     }).filter(Boolean),
     ...(lib.length ? ["- Sons já criados em vídeos anteriores (use pelo id):", ...lib.map((s) => `  ${s.id} (${s.description})`)] : []),
     `- Se a história PRECISAR de um som que não existe (rugido, sirene, moeda caindo…), use um id novo curto em minúsculas com hífen e descreva-o UMA vez em newSounds (id, mood: ${SOUND_MOOD_IDS.join("/")}, description: como soa). No máximo ${MAX_NEW_SOUNDS} sons novos no vídeo; prefira os prontos.`,
-    `- Escolha também musicMood (clima da trilha de fundo do vídeo): ${SOUND_MOOD_IDS.join(", ")}.`,
+  ];
+}
+
+/**
+ * Clima da trilha (Fases 21/25): o do vídeo (musicMood) e, nos vídeos longos, o de cada capítulo (chapters[].musicMood),
+ * para o render trocar de música com transição quando a história muda de clima. Molde com clima fixo ou sem música: nada.
+ */
+export function musicMoodPromptLines(edit: { musicSource?: string; musicMood?: string }, short: boolean): string[] {
+  if (edit.musicSource === "nenhuma" || (edit.musicMood && edit.musicMood !== "auto")) return [];
+  return [
+    "",
+    "## Música de fundo (clima)",
+    `- Climas: ${SOUND_MOODS.map((m) => `${m.id} (${m.label})`).join(", ")}.`,
+    `- musicMood: o clima principal da trilha do vídeo.`,
+    short
+      ? "- SHORT: um clima só (não marque clima nos capítulos)."
+      : "- Em cada capítulo, musicMood = o clima da trilha naquele trecho. Troque de clima SÓ quando a história muda de verdade (ex.: calmo → suspense na virada, épico no clímax, inspirador no final); capítulos vizinhos com o mesmo clima são o normal. No máximo 3 ou 4 climas diferentes no vídeo.",
   ];
 }
 

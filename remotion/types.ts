@@ -71,7 +71,8 @@ export type SoundRequest = { id: string; mood: string; description: string };
 export type ScenesFile = {
   title: string;
   language: string;
-  chapters: { title: string }[];
+  /** musicMood do capítulo (Fase 21): clima da trilha naquele trecho; o render troca de música com transição */
+  chapters: { title: string; musicMood?: string }[];
   scenes: Scene[];
   /** palitinho (Fase 24): peças novas que o roteiro pediu (o Claude cria na etapa Imagens e guarda na biblioteca) */
   stickRequests?: StickRequest[];

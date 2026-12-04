@@ -1,7 +1,8 @@
 // Configurações de produção: chaves opcionais de imagens (Pexels/Pixabay), pasta e volume da música de fundo.
 import fs from "node:fs";
 import { connection, NextResponse } from "next/server";
-import { listMusic, musicDir } from "@/lib/music";
+import { musicDir } from "@/lib/music";
+import { musicLibrary } from "@/lib/musicImport";
 import { MUSIC_DIR } from "@/lib/paths";
 import { getSetting, setSetting, SETTING_KEYS } from "@/lib/settings";
 
@@ -12,7 +13,10 @@ function current() {
     musicDir: getSetting(SETTING_KEYS.musicDir) ?? "",
     defaultMusicDir: MUSIC_DIR,
     effectiveMusicDir: musicDir(),
-    musicTracks: listMusic().length,
+    musicTracks: (() => {
+      const lib = musicLibrary();
+      return lib.loose.length + lib.moods.reduce((a, m) => a + m.tracks.length, 0);
+    })(),
     musicVolume: Number(getSetting(SETTING_KEYS.musicVolume) ?? "0.18") || 0.18,
   };
 }

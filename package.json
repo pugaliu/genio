@@ -25,7 +25,8 @@
     "test:quality": "tsx scripts/test-quality.ts",
     "test:learn-style": "tsx scripts/test-learn-style.ts",
     "test:stick": "tsx scripts/test-stick-library.ts",
-    "test:sounds": "tsx scripts/test-sounds.ts"
+    "test:sounds": "tsx scripts/test-sounds.ts",
+    "test:music": "tsx scripts/test-music-mood.ts"
   },
   "dependencies": {
     "@remotion/bundler": "^4.0.548",

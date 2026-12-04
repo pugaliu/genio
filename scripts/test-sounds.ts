@@ -146,7 +146,7 @@ async function main() {
   for (const id of ["riser", "susto", "chuva", "glitch", "ding"]) assert.ok(lines.includes(id), id);
   assert.match(lines, /No máximo ~3 por minuto/);
   assert.match(lib.soundPromptLines(5, true).join("\n"), /~9 por minuto/);
-  assert.match(lines, /musicMood/);
+  assert.match(lib.musicMoodPromptLines({ musicSource: "auto", musicMood: "auto" }, false).join(" "), /musicMood/);
   ok("esquema aceita sfx por cena, newSounds e musicMood; limpeza das marcas; prompt com o catálogo por clima e a densidade do ritmo");
 
   console.log("Onde cada efeito entra");

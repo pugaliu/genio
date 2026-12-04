@@ -69,7 +69,7 @@ export function ProductionSettings() {
           <input className={input} value={s.musicDir} onChange={(e) => setS({ ...s, musicDir: e.target.value })} placeholder={s.defaultMusicDir} />
           <span className="mt-1 block text-xs text-muted">
             Em uso: {s.effectiveMusicDir} — {s.musicTracks} faixa(s).{" "}
-            {s.musicTracks === 0 && "Baixe faixas na Biblioteca de Áudio do YouTube Studio e coloque nessa pasta."}
+            {s.musicTracks === 0 && "Baixe faixas na Biblioteca de Áudio do YouTube Studio e importe em “Músicas por clima”, abaixo."}
           </span>
         </label>
         <label className="text-sm">

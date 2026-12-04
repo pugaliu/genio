@@ -34,3 +34,8 @@ export function listMusic(mood?: string): string[] {
   }
   return filesIn(dir);
 }
+
+/** Só as faixas da subpasta do clima (Fase 21), sem cair nas soltas. */
+export function moodFolderTracks(mood: string): string[] {
+  return /^[a-z]+$/.test(mood) ? filesIn(path.join(musicDir(), mood)) : [];
+}

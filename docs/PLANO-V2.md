@@ -20,19 +20,19 @@ Cada fase diz o que **já existe** (não refazer) e o que **falta**. Antes de me
 
 > Execute a Fase 0: o CLAUDE.md ainda é o da v1 (fala em 3 estilos, só vídeos longos etc.). Reescreva o CLAUDE.md para refletir o código atual (estilos, presets de edição, Shorts, vozes locais, fila de upload, painel, aprendizado por avaliação, produto ↔ molde, launcher), mantendo as restrições do dono. Registre a Fase 8 no docs/PROGRESSO.md com o que o código já faz. Não mude código.
 
-## Fase 10 — Editor de cenas (feita em 02/12/2026, ver PROGRESSO)
+## Fase 10 — Editor de cenas (ainda não existe)
 
 > Execute a Fase 10: na aba Upload, linha do tempo do vídeo em cenas (miniatura + narração). Por cena: trocar a imagem (nova busca, escolher entre opções ou enviar a minha), tirar a cena, editar a frase (regera só o áudio dela). Botão "Renderizar de novo" refazendo só o necessário. Para o estilo palitinho, permitir trocar cenário/ação/humor da cena.
 
-## Fase 11 — Claude enxergando as imagens (feita em 03/12/2026, ver PROGRESSO)
+## Fase 11 — Claude enxergando as imagens (ainda não existe)
 
-Antes a relevância era só por texto (`lib/images.ts`) e a thumbnail escolhia a imagem pelo nome. Agora: `lib/vision.ts` (grades), `lib/imageReview.ts` (aprovar/trocar), `runClaude({ images })`.
+Hoje a relevância é só por texto (`lib/images.ts`) e a thumbnail escolhe imagem pelo nome (`worker/steps/thumbnail.ts`).
 
 > Execute a Fase 11: use a visão do Claude (`claude -p` lendo os arquivos de imagem, em lotes/grades para gastar pouco) para aprovar cada imagem antes do render e para escolher a melhor imagem da thumbnail. Reprovadas são trocadas automaticamente.
 
-## Fase 12 — Mais estilos + "aprender estilo" (feita em 03/12/2026, ver PROGRESSO)
+## Fase 12 — Mais estilos + "aprender estilo" (parcial)
 
-Agora são 11 estilos prontos (+ sticker, quadro a quadro, cartoon anos 30, aurora glass) e o estilo "aprendido" (`lib/learnedStyles.ts`, `remotion/learned.ts`, `/moldes/estilo`).
+Já existem 7 estilos. Faltam:
 
 > Execute a Fase 12: adicione os estilos sticker, quadro a quadro, cartoon anos 30 e aurora glass (mesma estrutura de cenas, com prévia em public/style-previews e preset de edição). Depois o "Aprender estilo": eu coloco 5 a 10 prints de um vídeo de referência numa pasta, o Claude analisa e cria um estilo novo, com prévia de 20 s para eu aprovar.
 
@@ -74,7 +74,7 @@ Já existe: Short do zero e Short a partir de vídeo longo. Falta:
 
 > Execute a Fase 20: bot do Telegram só para mim: avisa vídeo pronto, fim da noite e falhas, com botões para aprovar upload e iniciar a produção noturna. O passo a passo do BotFather vai para docs/PENDENTE.md.
 
-## Fase 21 — Música por clima (ainda não existe)
+## Fase 21 — Música por clima (feita em 03/12/2026, ver PROGRESSO)
 
 Hoje a música é sorteada da pasta (`lib/music.ts`).
 
@@ -90,13 +90,13 @@ Referência: https://youtu.be/ZBE7JIoPTtQ
 
 > Execute a Fase 22: transforme cada estilo, preset de edição e molde em skills (pasta com instruções + código + exemplos) que se complementam; o molde combina skills de estilo, voz, música, legenda e thumbnail. Índice de skills consultado antes de produzir. Sem quebrar os moldes existentes (migração).
 
-## Fase 23 — Ritmo da história (feita em 03/12/2026, ver PROGRESSO)
+## Fase 23 — Ritmo da história (parcial)
 
 Já existe: ritmo calmo/médio/rápido controlando o tamanho das cenas. Falta:
 
 > Execute a Fase 23: troque por uma escala de 1 a 5 (migrando os moldes atuais) que controla também quantidade de animações e efeitos sonoros, velocidade e entonação da voz e transições. O roteiro marca o ritmo de cada trecho (acelera no clímax).
 
-## Fase 24 — Animação fluida e biblioteca que cresce (feita em 03/12/2026, ver PROGRESSO)
+## Fase 24 — Animação fluida e biblioteca que cresce (parcial)
 
 Já existe: palitinho com poses, cenários e ameaças fixos. Falta:
 
@@ -112,7 +112,7 @@ Já existe: edge-tts, Kokoro e Piper. Falta:
 
 > Execute a Fase 26: (1) pesquise os modelos de voz open-source mais populares e confira licença comercial, português, controle de emoção e se rodam neste PC; anote os 5 melhores com o estilo de cada um em docs/VOZES.md (baixar modelos pesados só se couber; senão vai para PENDENTE). Candidatos: Chatterbox Multilingual, Kokoro, Orpheus, XTTS-v2, F5-TTS, Fish Speech, Dia. (2) Biblioteca de vozes com amostras. (3) Entonação por frase: o roteiro marca a emoção (30+ situações) e o Gênio ajusta voz, velocidade, pausas e ênfase. (4) Uma voz por personagem. Nada de clonar voz de pessoa real.
 
-## Fase 27 — Nota de qualidade com corte (feita em 03/12/2026, ver PROGRESSO)
+## Fase 27 — Nota de qualidade com corte (parcial)
 
 Já existe: avaliação 👍/👎 do dono que vira regra aprendida. Falta:
 
@@ -124,7 +124,7 @@ Hoje o país só entra se o pedido citar (`lib/ideas.ts`).
 
 > Execute a Fase 28: (1) caçada prioriza conteúdo gringo por padrão (EUA e outros), com opção de mudar. (2) Antes de criar thumbnails, o Claude analisa as thumbs dos outliers do mesmo nicho e cria no mesmo padrão de sucesso, no estilo visual do canal. Inspiração, nunca cópia (risco de strike e de "conteúdo reutilizado").
 
-## Fase 29 — Legendas: estilos (feita em 03/12/2026, ver PROGRESSO)
+## Fase 29 — Legendas: estilos (parcial)
 
 Já existe: liga/desliga legenda queimada. Falta:
 

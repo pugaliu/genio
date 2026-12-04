@@ -95,12 +95,14 @@ export async function prepareClip(ctx: StepContext) {
     } else visuals[id] = null;
     return { ...s, id, chapterIndex: 0, chapterTitle: r.data.title };
   });
+  // Fase 21: o Short usa o clima do capítulo de onde o trecho saiu (senão, o do vídeo)
+  const clipMood = scenesFile.chapters[picked[0]?.chapterIndex ?? -1]?.musicMood ?? scenesFile.musicMood;
   const out: ScenesFile = {
     title: r.data.title,
     language: scenesFile.language,
     chapters: [{ title: r.data.title }],
     scenes,
-    ...(scenesFile.musicMood ? { musicMood: scenesFile.musicMood } : {}),
+    ...(clipMood ? { musicMood: clipMood } : {}),
   };
   writeJson(path.join(ctx.dir, "scenes.json"), out);
   // efeitos sonoros (Fase 25): os sons criados para o vídeo de origem vêm junto (sem nova chamada ao Claude)
