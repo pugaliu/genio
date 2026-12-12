@@ -16,6 +16,7 @@ import { btn, btnGhost, input, Field, Section } from "./ui";
 import { EditStyleSection } from "./EditStyleSection";
 import { CaptionSection } from "./CaptionSection";
 import { QualitySection } from "./QualitySection";
+import { TitleSection } from "./TitleSection";
 import { ProductIdeas } from "./ProductIdeas";
 
 type Props = {
@@ -253,6 +254,15 @@ export function TemplateForm({ initial, templateId, banner }: Props) {
         }}
       />
 
+      <TitleSection
+        t={t}
+        setT={(fn) => {
+          setSaved(false);
+          setT(fn);
+        }}
+        templateId={templateId}
+      />
+
       <Section title="Thumbnail e divulgação">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Estilo de thumbnail" hint={THUMBNAIL_PRESETS.find((p) => p.id === t.thumbnailStyle.preset)?.hint}>
@@ -334,6 +344,36 @@ export function TemplateForm({ initial, templateId, banner }: Props) {
           <Field label="Momento da chamada">
             <input className={input} list="moments" value={t.productMoment} onChange={(e) => set("productMoment", e.target.value)} />
           </Field>
+        </div>
+        <div className="mt-4 space-y-3 rounded-lg bg-surface-2 p-3">
+          <p className="text-sm font-medium">
+            Divulgação{" "}
+            <Link className="link text-xs font-normal" href="/produtos">
+              📘 criar um infoproduto na aba Produtos
+            </Link>
+          </p>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={t.productPromo.onScreen} onChange={(e) => set("productPromo", { ...t.productPromo, onScreen: e.target.checked })} />
+            Cartão animado na tela na cena da chamada (nome do produto + “link na descrição”)
+          </label>
+          {t.productPromo.onScreen && (
+            <Field label="Linha de baixo do cartão" hint="Vazio = “Link na descrição” no idioma do vídeo.">
+              <input className={input} maxLength={60} value={t.productPromo.onScreenText} onChange={(e) => set("productPromo", { ...t.productPromo, onScreenText: e.target.value })} />
+            </Field>
+          )}
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={t.productPromo.pinComment} onChange={(e) => set("productPromo", { ...t.productPromo, pinComment: e.target.checked })} />
+            Ao postar, comentar com o link e fixar o comentário (vídeo agendado: depois da estreia)
+          </label>
+          {t.productPromo.pinComment && (
+            <Field label="Texto do comentário" hint="Vazio = a frase da chamada + o link. Use {link} para escolher onde o link entra. Dá para editar por vídeo na aba Upload.">
+              <textarea className={input} rows={2} maxLength={800} value={t.productPromo.commentText} onChange={(e) => set("productPromo", { ...t.productPromo, commentText: e.target.value })} placeholder="📌 Meu guia completo está aqui: {link}" />
+            </Field>
+          )}
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={t.productPromo.utm} onChange={(e) => set("productPromo", { ...t.productPromo, utm: e.target.checked })} />
+            Link com <code>utm</code> diferente por canal (para saber de qual canal veio cada venda)
+          </label>
         </div>
       </Section>
 

@@ -66,7 +66,7 @@
   - **Estilos novos:** em **Moldes → (um molde) → Estilo de edição** aparecem 4 cartões novos: **Adesivos coloridos** (sticker), **Desenho à mão** (quadro a quadro), **Cartoon anos 30** e **Aurora glass**. Passe o mouse para ver a prévia. Produza um vídeo **curto (~2 min)** com cada um que te interessar e confira no player.
   - **Aprender estilo:** em **Moldes → 🎓 Aprender estilo**:
     1. Abra um vídeo de que você gosta e tire **5 a 10 prints** (tecla `Win + Shift + S`) de momentos diferentes: abertura, foto, texto na tela, lista, legenda.
-    2. Crie uma pasta dentro de `C:\Users\pugaliu\Documents\genio\data\aprender-estilo\` (ex.: `meu-estilo`) e salve os prints lá — ou, na tela, use "…ou escolha os arquivos".
+    2. Crie uma pasta dentro de `data\aprender-estilo\` (na pasta do Gênio) (ex.: `meu-estilo`) e salve os prints lá — ou, na tela, use "…ou escolha os arquivos".
     3. Escolha a pasta, dê um nome (opcional), escreva o que gostou no vídeo e clique em **🎓 Aprender estilo**. Gasta **1 chamada** do seu limite (~1 min).
     4. A **prévia de 20 s** começa sozinha (leva 1–3 min no seu PC, sem gastar limite; "🎞️ Gerar prévia de novo" refaz, e dá para marcar "como Short"). Se gostar, **✅ Aprovar**; se não, **🎨 Ajustar à mão** (grátis) ou escreva o que mudar em **✏️ Ajustar** (1 chamada) e gere a prévia de novo.
     5. Depois de aprovado, o estilo aparece no **Estilo de edição** de todos os moldes. Escolha-o num molde e produza um vídeo curto para conferir.
@@ -107,3 +107,8 @@
   - **Nome e @ do canal:** o Gênio não muda (o YouTube limita trocas e pode tirar a verificação). Se quiser o nome do banner no canal, troque à mão em Personalização → Informações básicas.
   - A **foto do perfil** pode demorar alguns minutos para aparecer em todo o YouTube; e a **foto do perfil/banner pode ser recusada** se o canal for novo demais ou se a conta Google tiver foto bloqueada — nesse caso aparece ⚠️ e dá para enviar à mão o arquivo (botão "Baixar" na tela).
 
+- **Fase 30 (títulos inteligentes):** nada obrigatório. Os vídeos já prontos **não mudaram** (testei os títulos novos sem gravar). Quando puder:
+  - **CTR por vídeo:** ainda não vi a aba **Alcance** de um vídeo no Studio de verdade. Na próxima leitura do Painel (1x por dia, ou abra a aba Painel), confira em `data\logs\launcher.log`/log do navegador as linhas "CTR por vídeo: … impressões · CTR …%". Se aparecer "sem números de alcance", me mande os arquivos `*-alcance-*.aria.yml` de `data\logs\upload\painel-<dia>\` que eu ajusto os nomes dos campos. Vídeo com menos de ~2 dias no ar ou com poucas impressões pode não ter números ainda.
+  - **Aprendizado:** só começa com **4 ou mais vídeos no ar e medidos** no mesmo molde; aí aparece em **Moldes → (molde) → Títulos** o ranking de ângulos e a regra "📊 Títulos" nas regras aprendidas.
+  - **Ajustes no molde:** em **Moldes → (molde) → Títulos** escolha o tamanho máximo, se pode MAIÚSCULAS e emoji (padrão: 70 caracteres, no máx. 1 palavra em maiúsculas, sem emoji).
+  - **Conferir:** os vídeos **28 e 30** estão com o mesmo link do YouTube (`B4M3VlMs3IU`) no banco — um deles provavelmente foi enviado duas vezes ou ficou com o link errado. Veja no Studio qual é qual; se precisar, me diga que eu corrijo.

@@ -20,6 +20,12 @@ const ICONS: Record<string, React.ReactNode> = {
     </>
   ),
   "/upload": <path d="M12 16V4m0 0-5 5m5-5 5 5M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />,
+  "/produtos": (
+    <>
+      <path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6.5A2.5 2.5 0 0 0 4 21.5v-2Z" />
+      <path d="M8 7h7M8 11h5" />
+    </>
+  ),
   "/painel": <path d="M4 20V10m6 10V4m6 16v-7m4 7H2" />,
   "/config": (
     <>
@@ -42,6 +48,7 @@ export const TABS = [
   { href: "/moldes", label: "Moldes" },
   { href: "/producao", label: "Produção" },
   { href: "/upload", label: "Upload" },
+  { href: "/produtos", label: "Produtos" },
   { href: "/painel", label: "Painel" },
   { href: "/config", label: "Config" },
 ] as const;
@@ -91,6 +98,14 @@ export function Nav() {
           </Link>
         );
       })}
+      <Link
+        href="/bem-vindo"
+        title="Guia: como usar o Gênio e conectar a IA"
+        aria-current={pathname === "/bem-vindo" ? "page" : undefined}
+        className={`rounded-lg px-2.5 py-2 text-sm transition-colors ${pathname === "/bem-vindo" ? "bg-accent-soft" : "hover:bg-surface-2"}`}
+      >
+        🧭
+      </Link>
     </nav>
   );
 }
@@ -104,7 +119,7 @@ export function MobileNav() {
       className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
       aria-label="Abas"
     >
-      <div className="mx-auto grid max-w-lg grid-cols-6">
+      <div className="mx-auto grid max-w-xl grid-cols-7">
         {TABS.map((t) => {
           const active = pathname === t.href || pathname.startsWith(`${t.href}/`);
           return (

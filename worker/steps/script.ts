@@ -41,6 +41,7 @@ const SceneOutSchema = z.object({
   // efeitos sonoros (Fase 25): id do som e a palavra da narração em que toca
   sfx: z.array(z.object({ id: soundId, word: opt(40) })).max(4).optional(),
   pace: z.number().int().min(1).max(5).optional(), // ritmo deste trecho (Fase 23); sem = o do molde
+  productCta: z.boolean().optional(), // Fase 13: a cena da chamada do produto (ganha o cartão animado na tela)
   visual: z.object({
     type: z.enum(VISUAL_TYPES),
     searchTerms: z.array(z.string().trim().min(2).max(80)).min(1).max(4),
@@ -273,7 +274,7 @@ export async function script(ctx: StepContext) {
         );
       if (product && product.chapter === ci)
         specials.push(
-          `- No ${product.where === "end" ? "FIM" : "INÍCIO"} do capítulo ${ci + 1}, inclua uma cena com a chamada do produto “${t.productName}”, baseada em: “${t.productPitch}”. Diga que o link está na descrição (não leia a URL).`,
+          `- No ${product.where === "end" ? "FIM" : "INÍCIO"} do capítulo ${ci + 1}, inclua uma cena com a chamada do produto “${t.productName}”, baseada em: “${t.productPitch}”. Diga que o link está na descrição (não leia a URL). Marque ESSA cena com "productCta": true (só ela).`,
         );
     }
 
@@ -387,6 +388,7 @@ export async function script(ctx: StepContext) {
           chapterTitle: c.title,
           narration: s.narration.replace(/\s+/g, " ").trim(),
           ...(s.pace ? { pace: clampPace(s.pace) } : {}),
+          ...(s.productCta && product ? { productCta: true } : {}),
           ...(t.editStyle.soundEffects && s.sfx?.length ? { sfx: cleanSfx(s.sfx) } : {}),
           // história animada: a cena com "stick" é sempre do tipo stick
           visual: story && s.visual.stick ? { ...s.visual, type: "stick" } : s.visual,

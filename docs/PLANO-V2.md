@@ -129,3 +129,13 @@ Hoje o país só entra se o pedido citar (`lib/ideas.ts`).
 Já existe: liga/desliga legenda queimada. Falta:
 
 > Execute a Fase 29: galeria de estilos de legenda com prévia (karaokê, palavra destacada, caixa com fundo, contorno estilo Shorts, minimalista, cinema, máquina de escrever, ênfase em palavras-chave e outros), opções por estilo (fonte, tamanho, cores, posição, palavras por linha, animação), "Criar estilo de legenda" a partir de descrição ou print, e opção de enviar .srt ao YouTube em vez de queimar.
+
+---
+
+# Ideias futuras do dono
+
+## Fase 30 — Títulos inteligentes (FUTURA, pedida em 07/12/2026)
+
+Hoje o Claude escreve 3 títulos a partir do roteiro, e eles saem genéricos ("O Espantalho Viu Tudo: …" se repete em quase todos). Decisão do dono: sem etapa de verificação separada — o modo inteligente tem que acertar de primeira.
+
+> Execute a Fase 30: sistema inteligente de títulos que acerte de primeira, sem chamada extra de verificação (no máximo a mesma 1 chamada que já existe para os metadados). Tudo acontece numa única chamada bem preparada: (1) o código junta antes, sem gastar o Claude, os títulos dos vídeos outliers do mesmo nicho (caçadas da aba Ideias), os títulos com mais views/CTR dos meus canais (Painel) e os últimos 10 títulos do canal; (2) o prompt traz esses exemplos, os padrões que funcionam (curiosidade, número, conflito, promessa, pergunta, contraste, palavra forte no começo), o gancho real do roteiro e o texto da thumbnail; (3) na mesma resposta o Claude pensa em vários ângulos, descarta os genéricos e devolve os 5 melhores já em ordem, cada um com o ângulo usado; (4) o código (sem Claude) bloqueia repetição: descarta os que repetem a abertura ou a estrutura de algum dos últimos 10 títulos do canal e mostra os 3 primeiros que sobrarem; (5) nada de clickbait enganoso: o título precisa ser cumprido pelo vídeo; (6) opções no molde: tamanho máximo, maiúsculas e emojis; (7) aprender com o resultado: comparar o CTR de cada vídeo no Painel com o ângulo usado e guardar nas regras aprendidas do molde quais ângulos funcionam melhor, para os próximos títulos já virem nesse caminho.

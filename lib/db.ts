@@ -2,6 +2,7 @@ import fs from "node:fs";
 import Database from "better-sqlite3";
 import { DATA_DIR, DB_PATH, JOBS_DIR, LOGS_DIR, CLAUDE_LOGS_DIR, UPLOAD_LOGS_DIR, BROWSER_PROFILES_DIR } from "./paths";
 import { MIGRATIONS } from "./schema";
+import { applySeed } from "./seed";
 
 type DB = Database.Database;
 
@@ -39,7 +40,16 @@ export function getDb(): DB {
   db.pragma("journal_mode = WAL");
   db.pragma("busy_timeout = 5000");
   db.pragma("foreign_keys = ON");
+  const fresh = (db.pragma("user_version", { simple: true }) as number) === 0;
   migrate(db);
+  // banco novo (quem baixou do GitHub): começa com os moldes de seed/
+  if (fresh && process.env.GENIO_NO_SEED !== "1") {
+    try {
+      applySeed(db);
+    } catch (e) {
+      console.error("Não consegui copiar os moldes iniciais:", e);
+    }
+  }
   g.__genioDb = db;
   g.__genioDbVersion = MIGRATIONS.length;
   return db;

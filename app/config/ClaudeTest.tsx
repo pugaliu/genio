@@ -60,12 +60,12 @@ export function ClaudeTest() {
 
   return (
     <section className="space-y-4">
-      <h2 className="text-lg font-semibold">Motor Claude</h2>
+      <h2 className="text-lg font-semibold">Teste e consumo da IA</h2>
 
       {status?.pause && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
           <span>
-            ⏸️ Limite do Claude Pro atingido. A fila está pausada até{" "}
+            ⏸️ Limite da assinatura de IA atingido. A fila está pausada até{" "}
             <strong>{new Date(status.pause.until).toLocaleString("pt-BR")}</strong>.
           </span>
           <button onClick={resume} className="rounded-md border border-amber-400 px-3 py-1 font-medium">

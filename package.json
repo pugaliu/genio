@@ -28,7 +28,11 @@
     "test:sounds": "tsx scripts/test-sounds.ts",
     "test:music": "tsx scripts/test-music-mood.ts",
     "test:thumb-refs": "tsx scripts/test-thumb-refs.ts",
-    "test:kit": "tsx scripts/test-kit.ts"
+    "test:kit": "tsx scripts/test-kit.ts",
+    "test:infoproduct": "tsx scripts/test-infoproduct.ts",
+    "test:titles": "tsx scripts/test-titles.ts",
+    "test:setup": "tsx scripts/test-setup.ts",
+    "export-seed": "tsx scripts/export-seed.ts"
   },
   "dependencies": {
     "@remotion/bundler": "^4.0.548",

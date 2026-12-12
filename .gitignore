@@ -46,3 +46,7 @@ next-env.d.ts
 # músicas baixadas pelo dono (cada um baixa as suas)
 /assets/music/*
 !/assets/music/.gitkeep
+
+# notas e scripts pessoais do dono
+/logs-noite/
+/limpar-uploads.ps1

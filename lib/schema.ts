@@ -357,4 +357,45 @@ export const MIGRATIONS: string[] = [
     updated_at     TEXT NOT NULL DEFAULT (datetime('now'))
   );
   `,
+  /* 18 — infoproduto + divulgação (Fase 13): produtos digitais escritos pelo Claude, opções de divulgação do molde e comentário fixado */ `
+  CREATE TABLE infoproducts (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    template_id   INTEGER REFERENCES templates(id) ON DELETE SET NULL,
+    kind          TEXT NOT NULL,                              -- ebook | checklist | guia | planner | minicurso
+    title         TEXT NOT NULL,
+    language      TEXT NOT NULL DEFAULT 'pt-BR',
+    idea          TEXT NOT NULL,                              -- JSON (InfoIdea): a ideia escolhida
+    outline       TEXT,                                       -- JSON (InfoOutline): sumário para aprovar
+    chapters      TEXT,                                       -- JSON (InfoChapter[]): capítulos já escritos (progresso salvo)
+    sales         TEXT,                                       -- JSON (InfoSales): texto de vendas
+    design        TEXT,                                       -- JSON (InfoDesign): cores e capa
+    status        TEXT NOT NULL DEFAULT 'idea',               -- idea | outline | writing | paused | building | ready | error
+    message       TEXT,                                       -- o que está acontecendo / erro
+    files_at      TEXT,                                       -- quando o PDF/capa/mockup foram gerados
+    created_at    TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at    TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  ALTER TABLE templates ADD COLUMN product_promo TEXT;      -- JSON (ProductPromo): CTA na tela, comentário fixado, utm
+  ALTER TABLE videos ADD COLUMN pin_comment TEXT;            -- texto do comentário fixado (null = sem comentário)
+  ALTER TABLE videos ADD COLUMN pin_status TEXT;             -- null | pending | running | done | error | off
+  ALTER TABLE videos ADD COLUMN pin_message TEXT;
+  ALTER TABLE videos ADD COLUMN pin_due_at TEXT;             -- a partir de quando dá para comentar (ISO; vídeo agendado = hora da estreia)
+  ALTER TABLE videos ADD COLUMN pin_attempts INTEGER NOT NULL DEFAULT 0;
+  `,
+  /* 19 — títulos inteligentes (Fase 30): opções de título do molde, ângulo de cada título e números por vídeo (views/CTR) */ `
+  ALTER TABLE templates ADD COLUMN title_style TEXT;         -- JSON (TitleStyle): tamanho máximo, maiúsculas, emojis
+  ALTER TABLE videos ADD COLUMN title_angle TEXT;            -- ângulo do título em uso (curiosidade, número…; "manual" = escrito pelo dono)
+  CREATE TABLE video_stats (
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    video_id          INTEGER NOT NULL REFERENCES videos(id) ON DELETE CASCADE,
+    date              TEXT NOT NULL,                          -- AAAA-MM-DD da leitura
+    views             INTEGER,                                -- views públicas (YouTube Data API) ou do Studio
+    impressions       INTEGER,                                -- impressões (Studio → Alcance)
+    ctr               REAL,                                   -- taxa de cliques de impressões, em % (Studio → Alcance)
+    ok                INTEGER NOT NULL DEFAULT 1,
+    created_at        TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (video_id, date)
+  );
+  CREATE INDEX idx_video_stats_video ON video_stats(video_id, date DESC);
+  `,
 ];

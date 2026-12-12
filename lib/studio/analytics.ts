@@ -6,6 +6,41 @@ import { parseDashboard, saveSnapshot, extractMetric, LABELS, type ParsedStats }
 import { listChannels, type Channel } from "../channels";
 import { log, makeShooter, openProfile, pause } from "./browser";
 import { CHANNEL_ID_IN_URL, LOGIN_URL, STUDIO_URL } from "./selectors";
+import { parseReach, reachTargets, refreshPublicViews, relearnTitles } from "../titleStats";
+import { saveVideoStat } from "../titles";
+
+/** Fase 30: impressões e CTR de cada vídeo (aba Alcance do vídeo no Studio), para aprender quais títulos funcionam. */
+async function readVideoReach(p: Page, ch: Channel, lang: string, shooter: ReturnType<typeof makeShooter>) {
+  const targets = reachTargets(ch.id);
+  if (!targets.length) return;
+  log(`    CTR por vídeo: ${targets.length} vídeo(s)`);
+  for (const v of targets) {
+    try {
+      await p.goto(`${STUDIO_URL}/video/${v.youtubeVideoId}/analytics/tab-reach_viewers/period-default`, { waitUntil: "domcontentloaded", timeout: 60_000 });
+      let text = "";
+      const end = Date.now() + 25_000;
+      while (Date.now() < end) {
+        text = await bodyText(p);
+        if (/(Taxa de cliques|click-through rate)/i.test(text)) break;
+        await pause(1500);
+      }
+      await pause(1500);
+      text = await bodyText(p);
+      const r = parseReach(text, lang);
+      if (r.ctr == null && r.impressions == null) {
+        await shooter.aria(p, `${ch.slug}-alcance-${v.youtubeVideoId}`);
+        saveVideoStat(v.videoId, { ok: false });
+        log(`      ${v.youtubeVideoId}: sem números de alcance (vídeo novo demais ou o Studio mudou)`);
+      } else {
+        saveVideoStat(v.videoId, { impressions: r.impressions, ctr: r.ctr, views: r.views });
+        log(`      ${v.youtubeVideoId}: ${r.impressions ?? "?"} impressões · CTR ${r.ctr ?? "?"}% · ${r.views ?? "?"} views — “${(v.title ?? "").slice(0, 50)}”`);
+      }
+    } catch (e) {
+      log(`      ${v.youtubeVideoId}: falhou (${e instanceof Error ? e.message.split("\n")[0] : e})`);
+    }
+    await pause(1200);
+  }
+}
 
 async function bodyText(p: Page): Promise<string> {
   return p.locator("body").innerText({ timeout: 15_000 }).catch(() => "");
@@ -64,6 +99,7 @@ async function readOne(ch: Channel, shooter: ReturnType<typeof makeShooter>): Pr
       throw new Error("não achei os números na tela (o Studio pode ter mudado)");
     }
     saveSnapshot(ch.id, { ...stats, ok: true, raw: { lang } });
+    await readVideoReach(p, ch, lang, shooter);
     log(
       `    inscritos ${stats.subscribers ?? "?"} · views 28d ${stats.views ?? "?"} · horas 28d ${stats.watchHours ?? "?"} · receita ${stats.revenueRaw ?? "—"}`,
     );
@@ -86,5 +122,13 @@ export async function refreshAnalytics(): Promise<void> {
     }
     await pause(2000);
   }
+  // Fase 30: views públicas de cada vídeo + regra de títulos aprendida (sem Claude)
+  try {
+    const n = await refreshPublicViews();
+    if (n) log(`Painel: views públicas de ${n} vídeo(s) (YouTube Data API).`);
+  } catch (e) {
+    log(`Painel: não consegui ler as views públicas (${e instanceof Error ? e.message : e}).`);
+  }
+  for (const r of relearnTitles()) log(`Painel: ${r}`);
   log("Painel: fim");
 }

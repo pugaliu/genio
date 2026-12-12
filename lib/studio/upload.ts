@@ -10,6 +10,10 @@ import { getChannel, isDailyBlocked, setDailyBlock } from "../channels";
 import { getDb } from "../db";
 import { jobDir } from "../jobs";
 import { getVideo } from "../videos";
+import { productLinkFor } from "../metadataCompose";
+import { schedulePinAfterUpload } from "../pinComment";
+import { retagProductLinks } from "../productLinks";
+import { getTemplate } from "../templates";
 import { humanPause, log, makeShooter, openProfile, pause } from "./browser";
 import { CHANNEL_ID_IN_URL, isVisible, LOGIN_URL, pageHasText, sel, STUDIO_URL, TEXT } from "./selectors";
 import { getUpload, setVideoUploadState, updateUpload } from "./uploads";
@@ -150,8 +154,14 @@ export async function uploadVideo(uploadId: number): Promise<void> {
     return fail("A data/hora do agendamento precisa ser pelo menos 15 minutos no futuro.");
 
   const tpl = getDb()
-    .prepare("SELECT t.synthetic_content, t.caption_style, t.language FROM jobs j JOIN templates t ON t.id = j.template_id WHERE j.id = ?")
-    .get(video.jobId) as { synthetic_content: number; caption_style: string | null; language: string } | undefined;
+    .prepare("SELECT t.id, t.synthetic_content, t.caption_style, t.language FROM jobs j JOIN templates t ON t.id = j.template_id WHERE j.id = ?")
+    .get(video.jobId) as { id: number; synthetic_content: number; caption_style: string | null; language: string } | undefined;
+  // link do produto com o utm do canal de DESTINO (Fase 13): a descrição foi montada com o canal do molde
+  const template = tpl ? getTemplate(tpl.id) : null;
+  const description =
+    template?.productUrl && video.jobId
+      ? retagProductLinks(video.description ?? "", template.productUrl, productLinkFor(template, jobDir(video.jobId), "descricao", ch.slug))
+      : (video.description ?? "");
   const synthetic = !!tpl?.synthetic_content;
   const srtFile = video.jobId ? path.join(jobDir(video.jobId), "subtitles.srt") : "";
   const wantSrt = !!srtFile && wantsSrtUpload(tpl?.caption_style ?? null) && fs.existsSync(srtFile);
@@ -236,7 +246,7 @@ export async function uploadVideo(uploadId: number): Promise<void> {
     step("descricao", "Preenchendo a descrição…");
     const desc = sel.descriptionBox(p);
     await desc.scrollIntoViewIfNeeded();
-    await desc.fill(video.description ?? "");
+    await desc.fill(description);
     await humanPause();
 
     step("criancas", "Marcando “não é conteúdo para crianças”…");
@@ -389,6 +399,13 @@ export async function uploadVideo(uploadId: number): Promise<void> {
     updateUpload(up.id, { status: "success", step: "fim", message: msg, ...(link ? { youtubeUrl: link } : {}) });
     setVideoUploadState(up.videoId, finalStatus, { error: null, ...(link ? { youtubeUrl: link, youtubeVideoId: youtubeIdFromUrl(link) } : {}) });
     log(`  [upload ${up.id}] ${msg}`);
+    // comentário fixado com o link do produto (Fase 13): agora (público/não listado) ou depois da estreia (agendado)
+    try {
+      const pin = schedulePinAfterUpload(up.videoId, { visibility: up.visibility ?? "private", scheduledAt: up.scheduledAt, channelSlug: ch.slug });
+      if (pin) log(`  [upload ${up.id}] comentário fixado: ${pin === "pending" ? "na agenda" : "não dá (vídeo privado)"}`);
+    } catch (e) {
+      log(`  [upload ${up.id}] comentário fixado não agendado: ${e instanceof Error ? e.message : e}`);
+    }
     await pause(2000);
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);

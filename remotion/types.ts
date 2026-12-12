@@ -62,6 +62,8 @@ export type Scene = {
   visual: SceneVisual;
   /** efeitos sonoros desta cena (Fase 25): id do catálogo/biblioteca e a palavra da narração em que toca */
   sfx?: SceneSfx[];
+  /** Fase 13: esta é a cena da chamada do produto (o render põe o cartão animado se o molde pedir) */
+  productCta?: boolean;
 };
 
 export type SceneSfx = { id: string; word?: string };
@@ -106,7 +108,12 @@ export type RenderScene = {
   visual: SceneVisual;
   imageUrl: string | null;
   blurUrl: string | null;
+  /** Fase 13: cartão animado da chamada do produto (só na cena da chamada, se o molde pedir) */
+  cta?: SceneCta;
 };
+
+/** Cartão da chamada do produto na tela (Fase 13). */
+export type SceneCta = { name: string; line: string; accent?: string };
 
 export type VideoProps = {
   style: StyleId;

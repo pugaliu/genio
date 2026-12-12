@@ -13,6 +13,7 @@ import { updateJob } from "../../lib/jobs";
 import { composeDescription } from "../../lib/metadataCompose";
 import { updateVideo } from "../../lib/videos";
 import type { Caption, RenderScene, ScenesFile, VideoProps } from "../../remotion/types";
+import { findProductScene, linkInDescription } from "../../lib/productLinks";
 import { regroupCaptions } from "../../remotion/captions/style";
 import { allCues, buildSfxTrack, readJobSounds } from "../../lib/sfx";
 import { ensureMusic, guessMood, isMusicMood } from "../../lib/musicSynth";
@@ -38,6 +39,10 @@ export function buildProps(ctx: StepContext, baseUrl: string): VideoProps {
   const styled = cs.preset !== "estilo" && (ctx.format === "short" || ctx.template.burnSubtitles);
   const byId = new Map(timeline.scenes.map((t) => [t.id, t]));
   const jobPieces = readJobPieces(ctx.dir);
+  // Fase 13: cartão animado da chamada do produto na cena da chamada (vídeos longos, se o molde pedir)
+  const tp = ctx.template;
+  const ctaId = ctx.format !== "short" && tp.productName && tp.productPromo.onScreen ? findProductScene(scenesFile.scenes, tp.productName) : null;
+  const cta = ctaId ? { name: tp.productName, line: tp.productPromo.onScreenText || linkInDescription(tp.language) } : null;
   const url = (rel: string | undefined) => (rel ? `${baseUrl}/${rel.split(path.sep).join("/")}` : null);
   const scenes: RenderScene[] = scenesFile.scenes.map((s, i) => {
     const t = byId.get(s.id);
@@ -59,6 +64,7 @@ export function buildProps(ctx: StepContext, baseUrl: string): VideoProps {
       visual: pieces.length ? { ...s.visual, stick: { ...s.visual.stick!, pieces } } : s.visual,
       imageUrl: url(v?.image),
       blurUrl: url(v?.blur),
+      ...(cta && s.id === ctaId ? { cta } : {}),
     };
   });
   return {

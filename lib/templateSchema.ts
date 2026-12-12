@@ -317,6 +317,29 @@ export const QualityGateSchema = z.object({
 export type QualityGate = z.infer<typeof QualityGateSchema>;
 export const defaultQualityGate = (): QualityGate => ({ enabled: true, minScore: 7, maxRetries: 2 });
 
+// ───────────────────────── títulos (Fase 30) ─────────────────────────
+// Ângulos de título que o Claude usa (cada título sai marcado com 1). O Painel mede o CTR de cada vídeo e o
+// molde aprende quais ângulos funcionam no canal.
+export const TITLE_ANGLES = [
+  { id: "curiosidade", label: "Curiosidade", hint: "Abre uma lacuna que só o vídeo fecha." },
+  { id: "numero", label: "Número", hint: "Um número concreto (anos, horas, quantidade)." },
+  { id: "conflito", label: "Conflito", hint: "Alguém contra algo; tensão explícita." },
+  { id: "promessa", label: "Promessa", hint: "O que a pessoa vai ver/saber ao final." },
+  { id: "pergunta", label: "Pergunta", hint: "Uma pergunta que a pessoa quer responder." },
+  { id: "contraste", label: "Contraste", hint: "Duas coisas opostas lado a lado (antes/depois, todos × um)." },
+  { id: "palavra-forte", label: "Palavra forte", hint: "Começa com uma palavra de impacto (proibido, nunca, última…)." },
+  { id: "primeira-pessoa", label: "1ª pessoa", hint: "Relato de quem viveu (eu vi, eu fui, nunca contei)." },
+] as const;
+export type TitleAngle = (typeof TITLE_ANGLES)[number]["id"];
+
+export const TitleStyleSchema = z.object({
+  maxLength: z.number().int().min(30).max(100), // tamanho máximo do título (caracteres)
+  caps: z.enum(["nenhuma", "uma-palavra", "livre"]), // palavras em MAIÚSCULAS: nenhuma, no máximo uma, livre
+  emojis: z.enum(["nao", "um"]), // emoji no título: não, ou no máximo um
+});
+export type TitleStyle = z.infer<typeof TitleStyleSchema>;
+export const defaultTitleStyle = (): TitleStyle => ({ maxLength: 70, caps: "uma-palavra", emojis: "nao" });
+
 // Sugestões para os campos de "momento" (o dono pode escrever outro).
 export const MOMENT_SUGGESTIONS = [
   "logo após o gancho (primeiros 60 s)",
@@ -352,6 +375,18 @@ export const ThumbnailStyleSchema = z.object({
 });
 export type ThumbnailStyle = z.infer<typeof ThumbnailStyleSchema>;
 
+/** Divulgação do produto (Fase 13): chamada animada na tela, comentário fixado com o link e utm por canal. */
+export const ProductPromoSchema = z.object({
+  onScreen: z.boolean().default(true), // cartão animado na tela na cena da chamada do produto
+  onScreenText: z.string().trim().max(60).default(""), // linha de baixo do cartão ("" = "Link na descrição" no idioma)
+  pinComment: z.boolean().default(true), // ao postar, comenta com o link e fixa
+  commentText: z.string().trim().max(800).default(""), // "" = a chamada do produto + link
+  utm: z.boolean().default(true), // link com utm diferente por canal (descrição, comentário, "Sobre")
+  infoproductId: z.number().int().positive().nullable().default(null), // produto da aba Produtos ligado a este molde
+});
+export type ProductPromo = z.infer<typeof ProductPromoSchema>;
+export const defaultProductPromo = (): ProductPromo => ({ onScreen: true, onScreenText: "", pinComment: true, commentText: "", utm: true, infoproductId: null });
+
 export const TemplateInputSchema = z.object({
   channelId: z.number().int().positive().nullable(),
   name: z.string().trim().min(2, "Dê um nome ao molde.").max(100),
@@ -372,11 +407,13 @@ export const TemplateInputSchema = z.object({
   productUrl: z.union([z.literal(""), z.url("Link do produto inválido (comece com https://).").max(500)]),
   productPitch: text(1000),
   productMoment: text(200),
+  productPromo: ProductPromoSchema.default(defaultProductPromo),
   syntheticContent: z.boolean(),
   burnSubtitles: z.boolean(),
   captionStyle: CaptionStyleSchema.default(defaultCaptionStyle),
   uploadSrt: z.boolean().default(false), // enviar o .srt ao YouTube (legenda que o espectador liga/desliga)
   qualityGate: QualityGateSchema.default(defaultQualityGate),
+  titleStyle: TitleStyleSchema.default(defaultTitleStyle), // Fase 30: tamanho, maiúsculas e emojis dos títulos
   notes: text(5000),
   referenceLinks: z.array(z.url("Link de referência inválido.").max(500)).max(20),
   mode: z.enum(["manual", "auto"]),
@@ -409,11 +446,13 @@ export function emptyTemplate(): TemplateInput {
     productUrl: "",
     productPitch: "",
     productMoment: "no final do vídeo",
+    productPromo: defaultProductPromo(),
     syntheticContent: false,
     burnSubtitles: false,
     captionStyle: defaultCaptionStyle(),
     uploadSrt: false,
     qualityGate: defaultQualityGate(),
+    titleStyle: defaultTitleStyle(),
     notes: "",
     referenceLinks: [],
     mode: "manual",

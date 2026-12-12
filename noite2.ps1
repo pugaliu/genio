@@ -1,12 +1,16 @@
 # noite2.ps1 - fases da v2 do Genio durante a noite, sem videos de teste
 $ErrorActionPreference = "Continue"
 Set-Location $PSScriptRoot
+
+# impede o Windows de suspender enquanto o script roda (solta sozinho quando a janela fecha)
+Add-Type -Namespace Genio -Name Power -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint esFlags);'
+[Genio.Power]::SetThreadExecutionState([uint32]2147483649) | Out-Null
 New-Item -ItemType Directory -Force -Path "logs-noite" | Out-Null
 if (-not (Test-Path "docs\PROGRESSO.md")) { "# Progresso" | Out-File "docs\PROGRESSO.md" -Encoding utf8 }
 if (-not (Test-Path "docs\PENDENTE.md")) { "# Pendente" | Out-File "docs\PENDENTE.md" -Encoding utf8 }
 
-# ordem: documentacao, qualidade, depois o resto
-$fases = @(0, 10, 11, 29, 23, 27, 12, 24, 25, 21, 26, 28, 17, 13, 14, 19, 18, 22, 15, 16, 20)
+# ordem escolhida pelo dono (03/12/2026)
+$fases = @(25, 28, 15, 13, 17, 26, 21, 18, 16)
 $maxTentativas = 12   # 12 x 30 min = ate 6 horas esperando o limite do Pro
 
 foreach ($f in $fases) {

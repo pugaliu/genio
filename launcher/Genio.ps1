@@ -17,6 +17,16 @@ foreach ($d in @("$env:ProgramFiles\nodejs", "${env:ProgramFiles(x86)}\nodejs", 
   if (Test-Path (Join-Path $d "node.exe")) { $env:Path = "$d;$env:Path"; break }
 }
 
+# Primeira vez (ou instalação incompleta): abre a janela do instalador, que baixa tudo o que falta.
+$installed = (Test-Path (Join-Path $root "data\instalado.txt")) -or ((Test-Path (Join-Path $root "node_modules\next")) -and (Test-Path (Join-Path $root ".next\BUILD_ID")))
+if (-not $installed -and -not $Background) {
+  Write-Log "Primeira vez: abrindo o instalador."
+  & powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "instalar.ps1")
+  if ($LASTEXITCODE -ne 0) { Write-Log "Instalação não concluída."; exit 1 }
+  $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User") + ";$env:Path"
+  foreach ($d in @("$env:ProgramFiles\nodejs", "$env:APPDATA\npm")) { if (Test-Path $d) { $env:Path = "$d;$env:Path" } }
+}
+
 function Test-Up {
   try { return (Invoke-WebRequest -UseBasicParsing "$url/api/claude/status" -TimeoutSec 4).StatusCode -eq 200 } catch { return $false }
 }
@@ -67,5 +77,6 @@ if ($Background) { Write-Log "Gênio ligado em segundo plano."; exit 0 }
 
 # janela própria (Chrome em modo aplicativo); se não achar o Chrome, abre no navegador padrão
 $chrome = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe", "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
-if ($chrome) { Start-Process $chrome -ArgumentList "--app=$url/ideias", "--window-size=1440,920" } else { Start-Process "$url/ideias" }
+# "/" abre as boas-vindas na primeira vez e a aba Ideias depois
+if ($chrome) { Start-Process $chrome -ArgumentList "--app=$url/", "--window-size=1440,920" } else { Start-Process "$url/" }
 Write-Log "Janela aberta."

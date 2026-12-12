@@ -13,8 +13,11 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
+import { aiLabel, CODEX_MODEL_KEY, getAiProvider } from "./aiProvider";
+import { CodexMissingError, runCodexAttempt, stripNulls } from "./codex";
 import { getDb } from "./db";
 import { CLAUDE_LOGS_DIR, DATA_DIR } from "./paths";
+import { getSetting } from "./settings";
 import { getToolEnv } from "./toolEnv";
 
 export const DEFAULT_MODEL = "sonnet";
@@ -123,7 +126,19 @@ export function parseLimitReset(text: string, now = new Date()): Date {
     const d = new Date(Number(epoch[1]) * 1000 + 60_000);
     if (ok(d)) return d;
   }
-  const clock = text.match(/resets?\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i);
+  // Codex/ChatGPT: "try again in 2 hours 13 minutes" / "try again in 3 days"
+  const rel = text.match(/try again in\s+((?:\d+\s*(?:days?|hours?|hrs?|minutes?|mins?|seconds?|secs?)[\s,]*(?:and\s+)?)+)/i);
+  if (rel) {
+    let ms = 0;
+    for (const m of rel[1].matchAll(/(\d+)\s*(day|hour|hr|minute|min|second|sec)/gi)) {
+      const n = Number(m[1]);
+      const u = m[2].toLowerCase();
+      ms += n * (u === "day" ? 86_400_000 : u === "hour" || u === "hr" ? 3_600_000 : u.startsWith("min") ? 60_000 : 1000);
+    }
+    const d = new Date(now.getTime() + ms + 60_000);
+    if (ms > 0 && ok(d)) return d;
+  }
+  const clock = text.match(/(?:resets?|try again at)\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i);
   if (clock) {
     let h = Number(clock[1]) % 12;
     if (clock[3].toLowerCase() === "pm") h += 12;
@@ -380,21 +395,35 @@ export async function runClaude<T>(opts: RunClaudeOptions<T>): Promise<RunClaude
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const jobId = opts.jobId ?? null;
 
+  const provider = getAiProvider();
+  const ai = aiLabel(provider);
   const pause = getClaudePause();
   if (pause) {
-    throw new ClaudeLimitError(
-      `Limite do Claude Pro atingido. A fila está pausada até ${pause.until.toLocaleString("pt-BR")}.`,
-      pause.until,
-    );
+    throw new ClaudeLimitError(`Limite do ${ai} atingido. A fila está pausada até ${pause.until.toLocaleString("pt-BR")}.`, pause.until);
   }
 
-  const exe = resolveClaudeExecutable();
   const jsonSchema = toJsonSchema(opts.schema);
   const images = opts.images ?? [];
-  const args = buildArgs(model, allowWeb, jsonSchema, images.length > 0);
-  const basePrompt = jsonSchema
-    ? opts.prompt
-    : `${opts.prompt}\n\nResponda apenas com um JSON válido, sem markdown.`;
+  // Codex (ChatGPT): o modelo é o da Config (vazio = o padrão da conta); os nomes "sonnet"/"opus" são só do Claude.
+  const codexModel = provider === "codex" ? getSetting(CODEX_MODEL_KEY)?.trim() || null : null;
+  const exe = provider === "claude" ? resolveClaudeExecutable() : "";
+  const args = provider === "claude" ? buildArgs(model, allowWeb, jsonSchema, images.length > 0) : [];
+  const basePrompt =
+    provider === "codex"
+      ? [
+          SYSTEM_PROMPT,
+          "",
+          opts.prompt,
+          "",
+          jsonSchema
+            ? `Responda SOMENTE com um JSON válido (sem markdown) que siga este JSON Schema:\n${jsonSchema}`
+            : "Responda apenas com um JSON válido, sem markdown.",
+        ].join("\n")
+      : jsonSchema
+        ? opts.prompt
+        : `${opts.prompt}\n\nResponda apenas com um JSON válido, sem markdown.`;
+  const loggedModel = provider === "codex" ? `codex:${codexModel ?? "padrão"}` : model;
+  let codexSchema = true;
 
   const startedAt = new Date();
   const t0 = Date.now();
@@ -406,7 +435,7 @@ export async function runClaude<T>(opts: RunClaudeOptions<T>): Promise<RunClaude
     const durationMs = Date.now() - t0;
     const logPath = writeLogFile(purpose, {
       purpose,
-      model,
+      model: loggedModel,
       allowWeb,
       jobId,
       startedAt: startedAt.toISOString(),
@@ -423,7 +452,7 @@ export async function runClaude<T>(opts: RunClaudeOptions<T>): Promise<RunClaude
     const callId = recordCall({
       jobId,
       purpose,
-      model,
+      model: loggedModel,
       promptChars: opts.prompt.length,
       durationMs,
       success: outcome.success,
@@ -440,8 +469,35 @@ export async function runClaude<T>(opts: RunClaudeOptions<T>): Promise<RunClaude
   let prompt = basePrompt;
   for (let attempt = 1; attempt <= 2; attempt++) {
     const a0 = Date.now();
-    const r = await execOnce(exe, args, images.length ? imageMessage(prompt, images) : prompt, timeoutMs);
-    const envelope = parseEnvelope(r.stdout);
+    let r: { code: number | null; stdout: string; stderr: string; timedOut: boolean; spawnError?: string };
+    let envelope: Envelope | undefined;
+    if (provider === "codex") {
+      const run = (useSchema: boolean) =>
+        runCodexAttempt({ prompt, jsonSchema, images, allowWeb, model: codexModel, timeoutMs, workDir: path.join(DATA_DIR, "claude-workdir"), useSchema });
+      let c;
+      try {
+        c = await run(codexSchema);
+        // versão do Codex que recusa o schema: tenta sem (o prompt já descreve o formato e o zod valida)
+        if (c.isError && c.usedSchema && /schema/i.test(c.errorText) && !looksLikeLimit(c.errorText)) {
+          codexSchema = false;
+          c = await run(false);
+        }
+      } catch (e) {
+        if (e instanceof CodexMissingError) {
+          const { logPath } = finish({ success: false, error: e.message });
+          throw new ClaudeError(e.message, logPath);
+        }
+        throw e;
+      }
+      r = { code: c.code, stdout: c.stdout, stderr: c.errorText || c.stderr, timedOut: c.timedOut, spawnError: c.spawnError };
+      envelope =
+        c.spawnError || c.timedOut
+          ? undefined
+          : { is_error: c.isError, result: c.isError ? c.errorText || c.text : c.text, usage: { input_tokens: c.inputTokens, output_tokens: c.outputTokens } };
+    } else {
+      r = await execOnce(exe, args, images.length ? imageMessage(prompt, images) : prompt, timeoutMs);
+      envelope = parseEnvelope(r.stdout);
+    }
     const log: AttemptLog = {
       attempt,
       prompt,
@@ -465,26 +521,33 @@ export async function runClaude<T>(opts: RunClaudeOptions<T>): Promise<RunClaude
         const until = parseLimitReset(text);
         const reason = (envelope?.result || text).trim().slice(0, 300) || "Limite de uso atingido";
         setClaudePause(until, reason);
-        const msg = `Limite do Claude Pro atingido. A fila foi pausada até ${until.toLocaleString("pt-BR")}.`;
+        const msg = `Limite do ${ai} atingido. A fila foi pausada até ${until.toLocaleString("pt-BR")}.`;
         const { logPath } = finish({ success: false, rateLimited: true, error: reason, pausedUntil: until });
         throw new ClaudeLimitError(msg, until, logPath);
       }
       let msg: string;
-      if (r.spawnError) msg = `Não consegui iniciar o claude: ${r.spawnError}`;
-      else if (r.timedOut) msg = `O Claude não respondeu em ${Math.round(timeoutMs / 1000)} s.`;
+      if (r.spawnError) msg = `Não consegui iniciar o ${provider === "codex" ? "Codex" : "claude"}: ${r.spawnError}`;
+      else if (r.timedOut) msg = `O ${ai} não respondeu em ${Math.round(timeoutMs / 1000)} s.`;
+      else if (provider === "codex" && /not logged in|unauthori[sz]ed|401|login|auth/i.test(text))
+        msg = "O Codex (ChatGPT) não está logado. Abra o Guia (🧭) → Conectar a IA → Fazer login, e entre com a sua conta do ChatGPT.";
       else if (/not logged in|please run \/login|invalid api key|authentication/i.test(text))
         msg = "O Claude Code não está logado. No PowerShell rode: claude — faça login com a conta Pro e depois /exit.";
-      else msg = `O Claude devolveu erro: ${text.trim().slice(0, 500) || `código ${r.code}`}`;
+      else msg = `O ${ai} devolveu erro: ${text.trim().slice(0, 500) || `código ${r.code}`}`;
       const { logPath } = finish({ success: false, error: msg });
       throw new ClaudeError(msg, logPath);
     }
 
     // 2) Validação do JSON
     const raw = envelope!.structured_output ?? extractJson(envelope!.result ?? "");
-    const parsed = raw === undefined ? null : opts.schema.safeParse(raw);
+    let parsed = raw === undefined ? null : opts.schema.safeParse(raw);
+    // modo strict do Codex manda null no lugar de campo opcional
+    if (parsed && !parsed.success && provider === "codex") {
+      const alt = opts.schema.safeParse(stripNulls(raw));
+      if (alt.success) parsed = alt;
+    }
     if (parsed?.success) {
       const done = finish({ success: true, data: parsed.data });
-      return { data: parsed.data, callId: done.callId, durationMs: done.durationMs, attempts: attempt, model, logPath: done.logPath };
+      return { data: parsed.data, callId: done.callId, durationMs: done.durationMs, attempts: attempt, model: loggedModel, logPath: done.logPath };
     }
     log.validationError = parsed ? shortZodError(parsed.error) : "A resposta não tem JSON.";
 
@@ -501,7 +564,7 @@ export async function runClaude<T>(opts: RunClaudeOptions<T>): Promise<RunClaude
     ].join("\n");
   }
 
-  const msg = `O Claude respondeu em formato inválido duas vezes (${attempts.at(-1)?.validationError}).`;
+  const msg = `O ${ai} respondeu em formato inválido duas vezes (${attempts.at(-1)?.validationError}).`;
   const { logPath } = finish({ success: false, error: msg });
   throw new ClaudeError(msg, logPath);
 }

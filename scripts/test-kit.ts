@@ -133,7 +133,7 @@ async function main() {
   assert.equal(asks.length, 1, "1 chamada ao Claude");
   assert.equal(k1.status, "draft");
   assert.equal(k1.spec.banner.layout, "gradiente");
-  assert.ok(k1.spec.about.endsWith("Guia do Egito: https://exemplo.com/guia"), "link do produto no fim do Sobre");
+  assert.match(k1.spec.about, /Guia do Egito: https:\/\/exemplo\.com\/guia\?utm_source=youtube&utm_medium=sobre&utm_campaign=[\w-]+$/, "link do produto (com utm do canal) no fim do Sobre");
   assert.ok(k1.spec.about.length <= S.ABOUT_MAX);
   assert.equal(k1.notes, "Dourado sobre marrom escuro lembra papiro.");
   assert.equal(k1.hasPhoto, false);
@@ -144,7 +144,7 @@ async function main() {
   assert.equal(S.getKit(tid)!.spec.about.split("https://exemplo.com/guia").length, 2, "link só uma vez");
   // Sobre longo demais: o link cabe mesmo assim
   const long = S.composeAbout("a".repeat(2000), t);
-  assert.ok(long.length <= S.ABOUT_MAX && long.endsWith("https://exemplo.com/guia"));
+  assert.ok(long.length <= S.ABOUT_MAX && /https:\/\/exemplo\.com\/guia\?utm_[^\s]+$/.test(long));
   ok("montar com o Claude: 1 chamada, rascunho salvo, link do produto no Sobre (uma vez, cabendo em 1000), notas; refazer parte do kit atual");
 
   // ───────── aprovar / editar ─────────

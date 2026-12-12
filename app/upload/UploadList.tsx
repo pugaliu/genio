@@ -14,6 +14,7 @@ import type { Upload } from "@/lib/studio/uploads";
 import { QueueBar, ScheduledList, UploadPanel } from "./UploadPanel";
 import { SceneEditor } from "./SceneEditor";
 import { QualityCard } from "./QualityCard";
+import { PinComment } from "./PinComment";
 import type { QueueItem } from "@/lib/studio/queue";
 
 type ThumbView = ThumbOption & { index: number; selected: boolean; url: string };
@@ -349,6 +350,8 @@ function VideoEditor({ videoId, worker, onChange }: { videoId: number; worker: W
             </button>
           </div>
         </div>
+
+        <PinComment videoId={videoId} videoStatus={v.status} />
 
         <div className="space-y-1">
           <div className="flex items-center justify-between">

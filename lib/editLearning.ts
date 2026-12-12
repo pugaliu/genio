@@ -6,6 +6,7 @@ import { runClaude } from "./claude";
 import { getDb } from "./db";
 import { getJob } from "./jobs";
 import { getTemplate, updateTemplate } from "./templates";
+import { TITLE_RULE_PREFIX } from "./titleAngle";
 
 export type Feedback = {
   id: number;
@@ -113,7 +114,9 @@ export async function learnFromFeedback(templateId: number): Promise<{ learned: 
   void _id;
   void _c;
   void _u;
-  updateTemplate(templateId, { ...input, editStyle: { ...e, learned: r.data.learned } });
+  // a regra "📊 Títulos" vem da medição de CTR (lib/titles.ts), não das avaliações: fica sempre
+  const measured = e.learned.filter((l) => l.startsWith(TITLE_RULE_PREFIX));
+  updateTemplate(templateId, { ...input, editStyle: { ...e, learned: [...r.data.learned.filter((l) => !l.startsWith(TITLE_RULE_PREFIX)), ...measured] } });
   getDb()
     .prepare(`UPDATE template_feedback SET applied = 1 WHERE id IN (${pending.map(() => "?").join(",")})`)
     .run(...pending.map((p) => p.id));

@@ -1,5 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
+import { getAiProvider } from "./aiProvider";
+import { codexLoginStatus } from "./codex";
+import { kokoroReady, piperVoiceReady } from "./localVoices";
 import { findChromeExe } from "./studio/chrome";
 import { runCommand } from "./toolEnv";
 
@@ -49,13 +52,6 @@ const TOOLS: ToolSpec[] = [
     versionRegex: /edge-tts (\d+\.\d+\.\d+)/,
     hint: "No PowerShell: pip install edge-tts",
   },
-  {
-    id: "claude",
-    label: "Claude Code CLI",
-    command: "claude --version",
-    versionRegex: /(\d+\.\d+\.\d+)/,
-    hint: "No PowerShell: npm install -g @anthropic-ai/claude-code",
-  },
 ];
 
 async function checkTool(spec: ToolSpec): Promise<CheckResult> {
@@ -72,6 +68,40 @@ async function checkTool(spec: ToolSpec): Promise<CheckResult> {
     detail: r.timedOut ? "Não respondeu a tempo." : "Não encontrado.",
     hint: spec.hint,
   };
+}
+
+const CLAUDE_CLI: ToolSpec = {
+  id: "claude",
+  label: "Claude Code CLI",
+  command: "claude --version",
+  versionRegex: /(\d+\.\d+\.\d+)/,
+  hint: "Abra o Guia (🧭 no menu) → Conectar a IA → Instalar. Ou no PowerShell: npm install -g @anthropic-ai/claude-code",
+};
+
+// Codex CLI (ChatGPT): instalado e logado com a conta do ChatGPT (não com chave de API, que é paga à parte).
+async function checkCodex(): Promise<CheckResult[]> {
+  const s = await codexLoginStatus();
+  const cli: CheckResult = s.installed
+    ? { id: "codex", label: "Codex CLI (ChatGPT)", ok: true, version: s.version ?? "instalado" }
+    : { id: "codex", label: "Codex CLI (ChatGPT)", ok: false, detail: "Não encontrado.", hint: "Abra o Guia (🧭 no menu) → Conectar a IA → Instalar. Ou no PowerShell: npm install -g @openai/codex" };
+  const base = { id: "codex-login", label: "ChatGPT logado (assinatura)" };
+  const login: CheckResult = !s.installed
+    ? { ...base, ok: false, detail: "Instale o Codex primeiro." }
+    : s.method === "chatgpt"
+      ? { ...base, ok: true, version: "conta do ChatGPT" }
+      : s.method === "apikey"
+        ? { ...base, ok: false, detail: "Logado com chave de API (cobrada à parte).", hint: "No PowerShell: codex logout e depois codex login — escolha “Sign in with ChatGPT”." }
+        : { ...base, ok: false, detail: "Não está logado.", hint: "Abra o Guia (🧭) → Conectar a IA → Fazer login, e entre com a sua conta do ChatGPT." };
+  return [cli, login];
+}
+
+// Vozes locais (opcionais): modelos Kokoro/Piper em data/models (o instalador baixa).
+function checkLocalVoices(): CheckResult {
+  const base = { id: "local-voices", label: "Vozes locais (Kokoro/Piper, opcional)" };
+  const k = kokoroReady();
+  const p = piperVoiceReady("pt_BR-faber-medium");
+  if (k || p) return { ...base, ok: true, version: [k && "Kokoro", p && "Piper"].filter(Boolean).join(" + ") };
+  return { ...base, ok: false, detail: "Modelos não baixados (as vozes edge-tts funcionam sem eles).", hint: "Rode o instalador de novo: Instalar-Genio.bat" };
 }
 
 // Confere se o claude CLI está logado com a assinatura (claude.ai), não com chave de API.
@@ -119,5 +149,7 @@ function checkPlaywright(): CheckResult {
 }
 
 export async function runDependencyChecks(): Promise<CheckResult[]> {
-  return Promise.all([...TOOLS.map(checkTool), checkClaudeLogin(), checkChrome(), checkPlaywright()]);
+  const ai = getAiProvider() === "codex" ? checkCodex() : Promise.all([checkTool(CLAUDE_CLI), checkClaudeLogin()]);
+  const [tools, aiChecks] = await Promise.all([Promise.all(TOOLS.map(checkTool)), ai]);
+  return [...tools, ...aiChecks, checkChrome(), checkPlaywright(), checkLocalVoices()];
 }

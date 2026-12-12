@@ -4,6 +4,7 @@ import path from "node:path";
 import { getDb } from "./db";
 import { jobDir } from "./jobs";
 import { cleanTags, cleanTitle, LIMITS, stripAngles } from "./metadata";
+import { angleForTitle } from "./titleAngle";
 
 export type VideoStatus = "ready" | "queued_upload" | "uploading" | "awaiting_review" | "scheduled" | "published" | "needs_attention";
 
@@ -25,6 +26,11 @@ export type Video = {
   youtubeUrl: string | null;
   error: string | null;
   updatedAt: string;
+  /** comentário fixado com o link do produto (Fase 13) */
+  pinComment: string | null;
+  pinStatus: "pending" | "running" | "done" | "error" | "off" | null;
+  pinMessage: string | null;
+  pinDueAt: string | null;
   // do job
   jobTitle: string | null;
   jobStatus: string | null;
@@ -52,6 +58,10 @@ type Row = {
   youtube_url: string | null;
   error: string | null;
   updated_at: string;
+  pin_comment: string | null;
+  pin_status: Video["pinStatus"];
+  pin_message: string | null;
+  pin_due_at: string | null;
   job_title: string | null;
   job_status: string | null;
   steps_done: string | null;
@@ -89,6 +99,10 @@ function fromRow(r: Row): Video {
     youtubeUrl: r.youtube_url,
     error: r.error,
     updatedAt: r.updated_at,
+    pinComment: r.pin_comment ?? null,
+    pinStatus: r.pin_status ?? null,
+    pinMessage: r.pin_message ?? null,
+    pinDueAt: r.pin_due_at ?? null,
     jobTitle: r.job_title,
     jobStatus: r.job_status,
     jobStepsDone: arr(r.steps_done),
@@ -139,6 +153,7 @@ export type VideoPatch = Partial<{
   tags: string[];
   thumbnailPath: string | null;
   thumbnailOptions: string[];
+  pinComment: string | null;
 }>;
 
 /** Atualiza os campos editáveis (com a limpeza/limites do YouTube). */
@@ -149,12 +164,18 @@ export function updateVideo(id: number, p: VideoPatch) {
     sets.push(`${col} = ?`);
     vals.push(v);
   };
-  if (p.title !== undefined) set("title", cleanTitle(p.title));
+  if (p.title !== undefined) {
+    set("title", cleanTitle(p.title));
+    // Fase 30: ângulo do título em uso (uma das opções do Claude, ou "manual"), para aprender com o CTR
+    const row = getDb().prepare("SELECT job_id FROM videos WHERE id = ?").get(id) as { job_id: number | null } | undefined;
+    set("title_angle", row?.job_id ? angleForTitle(jobDir(row.job_id), p.title) : "manual");
+  }
   if (p.titleOptions !== undefined) set("title_options", JSON.stringify(p.titleOptions.map(cleanTitle)));
   if (p.description !== undefined) set("description", stripAngles(p.description).slice(0, LIMITS.description));
   if (p.tags !== undefined) set("tags", JSON.stringify(cleanTags(p.tags)));
   if (p.thumbnailPath !== undefined) set("thumbnail_path", p.thumbnailPath);
   if (p.thumbnailOptions !== undefined) set("thumbnail_options", JSON.stringify(p.thumbnailOptions));
+  if (p.pinComment !== undefined) set("pin_comment", p.pinComment?.trim() ? stripAngles(p.pinComment.trim()).slice(0, 800) : null);
   if (!sets.length) return;
   sets.push("updated_at = datetime('now')");
   getDb()

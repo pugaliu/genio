@@ -23,6 +23,8 @@ import {
 import { allowSleep, keepAwake } from "./keepAwake";
 import { maybeStartDailyAnalytics } from "../lib/analytics";
 import { startNextQueuedUpload } from "../lib/studio/queue";
+import { startNextPinComment } from "../lib/pinComment";
+import { resetStuckBuilding, workOnInfoproducts } from "../lib/infoproduct";
 import { CLAUDE_STEPS, nextStep, runJob, type RunJobOptions } from "./pipeline";
 
 const POLL_MS = 5_000;
@@ -57,6 +59,14 @@ function log(msg: string) {
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** true no máximo 1x por minuto (verificações que não precisam rodar a cada volta do loop). */
+let lastMinute = 0;
+function minuteTick(): boolean {
+  if (Date.now() - lastMinute < 60_000) return false;
+  lastMinute = Date.now();
+  return true;
+}
 
 let lastPauseLogged: string | null = null;
 let lastIdleMsg = "";
@@ -127,6 +137,23 @@ function nextOfflineJob(): Job | null {
   );
 }
 
+/**
+ * Infoproduto (Fase 13): quando não há vídeo para fazer, adianta UM passo de um produto da aba Produtos
+ * (próximo capítulo → texto de vendas → PDF/capa/mockup). O progresso fica salvo a cada passo.
+ */
+async function productTick(): Promise<boolean> {
+  try {
+    const r = await workOnInfoproducts(log);
+    if (!r) return false;
+    lastIdleMsg = "";
+    log(r);
+    return true;
+  } catch (e) {
+    log(`Produtos: erro inesperado (${e instanceof Error ? e.message : e})`);
+    return false;
+  }
+}
+
 async function processJob(job: Job, night: NightRun | null, opts: RunJobOptions = {}) {
   lastIdleMsg = "";
   if (night) addNightJob(night.id, job.id);
@@ -172,6 +199,7 @@ async function main() {
     db.prepare("UPDATE jobs SET status = 'queued', updated_at = datetime('now') WHERE id = ?").run(id);
     addJobLog(id, null, "warn", "O worker foi reiniciado; o job continua de onde parou.");
   }
+  resetStuckBuilding(); // produto que estava gerando o PDF quando o worker caiu
   const hb = setInterval(heartbeat, 10_000);
 
   while (!stop.signal.aborted) {
@@ -182,6 +210,11 @@ async function main() {
       else {
         const q = startNextQueuedUpload();
         if (q.started) log(`⬆ Fila de upload: enviando o vídeo ${q.started}.`);
+        // comentário fixado com o link do produto (Fase 13): os vencidos, um por vez, se o navegador estiver livre
+        else if (minuteTick()) {
+          const c = startNextPinComment();
+          if (c.started) log(`📌 Comentário fixado: comentando no vídeo ${c.started}.`);
+        }
       }
     } catch (e) {
       log(`Painel: não consegui iniciar a atualização diária (${e instanceof Error ? e.message : e})`);
@@ -204,6 +237,7 @@ async function main() {
       continue;
     }
     if (!isQueueRunning()) {
+      if (await productTick()) continue;
       const { n } = db.prepare("SELECT COUNT(*) AS n FROM jobs WHERE status = 'queued'").get() as { n: number };
       idle(n ? `${n} job(s) na fila. Aguardando “Produzir tudo” na aba Produção.` : "Fila vazia. Aguardando jobs…");
       await sleep(POLL_MS);
@@ -225,6 +259,7 @@ async function main() {
         log(`🌙 Fila da noite terminada. ${s?.headline ?? ""}`);
         continue;
       }
+      if (await productTick()) continue;
       idle("Fila vazia. Aguardando jobs…");
       await sleep(POLL_MS);
       continue;

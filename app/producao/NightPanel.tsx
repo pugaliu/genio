@@ -75,7 +75,7 @@ export function NightPanel({ onChange }: { onChange?: () => void }) {
               </p>
               {activeSummary.pauses.activeUntil && (
                 <p className="text-amber-700 dark:text-amber-400">
-                  Limite do Claude Pro atingido: retoma sozinho às {fmtTime(activeSummary.pauses.activeUntil)} (enquanto isso, adianta voz, imagens e render).
+                  Limite da IA atingido: retoma sozinho às {fmtTime(activeSummary.pauses.activeUntil)} (enquanto isso, adianta voz, imagens e render).
                 </p>
               )}
               {!worker.alive && (

@@ -2,11 +2,15 @@
 import { getDb } from "./db";
 import {
   defaultEditStyle,
+  defaultTitleStyle,
+  TitleStyleSchema,
   EditStyleSchema,
   emptyTemplate,
   parseCaptionStyle,
   defaultQualityGate,
   QualityGateSchema,
+  defaultProductPromo,
+  ProductPromoSchema,
   type EditStyle,
   THUMBNAIL_PRESETS,
   VISUAL_STYLES,
@@ -43,10 +47,12 @@ type Row = {
   product_url: string | null;
   product_pitch: string | null;
   product_moment: string | null;
+  product_promo: string | null;
   synthetic_content: number;
   burn_subtitles: number;
   caption_style: string | null;
   quality_gate: string | null;
+  title_style: string | null;
   notes: string | null;
   reference_links: string | null;
   mode: "manual" | "auto";
@@ -95,6 +101,10 @@ function fromRow(r: Row): Template {
     productUrl: r.product_url ?? "",
     productPitch: r.product_pitch ?? "",
     productMoment: r.product_moment ?? "",
+    productPromo: (() => {
+      const p = ProductPromoSchema.safeParse({ ...defaultProductPromo(), ...parseJson<object>(r.product_promo, {}) });
+      return p.success ? p.data : defaultProductPromo();
+    })(),
     syntheticContent: !!r.synthetic_content,
     burnSubtitles: !!r.burn_subtitles,
     ...(() => {
@@ -104,6 +114,10 @@ function fromRow(r: Row): Template {
     qualityGate: (() => {
       const q = QualityGateSchema.safeParse({ ...defaultQualityGate(), ...parseJson<object>(r.quality_gate, {}) });
       return q.success ? q.data : defaultQualityGate();
+    })(),
+    titleStyle: (() => {
+      const ts = TitleStyleSchema.safeParse({ ...defaultTitleStyle(), ...parseJson<object>(r.title_style, {}) });
+      return ts.success ? ts.data : defaultTitleStyle();
     })(),
     notes: r.notes ?? "",
     referenceLinks: parseJson<string[]>(r.reference_links, []),
@@ -133,10 +147,12 @@ function toParams(t: TemplateInput) {
     product_url: t.productUrl,
     product_pitch: t.productPitch,
     product_moment: t.productMoment,
+    product_promo: JSON.stringify(t.productPromo),
     synthetic_content: t.syntheticContent ? 1 : 0,
     burn_subtitles: t.burnSubtitles ? 1 : 0,
     caption_style: JSON.stringify({ style: t.captionStyle, uploadSrt: t.uploadSrt }),
     quality_gate: JSON.stringify(t.qualityGate),
+    title_style: JSON.stringify(t.titleStyle),
     notes: t.notes,
     reference_links: JSON.stringify(t.referenceLinks),
     mode: t.mode,

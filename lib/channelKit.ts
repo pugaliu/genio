@@ -26,6 +26,7 @@ import {
   type KitStatus,
 } from "./channelKitSchema";
 import { runClaude } from "./claude";
+import { productLink, retagProductLinks } from "./productLinks";
 import { getDb } from "./db";
 import { jobDir } from "./jobs";
 import { DATA_DIR, ROOT_DIR } from "./paths";
@@ -300,9 +301,17 @@ export function buildKitPrompt(t: Template, opts: { hint?: string; current?: Cha
 /** Junta o link do produto no fim do "Sobre" (o Claude não escreve links; o Gênio não inventa). */
 export function composeAbout(about: string, t: Template): string {
   let text = about.trim();
-  if (t.productUrl && !text.includes(t.productUrl)) {
-    const line = `\n\n${t.productName ? `${t.productName}: ` : ""}${t.productUrl}`;
-    text = (text.slice(0, ABOUT_MAX - line.length).trim() + line).trim();
+  if (t.productUrl) {
+    // link com utm do canal (Fase 13: utm_medium=sobre); um link antigo (com ou sem utm) é trocado, não duplicado
+    const ch = t.channelId ? getChannel(t.channelId) : null;
+    const link = productLink(t, { campaign: ch?.slug ?? t.name, medium: "sobre" });
+    text = retagProductLinks(text, t.productUrl, link);
+    if (!text.includes(link)) {
+      const line = `
+
+${t.productName ? `${t.productName}: ` : ""}${link}`;
+      text = (text.slice(0, ABOUT_MAX - line.length).trim() + line).trim();
+    }
   }
   return text.slice(0, ABOUT_MAX);
 }

@@ -66,6 +66,33 @@ export const KIT_TEXT = {
   createPlaylist: /^(Create|Criar)$/i,
 };
 
+/**
+ * Comentário fixado (Fase 13), na página do vídeo em youtube.com (o Studio não deixa comentar).
+ * Ainda não conferidos num canal de verdade (ver docs/PENDENTE.md): cada passo salva screenshot + árvore de acessibilidade.
+ */
+export const COMMENT_TEXT = {
+  addComment: /^(Add a comment|Adicione um comentário|Adicionar um comentário)(…|\.\.\.)?$/i,
+  commentBox: /(Add a comment|Adicione um comentário|Adicionar um comentário)/i,
+  submit: /^(Comment|Comentar|Reply|Responder)$/i,
+  actionMenu: /^(Action menu|Menu de ações|Ações|Mais ações|More actions)$/i,
+  pin: /^(Pin|Fixar)$/i,
+  pinned: /(Pinned by|Fixado por|Fixado pelo|Comentário fixado)/i,
+  commentsOff: /(Comments are turned off|Os comentários estão desativados|comentários foram desativados)/i,
+  unavailable: /(Video unavailable|Vídeo indisponível|This video is private|Este vídeo é privado)/i,
+};
+
+export const commentSel = {
+  placeholder: (p: Page) => p.getByText(COMMENT_TEXT.addComment).first(),
+  box: (p: Page) => p.getByRole("textbox", { name: COMMENT_TEXT.commentBox }).first(),
+  submit: (p: Page) => p.getByRole("button", { name: COMMENT_TEXT.submit }).first(),
+  /** a conversa (comentário de 1º nível) que contém o trecho do nosso texto */
+  thread: (p: Page, snippet: string) => p.locator("ytd-comment-thread-renderer").filter({ hasText: snippet }).first(),
+  actionMenu: (thread: Locator) => thread.getByRole("button", { name: COMMENT_TEXT.actionMenu }).first(),
+  pinItem: (p: Page) =>
+    p.getByRole("menuitem", { name: COMMENT_TEXT.pin }).or(p.getByRole("option", { name: COMMENT_TEXT.pin })).or(p.getByText(COMMENT_TEXT.pin)).first(),
+  pinConfirm: (p: Page) => p.getByRole("dialog").getByRole("button", { name: COMMENT_TEXT.pin }).last(),
+};
+
 /** Rádios do Studio têm atributo name semântico (não é classe CSS). */
 export const RADIO = {
   notForKids: '[name="VIDEO_MADE_FOR_KIDS_NOT_MFK"]',

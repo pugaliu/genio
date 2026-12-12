@@ -4,6 +4,8 @@ import fs from "node:fs";
 import path from "node:path";
 import type { ScenesFile } from "../remotion/types";
 import { buildChapters, buildDescription, type Chapter, type CreditItem } from "./metadata";
+import { getChannel } from "./channels";
+import { productLink } from "./productLinks";
 import type { Template } from "./templateSchema";
 
 type TimelineLite = { fps: number; durationSec: number; scenes: { id: string; startFrame: number }[] };
@@ -25,9 +27,24 @@ export function composeDescription(dir: string, t: Template, intro: string, hash
     language: t.language,
     intro,
     chapters,
-    product: t.productName && t.productUrl ? { name: t.productName, url: t.productUrl, pitch: t.productPitch } : null,
+    // link com utm do canal do molde (Fase 13); no upload ele é trocado pelo do canal de destino, se for outro
+    product: t.productName && t.productUrl ? { name: t.productName, url: productLinkFor(t, dir), pitch: t.productPitch } : null,
     credits,
     hashtags,
   });
   return { description, chapters };
+}
+
+/** Link do produto para a descrição deste job: utm_campaign = canal do molde, utm_content = id do job. */
+export function productLinkFor(t: Template, dir: string, medium: "descricao" | "comentario" = "descricao", channelSlug?: string | null): string {
+  let campaign = channelSlug ?? null;
+  if (campaign == null && t.channelId) {
+    try {
+      campaign = getChannel(t.channelId)?.slug ?? null;
+    } catch {
+      campaign = null;
+    }
+  }
+  const job = path.basename(dir);
+  return productLink(t, { campaign: campaign ?? t.name, medium, content: /^\d+$/.test(job) ? `job${job}` : null });
 }

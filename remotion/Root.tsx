@@ -13,6 +13,7 @@ import { SceneMotion } from "./motion";
 import { paceProfile, scenePace } from "./pace";
 import { learnedFontCss } from "./learned";
 import { ChannelAvatar, ChannelBanner, ChannelWatermark, sampleKit } from "./kit/ChannelKit";
+import { ProductCta } from "./cta";
 
 loadBaloo("normal", { weights: ["800"], subsets: ["latin", "latin-ext"] });
 
@@ -67,6 +68,8 @@ export const Video: React.FC<VideoProps> = (props) => {
                 scene
               )}
             </FadeIn>
+            {/* Fase 13: chamada do produto animada na tela (por cima da cena; sai antes da troca) */}
+            {s0.cta && <ProductCta cta={{ ...s0.cta, accent: s0.cta.accent ?? props.custom?.palette.accent ?? style.accent }} durationInFrames={s.durationInFrames} raised={!short && (props.burnSubtitles || !!props.captionStyle)} />}
           </Sequence>
         );
       })}

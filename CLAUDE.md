@@ -12,6 +12,7 @@ O que depende do dono fica em `docs/PENDENTE.md`.
 - **Sistema:** Windows 11 x64. Tudo precisa funcionar no Windows (caminhos com `path.join`, nada de comandos só-Linux, scripts `npm` que rodem no PowerShell).
 - **Orçamento:** só a assinatura **Claude Pro**. Nenhum serviço pago. Nada de chave da API da Anthropic.
 - **Motor de IA:** o próprio **Claude Code em modo headless** (`claude -p`), que usa a assinatura Pro do dono. Não usar Hermes nem outro agente de terceiros com login da assinatura.
+  Alternativa oficial para quem usa ChatGPT (amigos que baixam do GitHub): **Codex CLI** (`codex exec`, da OpenAI) com o login da conta ChatGPT, escolhido em `settings.ai_provider` (`lib/aiProvider.ts`, `lib/codex.ts`). Nunca chave de API.
 - **Formatos:** vídeos **longos** (1–60 min, padrão do molde 8–60), 16:9, 1080p30; e **Shorts** verticais (15 s–3 min), do zero ou recortados de um vídeo longo.
 - **Interface em português (pt-BR).** Código e nomes de variáveis em inglês.
 - **Upload só pelo navegador do dono** (Playwright + Chrome real). Nunca pela API do YouTube.
@@ -34,6 +35,8 @@ O que depende do dono fica em `docs/PENDENTE.md`.
 | Atalho | `launcher/` — ícone "Gênio" na Área de Trabalho/Menu Iniciar, opção de ligar com o Windows |
 
 ## Como chamar o Claude (motor)
+
+- **IA escolhida** (`lib/aiProvider.ts`, Config → "IA do Gênio" e tela de boas-vindas): `claude` (padrão) ou `codex`. O `runClaude` é o mesmo para as duas; com `codex` ele chama `codex exec -` (`lib/codex.ts`): prompt pelo stdin, `--output-last-message`, `--json` (tokens/erros), `--sandbox read-only`, `--output-schema` com o schema convertido para o modo strict da OpenAI (`toStrictSchema`; nulls tirados antes do zod com `stripNulls`), `--image=` para as grades, `--search` para web. Os flags vêm do `codex exec --help` da versão instalada (`codexCaps`). Tira `OPENAI_API_KEY` do ambiente. Limite do ChatGPT ("try again in 2 hours…") entra na mesma pausa.
 
 - Função única `runClaude({ prompt, schema, allowWeb, model })` em `lib/claude.ts`.
 - Chama o `claude.exe` direto (sem shell), prompt pelo stdin, `--output-format json` + `--json-schema` (saída estruturada), `--tools ""` sem web ou `WebSearch,WebFetch` com `allowWeb`. Remove `ANTHROPIC_API_KEY` do ambiente (usa só a assinatura).
@@ -134,6 +137,12 @@ Botão "🌙 Produzir durante a noite" na Produção: processa a fila inteira; n
 ## Launcher (`launcher/`)
 
 `Genio.vbs` → `Genio.ps1`: liga a versão de produção do Next (recompila só quando o código muda), dá a partida no worker e abre o app numa janela própria do Chrome. `instalar-atalhos.ps1 [-Iniciar]` cria os atalhos (e, opcional, liga com o Windows). Log em `data/logs/launcher.log`.
+
+## Distribuição pelo GitHub (para amigos)
+
+- Quem baixa dá dois cliques em `Instalar-Genio.bat` (ou `Abrir-Genio.bat`; o `Genio.ps1` chama o instalador sozinho se faltar `data/instalado.txt` e o build). `launcher/instalar.ps1` é uma janela (WinForms) que instala pelo **winget** só o que falta (Node LTS, Python 3.12, FFmpeg, Chrome), roda `npm install`, `npx remotion browser ensure`, `pip install edge-tts` (+ opcional `kokoro-onnx soundfile piper-tts` e os modelos em `data/models/`), `npm run build` e os atalhos. Logs em `data/logs/instalacao/`. Teste: `-Auto -NoVoices -NoShortcuts` numa cópia do projeto.
+- **Boas-vindas** (`app/bem-vindo`, `components/AiConnect.tsx`, `app/api/setup`): na primeira vez `/` abre o guia (o que o app faz, escolher Claude ou ChatGPT → instalar o CLI → janela de login → testar, dependências, chave do YouTube, conectar canal, dicas). `settings.onboarding_done`; 🧭 no menu reabre.
+- **Moldes iniciais** (`seed/moldes.json` + `seed/stick-library/`, `lib/seed.ts`): só entram num banco **novo** (`getDb`). Gere de novo com `npm run export-seed` (tira canal, estilo aprendido, link de venda e contadores). `data/` nunca vai para o git.
 
 ## O que NÃO construir
 
