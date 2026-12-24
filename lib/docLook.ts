@@ -65,6 +65,7 @@ export const saveDocLook = (dir: string, look: DocLook) => fs.writeFileSync(path
 /** Cena que só o documentário novo sabe desenhar, contada com o que todo estilo tem (lista, título, foto). */
 export function plainVisual(v: SceneVisual): SceneVisual {
   if (v.type === "compare") return { ...v, type: "list", items: (v.compare ?? []).map((c) => [c.name, c.value].filter(Boolean).join(": ")) };
+  if (v.type === "section" && !v.layers?.length && v.route) return { ...v, type: "list", items: [v.route.from.name, v.route.to.name] };
   if (v.type === "section") return { ...v, type: "list", items: (v.layers ?? []).map((l) => [l.name, l.depth].filter(Boolean).join(": ")) };
   return v;
 }

@@ -32,9 +32,15 @@ export type SceneVisual = {
   layers?: DocLayer[]; // section: 2 a 6 camadas
   from?: { lat: number; lon: number }; // map: lugar do mapa anterior (posto pelo render): a câmera parte dele
   stick?: StickScene; // stick: cena de animação de palitinho (estilo "palitinho")
+  /** documentário, tipo section: corte do terreno real entre dois lugares; `terrain` é posto pelo render (lib/relief.ts) */
+  route?: { from: { name: string; lat: number; lon: number }; to: { name: string; lat: number; lon: number } };
+  terrain?: TerrainProfile;
   /** cartela no meio da história animada: o lugar da cena anterior continua atrás (posto pelo render) */
   behind?: Pick<StickScene, "setting" | "time" | "backdrop">;
 };
+
+/** Altitude (m) em pontos igualmente espaçados ao longo de `km` quilômetros. */
+export type TerrainProfile = { km: number; m: number[] };
 
 // ───────────────────────── animação de palitinho ─────────────────────────
 export const STICK_SETTINGS = ["quarto", "casa", "rua", "cidade", "mercado", "telhado", "floresta", "estrada", "abrigo", "hospital", "escola", "praia", "fazenda", "celeiro", "milharal"] as const;
@@ -99,6 +105,12 @@ export type StickScene = {
   label?: string; // etiqueta antes do relógio, ex.: "DIA 1", "1987", "A LENDA"
   threat?: (typeof STICK_THREATS)[number]; // tipo de ameaça (padrão: zumbi); a quantidade vem de "zombies"
   look?: (typeof STICK_LOOKS)[number]; // aparência de quem age na cena (padrão: homem)
+  // direção de cinema (remotion/stick/cine): nome fixo de quem age, roupa, com quem está, figurantes e o plano de detalhe
+  who?: string;
+  wear?: import("./stick/cine/look").Wear;
+  partner?: { who?: string; look: (typeof STICK_LOOKS)[number]; wear?: import("./stick/cine/look").Wear; action?: (typeof STICK_ACTIONS)[number] };
+  crowd?: number;
+  insert?: import("./stick/cine/look").Insert;
   narrator?: boolean; // cena do NARRADOR (o espantalho no milharal falando com o público)
   flashback?: boolean; // cena de lembrança contada pelo narrador (sépia, filme antigo, narrador no canto)
   /** peças da biblioteca (Fase 24) que a cena usa no lugar das prontas (ids); as prontas acima são o "plano B" */
@@ -200,6 +212,8 @@ export type VideoProps = {
   custom?: LearnedStyleSpec;
   /** Identidade do canal de documentário (remotion/doc). Ausente = visual antigo (vídeos já feitos). */
   doc?: DocLook;
+  /** Direção de cinema das animações 2D (remotion/stick/cine). Ausente = desenho antigo (vídeos já feitos). */
+  cine?: import("./stick/cine/look").CineId;
   scenes: RenderScene[];
   captions: Caption[];
 };

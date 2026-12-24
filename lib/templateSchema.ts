@@ -36,7 +36,7 @@ export const VISUAL_STYLES = [
   { id: "popup", label: "Livro pop-up", hint: "Livro aberto: a página vira e a ilustração levanta como recorte de papel." },
   { id: "palitinho", label: "Animação de palitinho", hint: "Histórias animadas com boneco de palito desenhado em código (cenários, ações, zumbis…). Sem imagens de banco." },
   { id: "mundo3d", label: "Animação 3D", hint: "Bonecos e cenários 3D de brinquedo, com luz, sombra e câmera de cinema, feitos em código. Ideal para Shorts." },
-  { id: "noir", label: "Stickerman Noir", hint: "Animação 2D universal em preto, branco e um vermelho só: boneco com borda de adesivo, luz de persiana e poste, chuva, cartelas de texto e mapas. Serve para qualquer assunto, sem fotos." },
+  { id: "noir", label: "Stickerman Noir", hint: "Animação 2D universal com cara de filme: noite escura, luz âmbar, personagens de tinta com roupa, closes, objetos em tela cheia e um vermelho só. Serve para qualquer assunto, sem fotos." },
   { id: "sticker", label: "Sticker", hint: "Tudo vira adesivo: fotos com borda branca recortada, letras gordas, pílulas e estrelas coladas com ‘tapa’." },
   { id: "quadro", label: "Quadro a quadro", hint: "Animação feita à mão a 10 quadros/s: fotos viram desenho a lápis, contornos tremem, texto escrito à mão." },
   { id: "cartoon30", label: "Cartoon anos 30", hint: "Desenho antigo em preto e branco: película com grão e riscos, abertura em íris, cartelas art déco, tudo balançando." },
@@ -138,6 +138,7 @@ export const EditStyleSchema = z.object({
   visualLink: z.boolean().default(true), // emenda visual: o fim de uma cena vira o começo da outra (remotion/link.tsx)
   beatCuts: z.boolean().default(true), // cortes no ritmo da música (lib/beat.ts)
   docLook: DocLookSchema.nullable().default(null).catch(null), // documentário: cor, letra e linha do canal; null = o Gênio escolhe
+  cine: z.enum(["auto", "classico", "noir", "torto", "lampiao"]).default("auto").catch("auto"), // direção de cinema das animações 2D (lib/cineLook.ts)
   soundEffects: z.boolean().default(true), // efeitos sonoros (do ritmo + marcados pelo roteiro)
 });
 export type EditStyle = z.infer<typeof EditStyleSchema>;
@@ -223,7 +224,7 @@ export const EDIT_PRESETS = [
   {
     id: "stickerman-noir",
     label: "Stickerman Noir (2D universal)",
-    hint: "Boneco recortado em cenas noir de alto contraste, com uma cor só no que importa. Para história, mistério, psicologia, finanças, curiosidades.",
+    hint: "Animação 2D filmada como cinema: noite, luz âmbar, closes, detalhes em tela cheia e um vermelho só no que importa. Para história, mistério, psicologia, finanças, curiosidades.",
     visualStyle: "noir",
     burnSubtitles: true,
     edit: { pace: 3, transition: "corte", zoom: "suave", textMix: "pouco", musicVolume: 0.14 },
@@ -290,7 +291,7 @@ export const EDIT_PRESETS = [
 export type EditPresetId = (typeof EDIT_PRESETS)[number]["id"];
 
 export function defaultEditStyle(): EditStyle {
-  return { preset: "documentario-classico", pace: 3, transition: "fade", zoom: "suave", textMix: "medio", musicVolume: null, rules: "", learned: [], docLook: null, fps: 30, dynamics: 2, musicSource: "auto", musicMood: "auto", visualLink: true, beatCuts: true, soundEffects: true };
+  return { preset: "documentario-classico", pace: 3, transition: "fade", zoom: "suave", textMix: "medio", musicVolume: null, rules: "", learned: [], docLook: null, cine: "auto", fps: 30, dynamics: 2, musicSource: "auto", musicMood: "auto", visualLink: true, beatCuts: true, soundEffects: true };
 }
 
 // ───────────────────────── estilo de legenda (Fase 29) ─────────────────────────

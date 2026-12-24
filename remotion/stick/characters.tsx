@@ -10,7 +10,7 @@ export type Threat = NonNullable<StickScene["threat"]>;
 // ───────────────────────── espantalho ─────────────────────────
 
 /** O Espantalho: poste, braços abertos, cabeça de saco costurada, chapéu de palha, camisa xadrez com remendo e palha. */
-export const Scarecrow: React.FC<{ x: number; ground: number; scale?: number; t: number; talking: boolean; crows?: number }> = ({ x, ground, scale = 1, t, talking, crows = 2 }) => {
+export const Scarecrow: React.FC<{ x: number; ground: number; scale?: number; t: number; talking: boolean; crows?: number; /** brilho nos olhos (direção de cinema) */ glow?: string }> = ({ x, ground, scale = 1, t, talking, crows = 2, glow }) => {
   const sway = sin(t * 1.1) * 2.2;
   const mouth = talking ? Math.max(0, sin(t * 13) * 0.5 + sin(t * 7.3) * 0.5) : 0.05;
   const headY = -520;
@@ -51,6 +51,7 @@ export const Scarecrow: React.FC<{ x: number; ground: number; scale?: number; t:
           <g key={ex}>
             <circle cx={ex} cy={headY - 40} r={15} fill="#26221e" stroke={INK} strokeWidth={4} />
             <circle cx={ex - 4} cy={headY - 44} r={3} fill="#fff" />
+            {glow && <circle cx={ex} cy={headY - 40} r={8 + (talking ? sin(t * 5) * 1.5 : 0)} fill={glow} opacity={0.85} />}
             <path d={`M${ex - 8} ${headY - 40} h 16 M${ex} ${headY - 48} v 16`} stroke="#5a5048" strokeWidth={2} />
           </g>
         ))}

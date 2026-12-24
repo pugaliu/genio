@@ -90,6 +90,8 @@ function finish(style: StyleId, scenes: RenderScene[], frames: number, extra: Pa
 export function demoProps(name: string, base: string, frames = 66): VideoProps {
   const style: StyleId = name === "espantalho" || name === "mundo-estranho" ? "palitinho" : name === "documentario-dark" ? "documentario" : (name as StyleId);
   if (isStoryStyle(style)) {
+    const cine = ({ noir: "noir", palitinho: "torto", espantalho: "lampiao" } as const)[name];
+    if (cine) frames = Math.max(frames, 90); // dá tempo do corte dentro da cena
     const st: [StickScene, string][] =
       name === "mundo3d"
         ? [
@@ -100,10 +102,10 @@ export function demoProps(name: string, base: string, frames = 66): VideoProps {
           ]
         : name === "noir"
         ? [
-            [{ setting: "cidade", action: "andar", time: "noite", zombies: 0, props: [], mood: "tenso", look: "homem", label: "1987", clock: "23:40" }, "Ninguém devia estar na rua."],
-            [{ setting: "casa", action: "telefonar", time: "noite", zombies: 0, props: [], mood: "tenso", look: "mulher", items: [{ name: "envelope", place: "chao", size: "g" }] }, "Aí chegou uma carta sem nome."],
-            [{ setting: "estrada", action: "fugir", time: "noite", zombies: 1, threat: "vulto", props: [], mood: "panico", look: "bone" }, "E alguém começou a segui-lo."],
-            [{ setting: "escola", action: "investigar", time: "tarde", zombies: 0, props: [], mood: "calmo", look: "idoso", items: [{ name: "key", place: "chao", size: "g" }] }, "A resposta estava na chave."],
+            [{ setting: "cidade", action: "andar", time: "noite", zombies: 0, props: [], mood: "tenso", look: "homem", wear: { outfit: "casaco", color: "marrom" }, label: "DIA 12", clock: "23:40", weather: "chuva" }, "Ninguém devia estar na rua."],
+            [{ setting: "casa", action: "telefonar", time: "noite", zombies: 0, props: [], mood: "tenso", look: "mulher", insert: { kind: "celular", title: "23:59", lines: ["Você está em casa?", "Estou", "Então quem é na janela?"], at: 1.5 } }, "Aí chegou uma mensagem."],
+            [{ setting: "rua", action: "assustado", time: "noite", zombies: 0, props: [], mood: "panico", look: "bone", shot: "close" }, "E ele parou de respirar."],
+            [{ setting: "estrada", action: "fugir", time: "noite", zombies: 1, threat: "vulto", props: [], mood: "panico", look: "bone" }, "Alguém vinha logo atrás."],
           ]
         : name === "mundo-estranho"
         ? [
@@ -115,15 +117,15 @@ export function demoProps(name: string, base: string, frames = 66): VideoProps {
         : name === "espantalho"
         ? [
             [{ setting: "milharal", action: "parado", time: "noite", zombies: 0, props: [], mood: "tenso", narrator: true }, "Eu vi tudo daqui do milharal."],
-            [{ setting: "fazenda", action: "andar", time: "entardecer", zombies: 1, threat: "vulto", look: "chapeu", props: [], items: [{ name: "oil lantern", place: "mao", color: "#ffd23f" }, { name: "tractor", place: "chao", color: "#d9493f", size: "g" }], mood: "tenso", flashback: true, label: "1987", clock: "18:40" }, "O velho Tonico voltava pra casa…"],
-            [{ setting: "celeiro", action: "esconder", time: "noite", zombies: 1, threat: "fantasma", look: "menina", props: [], mood: "panico", flashback: true, clock: "23:10" }, "…e a menina se escondeu no celeiro."],
-            [{ setting: "milharal", action: "parado", time: "noite", zombies: 0, props: [], mood: "tenso", narrator: true }, "Mas ninguém acreditou em mim."],
+            [{ setting: "fazenda", action: "andar", time: "entardecer", zombies: 0, look: "chapeu", props: [], items: [{ name: "oil lantern", place: "mao", color: "#ffd23f" }], mood: "tenso", flashback: true, label: "1987", clock: "18:40" }, "O velho Tonico voltava pra casa…"],
+            [{ setting: "casa", action: "escrever", time: "noite", zombies: 0, look: "mulher", props: [], mood: "tenso", flashback: true, insert: { kind: "caderno", title: "12 de junho", lines: ["O cachorro latiu", "para o poço seco."], at: 1.4 } }, "…e alguém anotou tudo."],
+            [{ setting: "celeiro", action: "esconder", time: "noite", zombies: 1, threat: "vulto", look: "menina", props: [], mood: "panico", flashback: true, clock: "23:10" }, "A menina se escondeu no celeiro."],
           ]
         : [
-            [{ setting: "rua", action: "assustado", time: "manha", zombies: 3, props: ["mochila"], mood: "panico", say: "Ah, não!", clock: "07:15" }, "A rua estava cheia deles."],
-            [{ setting: "cidade", action: "fugir", time: "tarde", zombies: 3, props: ["mochila", "taco"], mood: "panico", clock: "14:20" }, "Ele correu como nunca."],
-            [{ setting: "fazenda", action: "cavar", time: "entardecer", zombies: 0, props: [], items: [{ name: "treasure chest", place: "chao", color: "#c98a4b" }, { name: "cow", place: "fundo", color: "#f2ede4" }], mood: "tenso", clock: "18:10" }, "Cavou um esconderijo na fazenda."],
-            [{ setting: "telhado", action: "comemorar", time: "noite", zombies: 0, props: ["lanterna"], mood: "triunfo", say: "Sobrevivi!", clock: "23:59" }, "Sobreviveu ao primeiro dia."],
+            [{ setting: "rua", action: "andar", time: "manha", zombies: 0, props: [], mood: "engracado", look: "homem", label: "DIA 1", clock: "07:30" }, "No primeiro dia, tudo normal."],
+            [{ setting: "mercado", action: "comemorar", time: "tarde", zombies: 0, props: [], mood: "triunfo", look: "mulher", label: "DIA 3", insert: { kind: "placa", title: "Pepino: 900", at: 1.5 } }, "No terceiro, o pepino virou ouro."],
+            [{ setting: "cidade", action: "falar", time: "tarde", zombies: 0, props: [], mood: "engracado", look: "idoso", wear: { outfit: "terno", color: "roxo" }, label: "DIA 4", crowd: 8 }, "O prefeito proibiu a sede."],
+            [{ setting: "rua", action: "parado", time: "entardecer", zombies: 0, props: [], mood: "tenso", look: "homem", label: "DIA 7", odd: ["olhos_no_ceu", "duas_luas"] }, "E o céu começou a olhar."],
           ];
     const full = st.map(([stick, n]): [StickScene, string] => {
       const map = Object.fromEntries((stick.items ?? []).map((it) => [it.name, findDrawing(it.name)]));
@@ -135,7 +137,7 @@ export function demoProps(name: string, base: string, frames = 66): VideoProps {
       const plan = planBackdrops(scenes, `previa-${name}`, []).scenes;
       for (const s of scenes) if (s.visual.stick && plan[s.id]) s.visual.stick.backdrop = plan[s.id].backdrop;
     }
-    return finish(style, scenes, frames, { edit: { transition: "fade", zoom: "suave", dynamics: 2 } });
+    return finish(style, scenes, frames, { edit: { transition: cine ? "corte" : "fade", zoom: "suave", dynamics: 2 }, ...(cine ? { cine } : {}) });
   }
   if (name === "documentario") {
     const F = 84;

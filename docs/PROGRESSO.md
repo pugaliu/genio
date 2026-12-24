@@ -314,3 +314,12 @@ FASE V2-30 CONCLUIDA — títulos inteligentes: o Claude vê os outliers do nich
 - **Roteiro, pesquisa e títulos** seguem a estrutura do vídeo (escalada, dois fatos que não combinam, dúvidas encadeadas). A miniatura usa a cor do canal.
 - **Vídeos antigos** ficam com o visual dourado de antes (sem `doc-look.json`).
 - **Testado:** `test:documentary` (novo, com folhas 16:9 e vertical e um vídeo real de 22 s), craft, captions, titles, templates, pace, motion, scene-edit, quality, places, sounds, thumb-refs, infoproduct, typecheck, lint e build. **Não testado:** roteiro escrito pelo Claude com as cenas novas.
+
+## Direção de cinema nas animações 2D e relevo real no documentário (24/12/2026)
+
+- **Stickerman Noir, Mundo Torto e Contos do Espantalho** passam a ser "filmados": personagens de tinta com roupa e olhos que piscam, luz de lâmpada, closes, objeto em tela cheia na palavra dita, cortes dentro da cena. Análise dos 5 vídeos indicados pelo dono em `docs/PESQUISA-NOIR.md`. Nada de zumbi e nada copiado.
+- **Molde → Estilo de edição → Direção de cinema:** automática, uma das três, ou "Desenho clássico". Os moldes Mundo Estranho e Mundo 3D não mudaram.
+- **Molde Stickerman Noir:** regras de edição e notas da miniatura atualizadas (falavam em persiana e preto e branco), também no `seed/`. Cópia do banco: `data/genio-antes-cinema-20261224-1037.db`.
+- **Documentário:** montanhas de verdade no globo e corte do terreno com altitude real entre dois lugares (NOAA ETOPO 2022).
+- **Vídeos antigos não mudam:** 118 quadros comparados com a versão anterior; 117 idênticos e 1 com diferença de arredondamento invisível (1 nível em 255).
+- **Testado:** `test:cine` (novo, com folhas dos 3 visuais em 16:9 e vertical e um vídeo real de 17 s com voz), documentary, craft, captions, titles, templates, pace, motion, sounds, scene-edit, quality, thumb-refs, infoproduct, setup, places, stick, stick-art, typecheck, lint e build. **Não testado:** roteiro escrito pelo Claude com os campos novos.

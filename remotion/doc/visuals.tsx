@@ -5,6 +5,7 @@ import { geoAzimuthalEqualArea, geoPath } from "d3-geo";
 import { useCurrentFrame } from "../clock";
 import { countUp, fitFont, itemAt, SANS, useLayout } from "../common";
 import { clamp, ramp } from "../ease";
+import { mix } from "../stick/cine/look";
 import type { DocCompare, DocLayer, RenderScene } from "../types";
 import { countryAt } from "./globe";
 import { rgba, type DocTheme } from "./look";
@@ -109,6 +110,98 @@ const edge = (seed: number, w: number, amp: number) => {
   let d = `M-40 0`;
   for (let x = -40; x <= w + 40; x += 40) d += `L${x} ${(Math.sin(x / 170 + seed * 2.1) * amp + Math.sin(x / 61 + seed * 5.3) * amp * 0.4).toFixed(1)}`;
   return d;
+};
+
+/** Corte do terreno REAL entre dois lugares (NOAA ETOPO 2022, lib/relief.ts): desenhado da esquerda para a direita, com o mar e o ponto mais alto. */
+export const Terrain: React.FC<{ scene: RenderScene; th: DocTheme; captions: boolean }> = ({ scene, th, captions }) => {
+  const frame = useCurrentFrame();
+  const { width: W, height: H, vertical } = useLayout();
+  const { m, km } = scene.visual.terrain!;
+  const { from, to } = scene.visual.route!;
+  const x0 = vertical ? 90 : 170;
+  const x1 = W - x0;
+  const bottom = vertical ? H * 0.5 : captions ? H * 0.63 : H * 0.72;
+  const top = vertical ? H * 0.28 : H * 0.34;
+  const hi = Math.max(...m);
+  const lo = Math.min(...m);
+  const span = Math.max(500, Math.min(km * 4, 1500), hi - Math.min(0, lo)); // planície não vira montanha
+  const floor = Math.min(0, lo);
+  const yOf = (v: number) => bottom - ((v - floor) / span) * (bottom - top);
+  const xOf = (i: number) => x0 + ((x1 - x0) * i) / (m.length - 1);
+  const end = Math.max(40, Math.min(110, scene.speechFrames * 0.6));
+  const k = ramp(frame, 6, end, 0, 1, "travel");
+  const head = k * (m.length - 1);
+  const line = (from0: number, to0: number, floor0?: number) => {
+    const pts = [];
+    for (let i = from0; i <= Math.min(to0, Math.floor(head)); i++) pts.push(`${xOf(i).toFixed(1)} ${yOf(floor0 === undefined ? m[i] : floor0).toFixed(1)}`);
+    const i = Math.min(m.length - 2, Math.floor(head));
+    const f = head - i;
+    pts.push(`${xOf(head).toFixed(1)} ${yOf(floor0 === undefined ? m[i] * (1 - f) + m[i + 1] * f : floor0).toFixed(1)}`);
+    return pts;
+  };
+  const ground = line(0, m.length - 1);
+  // na travessia de um oceano o que impressiona é o fundo, não a praia
+  const deep = -lo > hi * 2 && lo < -200;
+  const mark = deep ? lo : hi;
+  const peak = m.indexOf(mark);
+  const peakIn = ramp(frame, 6 + (end - 6) * 0.72, end + 8, 0, 1, "impact");
+  const showPeak = Math.abs(mark) > 60 && head >= peak;
+  const y = yOf(mark);
+  const seaY = yOf(0);
+  const fmt = (n: number) => n.toLocaleString("pt-BR");
+  const px = Math.max(x0 + 130, Math.min(x1 - 130, xOf(peak)));
+  const label: React.CSSProperties = { fontFamily: th.font, fontWeight: th.weight, textTransform: "uppercase", color: "#fff", textShadow: `0 3px 18px ${th.deep}`, lineHeight: 1.1 };
+  const push = 1 + 0.04 * interpolate(frame, [0, scene.durationInFrames], [0, 1], clamp);
+  const wet = floor < -20;
+  return (
+    <AbsoluteFill style={{ transform: `scale(${push})` }}>
+      <svg width={W} height={H} style={{ position: "absolute", inset: 0 }}>
+        <defs>
+          <linearGradient id="terra" x1="0" y1={top} x2="0" y2={bottom + 130} gradientUnits="userSpaceOnUse">
+            <stop offset="0" stopColor={th.hot} />
+            <stop offset="0.55" stopColor={th.land} />
+            <stop offset="1" stopColor={th.deep} />
+          </linearGradient>
+        </defs>
+        {/* linhas de altitude */}
+        {[0.25, 0.5, 0.75, 1].map((q) => <path key={q} d={`M${x0} ${bottom - q * (bottom - top)}H${x1}`} stroke={th.edge} strokeOpacity={0.35} strokeWidth={2} strokeDasharray="4 14" />)}
+        {wet && <path d={`M${x0} ${seaY}H${xOf(head)}V${bottom + 130}H${x0}Z`} fill={mix(th.lift, "#5f9fd0", 0.35)} opacity={0.6} />}
+        <path d={`M${x0} ${bottom + 130}L${ground.join("L")}L${xOf(head)} ${bottom + 130}Z`} fill="url(#terra)" />
+        {/* a face do corte: traços que afundam a partir do chão */}
+        {Array.from({ length: 90 }, (_, i) => {
+          const at = (i / 89) * (m.length - 1);
+          if (at > head) return null;
+          const gy = yOf(m[Math.round(at)]);
+          return <path key={i} d={`M${xOf(at)} ${gy + 14 + (i % 3) * 8}V${gy + 40 + ((i * 37) % 60)}`} stroke="#000" strokeOpacity={0.16} strokeWidth={5} strokeLinecap="round" />;
+        })}
+        {wet && <path d={`M${x0} ${seaY}H${xOf(head)}`} stroke="#fff" strokeOpacity={0.5} strokeWidth={3} strokeDasharray="14 10" />}
+        <path d={`M${ground.join("L")}`} fill="none" stroke={th.accent} strokeWidth={7} strokeLinejoin="round" strokeLinecap="round" />
+        {k < 1 && <circle cx={xOf(head)} cy={Number(ground[ground.length - 1].split(" ")[1])} r={13} fill="#fff" />}
+        {showPeak && (
+          <g opacity={Math.min(1, peakIn)}>
+            <path d={`M${xOf(peak)} ${y - 18}V${y - 74 * peakIn}`} stroke="#fff" strokeWidth={5} strokeLinecap="round" />
+            <circle cx={xOf(peak)} cy={y} r={11} fill="#fff" stroke={th.deep} strokeWidth={4} />
+          </g>
+        )}
+        {/* régua da distância */}
+        <g transform={`translate(0 ${bottom + 150})`} stroke="#fff" strokeWidth={4} strokeLinecap="round" opacity={0.9}>
+          <path d={`M${x0} 0H${xOf(head)}`} />
+          <path d={`M${x0} -14V14`} />
+          {k >= 1 && <path d={`M${x1} -14V14`} />}
+        </g>
+      </svg>
+      {showPeak && <div style={{ ...label, position: "absolute", left: px - 300, width: 600, top: y - 74 - 74 * th.k, textAlign: "center", fontSize: 58 * th.k, opacity: Math.min(1, peakIn) }}>{fmt(mark).replace("-", "−")} m</div>}
+      <div style={{ ...label, position: "absolute", left: x0, top: bottom + 172, fontSize: 40 * th.k, maxWidth: W * 0.38, opacity: ramp(frame, 4, 16) }}>{from.name}</div>
+      <div style={{ ...label, position: "absolute", right: W - x1, top: bottom + 172, fontSize: 40 * th.k, maxWidth: W * 0.38, textAlign: "right", opacity: ramp(frame, end - 6, end + 6) }}>{to.name}</div>
+      <div style={{ ...label, position: "absolute", left: 0, right: 0, top: bottom + 172, fontSize: 40 * th.k, textAlign: "center", color: th.accent, opacity: ramp(frame, end - 4, end + 8) }}>{fmt(km)} km</div>
+      {scene.visual.heading && (
+        <div style={{ position: "absolute", left: x0, right: 100, top: vertical ? 220 : 70 }}>
+          <Punch th={th} text={scene.visual.heading} size={fitFont(scene.visual.heading, 82, 48, 26)} dur={scene.durationInFrames} />
+          <SignLine th={th} width={360} grow={ramp(frame, 4, 24)} />
+        </div>
+      )}
+    </AbsoluteFill>
+  );
 };
 
 export const Section: React.FC<{ scene: RenderScene; th: DocTheme; captions: boolean }> = ({ scene, th, captions }) => {

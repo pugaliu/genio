@@ -43,8 +43,8 @@ export const Video: React.FC<VideoProps> = (props) => {
   const scaled = (s: RenderScene): RenderScene => (k === 1 ? s : { ...s, startFrame: s.startFrame * k, durationInFrames: s.durationInFrames * k, speechFrames: s.speechFrames * k });
   const look = atlasLook(props); // mapa animado e selo de data/lugar dos estilos de fotos
   const dyn = props.edit?.dynamics ?? 0; // movimento (Fase 24); ausente = 0 = como antes
-  // emenda visual: links[i] = como a cena i nasce da anterior (null = transição do molde)
-  const links: (Link | null)[] = props.scenes.map((s, i) => (i && props.edit?.link ? linkBetween(scaled(props.scenes[i - 1]), scaled(s), style.ownCamera === true) : null));
+  // emenda visual: links[i] = como a cena i nasce da anterior (null = transição do molde; na direção de cinema é corte seco)
+  const links: (Link | null)[] = props.scenes.map((s, i) => (i && props.edit?.link && !props.cine ? linkBetween(scaled(props.scenes[i - 1]), scaled(s), style.ownCamera === true) : null));
   const overlap = (i: number) => links[i]?.frames ?? fadeOf(i);
   return (
     <AbsoluteFill style={{ background: props.custom?.palette.background ?? doc?.base ?? style.background }}>

@@ -8,6 +8,7 @@ import { AbsoluteFill } from "remotion";
 import { Captions } from "../common";
 import { HAND, INK } from "../stick/core";
 import { BANG } from "../stick/core";
+import { CineScene } from "../stick/cine/scene";
 import { Scene } from "../stick/world";
 import type { StyleDef } from "./index";
 
@@ -27,6 +28,6 @@ export const palitinho: StyleDef = {
   shortCaptionY: 0.17,
   shortFont: BANG,
   accent: "#ffd23f",
-  Scene,
+  Scene: (p) => (p.video.cine ? <CineScene {...p} /> : <Scene {...p} />),
   Captions: ({ captions }) => <Captions captions={captions} render={(t) => <CaptionBox text={t} />} />,
 };

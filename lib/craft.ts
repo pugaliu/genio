@@ -18,6 +18,7 @@ const STYLE_GUIDES: Partial<Record<VisualStyleId, string[]>> = {
     "- map: use SEMPRE que a narração citar um lugar novo ou um deslocamento. Preencha place, lat e lon (graus decimais; sul e oeste negativos): o Gênio voa num globo iluminado do último lugar mostrado até o novo.",
     "- compare: dois tamanhos lado a lado ('Chile, 4.270 km' × 'Brasil, 4.378 km'). Preencha compare com 2 itens (name, value com unidade) e heading curto. Para PAÍSES, ponha lat e lon de um ponto dentro de cada um: viram as silhuetas na mesma escala. Só com números da pesquisa e na mesma unidade.",
     "- section: corte do chão, do mar, de um prédio ou de uma trincheira em camadas. Preencha layers de cima para baixo (name, depth: '3.700 m'), na ordem em que a voz fala; 3 a 5 camadas. Só com medidas da pesquisa; sem medida, deixe depth vazio.",
+    "- section com route (from e to: name, lat, lon exatos) = o corte REAL do terreno entre os dois lugares, com montanhas, vales e fundo do mar medidos por satélite; o Gênio desenha as altitudes sozinho (deixe layers vazio). Use quando o relevo explica a história: a serra que barrou um exército, a subida até a mina, a travessia do oceano. De 15 a 4.000 km, no máximo 2 por vídeo.",
     "- stamp: selo curto de data e/ou lugar no canto da imagem (ex.: '6 JUN 1944 · NORMANDIA', até 40 letras). Use quando a história muda de tempo ou de lugar, e só com data/lugar confirmados na pesquisa. Não use stamp e punch na mesma cena.",
     "- stat: um número por vez, gigante, com statLabel que dá a dimensão ('do mar à fronteira'). quote: só citação REAL que esteja na pesquisa, com autor; sem fonte, conte em narração.",
     "- searchTerms: época + lugar + coisa concreta ('1944 soldiers landing craft', 'medieval manuscript page'); evite 'war', 'history', 'sadness'.",
@@ -117,7 +118,7 @@ export function documentaryTitleLines(): string[] {
   ];
 }
 
-/** Stickerman Noir: animação 2D para qualquer assunto, com pouca luz e uma cor só (referências em docs/PESQUISA-NOIR.md). */
+/** Stickerman Noir no desenho clássico (molde com direção "classico"; o padrão é cineCraftLines, lib/cineLook.ts): animação 2D para qualquer assunto, com pouca luz e uma cor só (referências em docs/PESQUISA-NOIR.md). */
 export function noirCraftLines(): string[] {
   return [
     "",

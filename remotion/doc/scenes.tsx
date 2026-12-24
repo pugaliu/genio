@@ -9,7 +9,7 @@ import { paceProfile, scenePace } from "../pace";
 import type { RenderScene, VideoProps } from "../types";
 import { docTheme, rgba, type DocTheme } from "./look";
 import { Punch, SignLine, loadDocFont } from "./parts";
-import { Compare, Section } from "./visuals";
+import { Compare, Section, Terrain } from "./visuals";
 
 type P = { scene: RenderScene; th: DocTheme };
 
@@ -197,7 +197,8 @@ export const DocScene: React.FC<{ scene: RenderScene; video: VideoProps }> = ({ 
       {t === "list" && <List scene={scene} th={th} />}
       {t === "stat" && <Stat scene={scene} th={th} />}
       {t === "compare" && <Compare scene={scene} th={th} />}
-      {t === "section" && <Section scene={scene} th={th} captions={video.burnSubtitles} />}
+      {t === "section" && scene.visual.terrain && scene.visual.route && <Terrain scene={scene} th={th} captions={video.burnSubtitles} />}
+      {t === "section" && !scene.visual.terrain && <Section scene={scene} th={th} captions={video.burnSubtitles} />}
       {/* a assinatura na beira de baixo, em toda cena do vídeo longo */}
       {!vertical && (
         <div style={{ position: "absolute", left: 0, bottom: 8 }}>

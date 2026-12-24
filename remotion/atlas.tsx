@@ -29,7 +29,8 @@ const LOOKS: Partial<Record<StyleId, AtlasLook>> = {
 };
 
 /** Aparência do mapa no estilo do vídeo; null = o estilo tem mapa próprio (8-bit) ou não usa mapa (histórias). */
-export function atlasLook(video: Pick<VideoProps, "style" | "custom" | "doc">): AtlasLook | null {
+export function atlasLook(video: Pick<VideoProps, "style" | "custom" | "doc" | "cine">): AtlasLook | null {
+  if (video.style === "noir" && video.cine) return { ...LOOKS.noir!, sea: "#14111d", land: "#3a3346", border: "#7d7288", hot: "#f0b45a", text: "#f3e9d2" };
   if (video.style === "documentario" && video.doc) {
     const th = docTheme(video.doc);
     return { sea: th.base, land: th.land, border: th.edge, hot: th.hot, accent: th.accent, text: "#ffffff", label: rgba(th.deep, 0.78), font: th.font, upper: true };

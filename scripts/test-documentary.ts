@@ -105,6 +105,44 @@ function sample(base: string, vertical: boolean, doc: DocLook): VideoProps {
   };
 }
 
+/** Relevo: altitudes conferidas com lugares conhecidos, no arquivo original e na cópia reduzida do projeto. */
+async function relief() {
+  const { ELEV_FILE, profileBetween, readTerrain, RELIEF_TIF, saveTerrain } = await import("../lib/relief");
+  assert.ok(fs.existsSync(ELEV_FILE));
+  const top = (p: { m: number[] }) => Math.max(...p.m);
+  const andes = await profileBetween({ lat: -33.03, lon: -71.6 }, { lat: -32.89, lon: -68.84 }); // Valparaíso → Mendoza
+  assert.ok(top(andes) > 3500 && top(andes) < 6500 && andes.m[0] < 400 && Math.abs(andes.m[479] - 750) < 250, `Andes ${top(andes)}, ${andes.m[0]}, ${andes.m[479]}`);
+  assert.ok(andes.km > 240 && andes.km < 275);
+  const himalaya = await profileBetween({ lat: 27.7, lon: 86.7 }, { lat: 28.3, lon: 87.1 });
+  assert.ok(top(himalaya) > 6500, `Himalaia ${top(himalaya)}`);
+  const sea = await profileBetween({ lat: 38.7, lon: -9.4 }, { lat: 40.5, lon: -73.9 }); // Lisboa → Nova York
+  assert.ok(Math.min(...sea.m) < -4000);
+  const pacific = await profileBetween({ lat: 35.6, lon: 140 }, { lat: 21.3, lon: -157.9 }); // cruza a linha de data: cópia reduzida
+  assert.ok(Math.min(...pacific.m) < -5000 && top(pacific) < 3000, `Pacífico ${Math.min(...pacific.m)}, ${top(pacific)}`);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "genio-relevo-"));
+  const scene = { id: "s1", visual: { type: "section" as const, searchTerms: [], route: { from: { name: "A", lat: -33.03, lon: -71.6 }, to: { name: "B", lat: -32.89, lon: -68.84 } } } };
+  assert.equal(await saveTerrain(dir, [scene]), 1);
+  assert.deepEqual(readTerrain(dir).s1.m, andes.m);
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.equal(plainVisual(scene.visual).items!.length, 2, "nos outros estilos vira lista");
+  console.log(`✔ relevo (${fs.existsSync(RELIEF_TIF) ? "arquivo original" : "cópia reduzida"}): Andes ${top(andes)} m, Himalaia ${top(himalaya)} m, Atlântico ${Math.min(...sea.m)} m, Pacífico ${Math.min(...pacific.m)} m`);
+}
+
+/** Cenas de relevo para a folha (--relief). */
+async function reliefSample(base: string, vertical: boolean): Promise<VideoProps> {
+  const { profileBetween } = await import("../lib/relief");
+  const p = sample(base, vertical, { palette: vertical ? "abismo" : "campanha", font: "placa", line: "rota" });
+  const spot = (name: string, lat: number, lon: number) => ({ name, lat, lon });
+  const routes = [["A parede dos Andes", spot("Valparaíso", -33.03, -71.6), spot("Mendoza", -32.89, -68.84)], ["No fundo do Atlântico", spot("Lisboa", 38.7, -9.4), spot("Nova York", 40.7, -74)], ["Quase plano", spot("Paris", 48.85, 2.35), spot("Bruxelas", 50.85, 4.35)]] as const;
+  const vis: SceneVisual[] = [
+    ...([["Chile", -33.4, -70.6], ["Nepal", 27.9, 86.9], ["Suíça", 46.8, 8.2], ["Japão", 35.4, 138.7]] as const).map(([place, lat, lon]) => ({ type: "map" as const, searchTerms: [], place, lat, lon })),
+    ...(await Promise.all(routes.map(async ([heading, from, to]) => ({ type: "section" as const, searchTerms: [], heading, route: { from, to }, terrain: await profileBetween(from, to) })))),
+  ];
+  const F = 150;
+  p.scenes = vis.map((visual, i) => ({ ...p.scenes[0], index: i, id: `r${i}`, isChapterStart: i === 0, startFrame: i * F, durationInFrames: F, speechFrames: F - 10, on: undefined, visual, imageUrl: null, blurUrl: null }));
+  return { ...p, totalFrames: F * vis.length };
+}
+
 async function sheet() {
   const { getBundle, serveDir } = await import("../lib/remotion");
   const { renderStill, selectComposition } = await import("@remotion/renderer");
@@ -115,7 +153,8 @@ async function sheet() {
   const tmp = fs.mkdtempSync(path.join(out, "f-"));
   const srv = await serveDir(PREVIEW_SRC);
   const serveUrl = await getBundle((m) => console.log(m));
-  const props = sample(srv.url, vertical, vertical ? { palette: "dossie", font: "cartaz", line: "fita" } : { palette: "campanha", font: "placa", line: "rota" });
+  const onlyRelief = process.argv.includes("--relief");
+  const props = onlyRelief ? await reliefSample(srv.url, vertical) : sample(srv.url, vertical, vertical ? { palette: "dossie", font: "cartaz", line: "fita" } : { palette: "campanha", font: "placa", line: "rota" });
   const composition = await selectComposition({ serveUrl, id: "Main", inputProps: props, logLevel: "error" });
   // 1º quadro (a pergunta já na tela), a viagem do globo e o meio de cada cena
   const frames = [0, ...props.scenes.flatMap((s) => (s.visual.type === "map" ? [s.startFrame + 14, s.startFrame + 36, s.startFrame + 100] : [s.startFrame + 85]))];
@@ -129,7 +168,7 @@ async function sheet() {
     }),
   );
   const cols = vertical ? 6 : 4;
-  const file = path.join(out, vertical ? "folha-v.jpg" : "folha.jpg");
+  const file = path.join(out, `${onlyRelief ? "relevo" : "folha"}${vertical ? "-v" : ""}.jpg`);
   await ffmpeg(["-y", "-framerate", "1", "-i", path.join(tmp, "%03d.jpeg"), "-vf", `scale=${vertical ? 300 : 640}:-1,tile=${cols}x${Math.ceil(frames.length / cols)}:padding=6`, "-frames:v", "1", file]);
   fs.rmSync(tmp, { recursive: true, force: true });
   srv.close();
@@ -179,6 +218,7 @@ async function video() {
 
 async function main() {
   logic();
+  await relief();
   if (process.argv.includes("--video")) await video();
   if (process.argv.includes("--render")) await sheet();
 }

@@ -1,3 +1,4 @@
+// Com `video.cine` (cine-look.json) a cena é filmada por stick/cine/scene.tsx; o resto deste arquivo é o desenho clássico, dos vídeos antigos.
 // Estilo "noir" (Stickerman Noir): animação 2D UNIVERSAL em preto, branco e um vermelho só. As cenas "stick" usam a biblioteca do
 // palitinho com o visual noir (remotion/stick/noir.tsx); as de texto, lista, número e citação viram cartelas na mesma luz, para
 // servir a qualquer assunto: história, curiosidade, mistério, psicologia, finanças, documentário.
@@ -9,6 +10,7 @@ import { useCurrentFrame } from "../clock";
 import { Captions, countUp, fitFont, itemAt, statSpan, useLayout } from "../common";
 import { ramp } from "../ease";
 import { KineticText } from "../motion";
+import { CineScene } from "../stick/cine/scene";
 import { DEFAULT_STICK, StickWorld } from "../stick/world";
 import { NOIR, NoirGrain } from "../stick/noir";
 import type { RenderScene, VideoProps } from "../types";
@@ -136,7 +138,7 @@ export const noir: StyleDef = {
   shortCaptionY: 0.2,
   shortFont: HEAD,
   accent: NOIR.red,
-  Scene,
+  Scene: (p) => (p.video.cine ? <CineScene {...p} /> : <Scene {...p} />),
   Captions: ({ captions }) => (
     <Captions
       captions={captions}

@@ -10,6 +10,8 @@ import { getBundle, serveDir } from "../../lib/remotion";
 import { listMusic, moodFolderTracks } from "../../lib/music";
 import { ffmpeg, mediaDuration } from "../../lib/proc";
 import { backdropsForRender } from "../../lib/backdrops";
+import { castOf, readCine, withCast } from "../../lib/cineLook";
+import { readTerrain, saveTerrain } from "../../lib/relief";
 import { plainVisual, readDocLook } from "../../lib/docLook";
 import type { Backdrop } from "../../remotion/stick/places/catalog";
 import { getSetting, SETTING_KEYS } from "../../lib/settings";
@@ -67,6 +69,9 @@ export function buildProps(ctx: StepContext, baseUrl: string): VideoProps {
   // palitinho: receitas das peças, desenhos prontos e a ação da cena anterior (mesmo cenário) para emendar o movimento
   // cenários variados (lib/backdrops.ts); vídeo antigo não tem o arquivo e continua com os cenários simples
   const backdrops = isStoryStyle(ctx.style) && ctx.style !== "mundo3d" ? backdropsForRender(ctx.dir, scenesFile.scenes, `job${ctx.job.id}`) : null;
+  // direção de cinema (lib/cineLook.ts): só nos vídeos cujo roteiro já nasceu com ela
+  const cine = ctx.style === "noir" || ctx.style === "palitinho" ? readCine(ctx.dir) : null;
+  const cast = cine ? castOf(scenesFile.scenes) : null;
   const stickVisual = (i: number) => {
     const visual = scenesFile.scenes[i].visual;
     if (!visual.stick) {
@@ -89,7 +94,10 @@ export function buildProps(ctx: StepContext, baseUrl: string): VideoProps {
     });
     const before = i > 0 ? scenesFile.scenes[i - 1].visual.stick : undefined;
     const joins = before && !before.narrator && !before.extra?.action && before.setting === visual.stick.setting && samePlace(backdrops?.[scenesFile.scenes[i - 1].id], backdrop) && before.extra?.setting === visual.stick.extra?.setting && before.action !== visual.stick.action;
-    return { ...visual, stick: { ...visual.stick, ...(backdrop ? { backdrop } : {}), ...(pieces.length ? { pieces } : {}), ...(drawings.length ? { drawings } : {}), ...(joins ? { from: before.action } : {}) } };
+    const ins = cine ? visual.stick.insert : undefined;
+    const said = ins?.word ? findWord(spoken, ins.word) : null;
+    const base = cast ? { ...withCast(visual.stick, cast), ...(ins && said ? { insert: { ...ins, at: Math.max(0, Math.round((said.s - start) * 1000) / 1000) } } : {}) } : visual.stick;
+    return { ...visual, stick: { ...base, ...(backdrop ? { backdrop } : {}), ...(pieces.length ? { pieces } : {}), ...(drawings.length ? { drawings } : {}), ...(joins ? { from: before.action } : {}) } };
   };
   // Fase 13: cartão animado da chamada do produto na cena da chamada (vídeos longos, se o molde pedir)
   const tp = ctx.template;
@@ -97,9 +105,12 @@ export function buildProps(ctx: StepContext, baseUrl: string): VideoProps {
   const cta = ctaId ? { name: tp.productName, line: tp.productPromo.onScreenText || linkInDescription(tp.language) } : null;
   // identidade do canal de documentário (lib/docLook.ts): só nos vídeos cujo roteiro já nasceu com ela
   const doc = ctx.style === "documentario" ? readDocLook(ctx.dir) : null;
+  const terrain = doc ? readTerrain(ctx.dir) : {};
+  const terrainOf = (i: number) => ({ km: terrain[scenesFile.scenes[i].id].km, m: terrain[scenesFile.scenes[i].id].m });
   const visualOf = (i: number) => {
     const v = stickVisual(i);
     if (!doc) return plainVisual(v);
+    if (v.type === "section" && v.route) return terrain[scenesFile.scenes[i].id] ? { ...v, terrain: terrainOf(i) } : v.layers?.length ? v : plainVisual(v);
     if (v.type !== "map" || typeof v.lat !== "number" || typeof v.lon !== "number") return v;
     // a câmera do globo parte do último lugar mostrado, se for outro
     const prev = scenesFile.scenes.slice(0, i).reverse().find((s) => s.visual.type === "map" && typeof s.visual.lat === "number" && typeof s.visual.lon === "number")?.visual;
@@ -137,7 +148,7 @@ export function buildProps(ctx: StepContext, baseUrl: string): VideoProps {
     style: ctx.style,
     format: ctx.format,
     edit: {
-      transition: ctx.template.editStyle.transition,
+      transition: cine && ctx.template.editStyle.transition === "fade" ? "corte" : ctx.template.editStyle.transition,
       zoom: ctx.template.editStyle.zoom,
       ...(ctx.template.editStyle.pace !== 3 ? { pace: ctx.template.editStyle.pace } : {}),
       // movimento (Fase 24): só entra quando ligado (0 = props iguais às de antes)
@@ -156,6 +167,7 @@ export function buildProps(ctx: StepContext, baseUrl: string): VideoProps {
     // estilo aprendido (Fase 12): a receita vai junto (cópia guardada no job na 1ª vez)
     ...(ctx.style === "aprendido" ? { custom: learnedSpecForJob(ctx.dir, ctx.template.learnedStyleId) } : {}),
     ...(doc ? { doc } : {}),
+    ...(cine ? { cine } : {}),
     scenes,
     captions: styled ? regroupCaptions(captions, cs.wordsPerLine) : captions,
   };
@@ -586,6 +598,7 @@ export async function render(ctx: StepContext) {
   try {
     const serveUrl = await getBundle((m) => ctx.log(m));
     await planCuts(ctx, timeline);
+    if (ctx.style === "documentario") await saveTerrain(ctx.dir, readJson<ScenesFile>(path.join(ctx.dir, "scenes.json")).scenes);
     const inputProps = buildProps(ctx, server.url);
     writeJson(path.join(ctx.dir, "props.json"), buildProps(ctx, "."));
     const composition = await selectComposition({ serveUrl, id: "Main", inputProps, logLevel: "error" });

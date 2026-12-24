@@ -5,12 +5,12 @@ import { AbsoluteFill, interpolate } from "remotion";
 import { useCurrentFrame, useVideoConfig } from "../clock";
 import { fitFont, useLayout } from "../common";
 import type { RenderScene, StickScene, VideoProps } from "../types";
-import { BANG, GROUND, H, HAND, HEAD_R, INK, W, ZINK, sin, type Time } from "./core";
+import { BANG, GROUND, H, HAND, HEAD_R, INK, W, ZINK, sin, type Body, type Time } from "./core";
 import { heroPose } from "./actions";
 import { BoilFilter, Drawings } from "./drawings";
 import { blendBody, enterFrom, heroBody, sinceHit, walkSpeed, zombieBody } from "./motion";
 import { HANDS_BUSY, ToolBack, ToolFront } from "./tools";
-import { Figure, faceFor } from "./figure";
+import { Figure, faceFor, type Face } from "./figure";
 import { Backpack, Bat, Bush, Car, Crate, Flashlight, HandItem } from "./objects";
 import { Backdrop, isIndoor } from "./settings";
 import { PlaceBackdrop, placeDark, PlaceFront, placeAir, placeHasCars, placeIndoor } from "./places";
@@ -24,10 +24,16 @@ import { solve } from "./core";
 import { cartoonAmount, squashAt, squashBody } from "./cartoon";
 import { EASE, spring } from "../ease";
 import { NoirDefs, noirDrawings, NoirLight, NoirRain, NoirVignette } from "./noir";
+import { InkFigure, InkHead } from "./cine/ink";
+import { CineDefs, CineLight, CineVignette, FootShadow } from "./cine/light";
+import { defaultWear, type CinePalette } from "./cine/look";
+
+const Zed: React.FC<{ b: Body; dir: number; t: number; pal?: CinePalette; opacity?: number }> = ({ b, dir, t, pal, opacity }) =>
+  pal ? <InkFigure b={b} dir={dir} face="zumbi" look={null} wear={{ outfit: "camisa", color: "verde" }} t={t} pal={pal} dim={0.25} headFill="#4f6b4a" /> : <Figure b={b} dir={dir} color={ZINK} headFill="#9fc495" face="zumbi" t={t} opacity={opacity} />;
 
 export const DEFAULT_STICK: StickScene = { setting: "rua", action: "parado", time: "manha", zombies: 0, props: [], mood: "calmo" };
 
-export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: number; noir?: boolean }> = ({ scene, s: s0, dyn = 0, noir = false }) => {
+export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: number; noir?: boolean; /** direção de cinema (stick/cine): plano geral ou médio e quanto dele já passou (0 a 1) */ cine?: { pal: CinePalette; medium: boolean; k: number } }> = ({ scene, s: s0, dyn = 0, noir = false, cine }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const { vertical } = useLayout();
@@ -135,7 +141,7 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
   // câmera: aproxima devagar; treme no pânico
   // movimento (Fase 24): a câmera chega mais perto no começo e assenta, passeia devagar, balança na corrida
   const k = Math.max(0, Math.min(3, dyn)) / 3;
-  const zoom =
+  const zoom = cine ? (cine.medium ? (vertical ? 1.42 : 1.86) : 1.02) * (1 + 0.055 * cine.k) :
     interpolate(frame, [0, scene.durationInFrames], [1, 1.07 + 0.05 * k]) +
     (k ? interpolate(frame, [0, 20], [0.07 * k, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: EASE.enter }) : 0);
   const shake = s.mood === "panico" || s.action === "assustado" ? [sin(frame * 1.9) * 7, sin(frame * 2.3) * 5] : [0, 0];
@@ -147,7 +153,7 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
   const cover = s.action === "esconder" || s.action === "espiar";
   const coverX = heroX + 150;
   const drawings = noir ? noirDrawings(s0.drawings ?? []) : (s0.drawings ?? []);
-  const back = noir ? "url(#noir-back)" : undefined; // visual noir: cenário em cinza chapado…
+  const back = cine ? "url(#cine-back)" : noir ? "url(#noir-back)" : undefined; // visual noir: cenário em cinza chapado…
   const cut = noir ? "url(#noir-cut)" : undefined; // …e personagens recortados com borda branca
   const busy = !customAction && HANDS_BUSY.includes(s.action);
   const handDrawing = !busy && !rot && drawings.some((d) => d.place === "mao");
@@ -170,11 +176,24 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
   const viewMin = vertical ? camX - VW / 2 + 24 : 40;
   const viewMax = vertical ? camX + VW / 2 - 24 : W - 40;
   const say = s.say?.trim() ?? "";
+  // de tinta (direção de cinema) ou o boneco de traço de sempre
+  const person = (b: Body, face: Face, o: { look?: string; wear?: StickScene["wear"]; t?: number; dir?: number; look2?: number; dim?: number; seed?: number; halo?: boolean }) =>
+    cine ? (
+      <InkFigure b={b} dir={o.dir ?? dir} look2={o.look2} face={face} look={heroLook(o.look)} wear={o.wear ?? defaultWear(heroLook(o.look), cine.pal)} t={o.t ?? t} pal={cine.pal} dim={o.dim} seed={o.seed ?? 0} />
+    ) : (
+      <Figure b={b} dir={o.dir ?? dir} look2={o.look2} face={face} look={heroLook(o.look)} t={o.t ?? t} halo={o.halo} />
+    );
+  // quem mais está na cena (direção de cinema): o parceiro, de frente para ele, e os figurantes ao fundo
+  const still = !!cine && !running && !driving && !rot && !scroll;
+  const onLeft = busy || drawings.some((d) => d.place === "chao") || heroX > 1250;
+  const partnerX = heroX + (onLeft ? -250 : 260);
+  const partnerDir = onLeft ? 1 : -1;
   const sayAppear = interpolate(frame, [12, 22], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
 
   return (
     <svg width="100%" height="100%" viewBox={viewBox} preserveAspectRatio="xMidYMid slice" style={{ position: "absolute", inset: 0, filter: [s.mood === "triste" ? "saturate(0.6)" : "", hue ? `hue-rotate(${hue.toFixed(1)}deg)` : ""].join(" ").trim() || undefined }}>
       {noir && <NoirDefs time={s.time} />}
+      {cine && <CineDefs pal={cine.pal} time={s.time} />}
       {drawings.length > 0 && (
         <defs>
           <BoilFilter t={t} />
@@ -193,11 +212,12 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
           .map((p, i) => (p.place === "ceu" ? <CustomObject key={p.id} piece={p} x={1400 - i * 420} y={300} t={t} night={night} /> : <CustomObject key={p.id} piece={p} x={1560 - i * 320} y={GROUND - 50} s={0.75} t={t} night={night} />))}
         </g>
         {noir && <NoirLight x={rot ? heroX : body.hip[0]} outdoor={outdoor} t={t} body={rot || driving || floatY ? null : body} dir={dir} />}
+        {cine && <CineLight x={rot ? heroX : body.hip[0]} cone={!outdoor || night} t={t} />}
         <g filter={drawings.some((d) => d.place === "ceu" || d.place === "fundo") ? cut : undefined}>
         <Drawings list={drawings} place="ceu" t={t} baseX={0} scroll={scroll} morning={s.time === "manha" || s.time === "amanhecer"} />
         <Drawings list={drawings} place="fundo" t={t} baseX={0} scroll={scroll} />
         </g>
-        {k > 0 && air && !(noir && outdoor) && <Ambient setting={air} outdoor={outdoor} night={night} f={frame} amount={k} layer="back" />}
+        {k > 0 && air && !((noir || cine) && outdoor) && <Ambient setting={air} outdoor={outdoor} night={night} f={frame} amount={k} layer="back" />}
         {/* zumbis lá fora, vistos pela janela */}
         {nzWindow > 0 && (
           <g filter={back}>
@@ -212,7 +232,7 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
                 return (
                   <g key={`zw${i}`} transform={`translate(${zx} 540) scale(0.42) translate(${-zx} ${-GROUND})`}>
                     {threat === "zumbi" && !customThreat ? (
-                      <Figure b={zombieBody(t, i * 1.3, false, zx, i % 2 ? 1 : -1)} dir={i % 2 ? 1 : -1} color={ZINK} headFill="#9fc495" face="zumbi" t={t} />
+                      <Zed b={zombieBody(t, i * 1.3, false, zx, i % 2 ? 1 : -1)} dir={i % 2 ? 1 : -1} t={t} pal={cine?.pal} />
                     ) : (
                       customThreat ? <CustomCharacter piece={customThreat} x={zx} ground={GROUND} t={t} phase={i * 1.3} depth={1} dir={i % 2 ? 1 : -1} night={night} /> : <ThreatFigure kind={threat} x={zx} ground={GROUND} t={t} phase={i * 1.3} depth={1} dir={i % 2 ? 1 : -1} />
                     )}
@@ -232,7 +252,7 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
           .map((z, i) => (
             <g key={`zb${i}`} transform={`translate(${z.zx} ${GROUND}) scale(${z.depth}) translate(${-z.zx} ${-GROUND - 40})`}>
               {threat === "zumbi" && !customThreat ? (
-                <Figure b={zombieBody(t, z.phase, z.attacking, z.zx, -1)} dir={-1} color={ZINK} headFill="#9fc495" face="zumbi" t={t} opacity={0.9} />
+                <Zed b={zombieBody(t, z.phase, z.attacking, z.zx, -1)} dir={-1} t={t} pal={cine?.pal} opacity={0.9} />
               ) : (
                 customThreat ? <CustomCharacter piece={customThreat} x={z.zx} ground={GROUND + 40} t={t} phase={z.phase} depth={1} dir={-1} night={night} /> : <ThreatFigure kind={threat} x={z.zx} ground={GROUND + 40} t={t} phase={z.phase} depth={1} dir={-1} />
               )}
@@ -253,10 +273,31 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
             const cs = 0.9 - Math.floor(i / 2) * 0.06;
             return pop > 0 && (
               <g key={`cl${i}`} transform={`translate(${placeX + dx} ${GROUND - 26 - (i % 3) * 14}) scale(${cs * pop}) translate(${-placeX} ${-GROUND})`}>
-                <Figure b={body} dir={dir} face={faceFor(s.action, s.mood)} look={heroLook(s.look)} t={t + i * 0.7} halo={((night && outdoor) || darkPlace) && !noir} />
+                {person(body, faceFor(s.action, s.mood), { look: s.look, wear: s.wear, t: t + i * 0.7, seed: i + 1, halo: ((night && outdoor) || darkPlace) && !noir })}
               </g>
             );
           })}
+        {still &&
+          Array.from({ length: Math.max(0, Math.min(8, s.crowd ?? 0)) }, (_, i) => {
+            const looks = ["mulher", "bone", "idoso", "homem", "menina", "chapeu"] as const;
+            const wearOf = ["laranja", "roxo", "cinza", "turquesa", "amarelo", "marrom", "verde", "azul"] as const;
+            const x = heroX + [-170, 180, -330, 350, -490, 520, -640, 670][i] + (i % 3) * 14;
+            const look = looks[(i + scene.index) % looks.length];
+            const d = x > heroX ? -1 : 1;
+            return (
+              <g key={`cr${i}`} transform={`translate(${x} ${GROUND - 34 - (i % 2) * 12}) scale(${0.84 - (i % 2) * 0.05}) translate(${-x} ${-GROUND})`}>
+                <FootShadow x={x} />
+                {person(heroBody("parado", t + i * 1.9, x, d), "neutro", { look, wear: { outfit: (["camisa", "moletom", "xadrez", "casaco"] as const)[i % 4], color: wearOf[(i + scene.index) % 8] }, dir: d, dim: 0.34, seed: i + 3 })}
+              </g>
+            );
+          })}
+        {still && s.partner && (
+          <g>
+            <FootShadow x={partnerX} />
+            {person(heroBody(s.partner.action ?? "parado", t + 0.8, partnerX, partnerDir), faceFor(s.partner.action ?? "parado", s.mood), { look: s.partner.look, wear: s.partner.wear, dir: partnerDir, seed: 5 })}
+          </g>
+        )}
+        {cine && !driving && !rot && !floatY && <FootShadow x={body.hip[0]} />}
         {companion && <CustomCharacter piece={companion} x={heroX > 700 ? heroX - 250 : heroX + 260} ground={GROUND} t={t} phase={0.7} depth={0.95} dir={1} night={night} />}
         <g transform={heroScale !== 1 || floatY ? `translate(${placeX} ${(GROUND + floatY).toFixed(1)}) rotate(${floatY ? (sin(t * 0.9) * 7).toFixed(2) : 0}) scale(${heroScale.toFixed(4)}) translate(${-placeX} ${-GROUND})` : undefined}>
         {!rot && !customAction && <ToolBack action={s.action} b={body} x={placeX} t={t} />}
@@ -265,10 +306,18 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
         {driving ? (
           <g>
             <Car x={900} color="#3f7fd9" wheelSpin={frame * 25} />
-            <circle cx={930} cy={GROUND - 245} r={HEAD_R} fill="#fff" stroke={INK} strokeWidth={7} />
-            <HeadAccessory hx={930} hy={GROUND - 245} dir={1} look={heroLook(s.look)} r={HEAD_R} />
-            <circle cx={942} cy={GROUND - 250} r={4.5} fill={INK} />
-            <circle cx={962} cy={GROUND - 250} r={4.5} fill={INK} />
+            {cine ? (
+              <g transform={`translate(930 ${GROUND - 245})`}>
+                <InkHead face={faceFor(s.action, s.mood)} look={heroLook(s.look)} t={t} pal={cine.pal} />
+              </g>
+            ) : (
+              <>
+                <circle cx={930} cy={GROUND - 245} r={HEAD_R} fill="#fff" stroke={INK} strokeWidth={7} />
+                <HeadAccessory hx={930} hy={GROUND - 245} dir={1} look={heroLook(s.look)} r={HEAD_R} />
+                <circle cx={942} cy={GROUND - 250} r={4.5} fill={INK} />
+                <circle cx={962} cy={GROUND - 250} r={4.5} fill={INK} />
+              </>
+            )}
           </g>
         ) : (
           <g
@@ -277,7 +326,7 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
             }
           >
             {has("mochila") && <Backpack b={body} dir={dir} />}
-            <Figure b={body} dir={dir} look2={lookBack ? -1 : undefined} face={customAction ? customAction.face : faceFor(s.action, s.mood)} look={heroLook(s.look)} t={t} halo={((night && outdoor) || darkPlace) && !noir} />
+            {person(body, customAction ? customAction.face : faceFor(s.action, s.mood), { look: s.look, wear: s.wear, look2: lookBack ? -1 : undefined, seed: scene.index, halo: ((night && outdoor) || darkPlace) && !noir })}
             {showBat && <Bat b={body} />}
             {showLight && <Flashlight b={body} dir={dir} night={night || s.setting === "abrigo"} />}
             {holding && <HandItem b={body} kind={holding} />}
@@ -304,16 +353,16 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
           .filter((z) => z.depth === 1)
           .map((z, i) => (
             threat === "zumbi" && !customThreat ? (
-              <Figure key={`zf${i}`} b={zombieBody(t, z.phase, z.attacking, z.zx, -1)} dir={-1} color={ZINK} headFill="#9fc495" face="zumbi" t={t} />
+              <Zed key={`zf${i}`} b={zombieBody(t, z.phase, z.attacking, z.zx, -1)} dir={-1} t={t} pal={cine?.pal} />
             ) : (
               customThreat ? <CustomCharacter key={`zf${i}`} piece={customThreat} x={z.zx} ground={GROUND} t={t} phase={z.phase} depth={1} dir={-1} night={night} /> : <ThreatFigure key={`zf${i}`} kind={threat} x={z.zx} ground={GROUND} t={t} phase={z.phase} depth={1} dir={-1} />
             )
           ))}
         {/* efeitos */}
-        {pow > 0 && <Burst x={heroX + 220} y={GROUND - (s.action === "chutar" ? 190 : 330)} text="POW!" k={pow} />}
-        {s.action === "assustado" && <Burst x={body.head[0] - 120} y={body.head[1] - 40} text="!" k={interpolate(frame, [4, 12], [0, 0.7], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })} color={noir ? "#f1eee6" : "#ff6b6b"} />}
+        {pow > 0 && !cine && <Burst x={heroX + 220} y={GROUND - (s.action === "chutar" ? 190 : 330)} text="POW!" k={pow} />}
+        {s.action === "assustado" && !cine && <Burst x={body.head[0] - 120} y={body.head[1] - 40} text="!" k={interpolate(frame, [4, 12], [0, 0.7], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })} color={noir ? "#f1eee6" : "#ff6b6b"} />}
         {s.action === "barricar" && <Burst x={heroX + 120} y={GROUND - 420} text="TOC!" k={interpolate((t % 0.5) / 0.5, [0.55, 0.65, 0.95], [0, 0.6, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })} color="#fff3b0" />}
-        {s.action === "pensar" && (
+        {s.action === "pensar" && !cine && (
           <g>
             <circle cx={body.head[0] + 70} cy={body.head[1] - 70} r={12} fill="#fff" stroke={INK} strokeWidth={4} />
             <circle cx={body.head[0] + 100} cy={body.head[1] - 120} r={44} fill="#fff" stroke={INK} strokeWidth={5} />
@@ -344,12 +393,12 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
       </g>
       {place && (
         <g filter={back}>
-          <PlaceFront b={place} f={frame} scroll={scroll} weather={!(noir && (place.weather === "chuva" || place.weather === "tempestade"))} />
+          <PlaceFront b={place} f={frame} scroll={scroll} weather={!((noir || cine) && (place.weather === "chuva" || place.weather === "tempestade"))} />
         </g>
       )}
-      {k > 0 && air && !noir && <Ambient setting={air} outdoor={outdoor} night={night} f={frame} amount={k} layer="front" />}
-      {noir ? outdoor && (place?.weather === "chuva" || place?.weather === "tempestade" || s.time === "noite" || s.mood === "triste" || s.mood === "tenso") && <NoirRain f={frame} tall={vertical} /> : s.mood === "triste" && (!place || (outdoor && !place.weather)) && <Rain f={frame} />}
-      {!noir && (s.mood === "triunfo" || s.action === "comemorar") && <Confetti f={frame} />}
+      {k > 0 && air && !noir && !cine && <Ambient setting={air} outdoor={outdoor} night={night} f={frame} amount={k} layer="front" />}
+      {cine ? outdoor && (place?.weather === "chuva" || place?.weather === "tempestade" || s.mood === "triste") && <NoirRain f={frame} tall={vertical} /> : noir ? outdoor && (place?.weather === "chuva" || place?.weather === "tempestade" || s.time === "noite" || s.mood === "triste" || s.mood === "tenso") && <NoirRain f={frame} tall={vertical} /> : s.mood === "triste" && (!place || (outdoor && !place.weather)) && <Rain f={frame} />}
+      {!noir && !(cine && cine.pal.id !== "torto") && (s.mood === "triunfo" || s.action === "comemorar") && <Confetti f={frame} />}
       {/* vinheta */}
       <defs>
         <radialGradient id="vig" cx="0.5" cy="0.5" r="0.75">
@@ -357,7 +406,7 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
           <stop offset="1" stopColor={noir ? "rgba(0,0,0,0)" : s.mood === "panico" ? `rgba(140,0,0,${0.45 + sin(frame / 4) * 0.12})` : s.mood === "tenso" ? "rgba(0,0,0,0.5)" : "rgba(0,0,0,0.28)"} />
         </radialGradient>
       </defs>
-      <rect x={-W} y={-1400} width={W * 3} height={H + 2000} fill="url(#vig)" />
+      {cine ? <CineVignette pal={cine.pal} x={heroX} strong={s.mood === "panico" || s.mood === "tenso"} /> : <rect x={-W} y={-1400} width={W * 3} height={H + 2000} fill="url(#vig)" />}
       {noir && <NoirVignette x={rot ? heroX : body.hip[0]} panic={s.mood === "panico" || s.mood === "tenso"} />}
     </svg>
   );

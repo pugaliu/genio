@@ -24,8 +24,10 @@ import {
   type Scene,
   type ScenesFile,
 } from "../../remotion/types";
+import { INSERT_KINDS, OUTFITS, WEAR_COLORS } from "../../remotion/stick/cine/look";
 import { PLACE_IDS, WEATHERS } from "../../remotion/stick/places/catalog";
 import { placeLines, placePatch } from "../../lib/backdrops";
+import { cineCraftLines, cineOf, saveCine } from "../../lib/cineLook";
 import { docLookOf, saveDocLook } from "../../lib/docLook";
 import type { EditStyle } from "../../lib/templateSchema";
 import { applyRate, clampPace, paceProfile } from "../../remotion/pace";
@@ -49,6 +51,9 @@ const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const actor = z.object({ head: z.enum(CAST_HEADS).catch("bola"), color: hexColor.catch("#ff8a5c"), action: z.enum(STICK_ACTIONS).optional().catch(undefined) });
 
 const soundId = z.string().trim().max(60);
+
+const routeSpot = z.object({ name: z.string().trim().min(1).max(40), lat: z.number().min(-85).max(85), lon: z.number().min(-180).max(180) });
+const wear = z.object({ outfit: z.enum(OUTFITS), color: z.enum(WEAR_COLORS) });
 
 const SceneOutSchema = z.object({
   narration: z.string().trim().min(3).max(1200),
@@ -80,6 +85,7 @@ const SceneOutSchema = z.object({
       .optional()
       .catch(undefined),
     layers: z.array(z.object({ name: z.string().trim().min(1).max(60), depth: opt(30) })).min(2).max(6).optional().catch(undefined),
+    route: z.object({ from: routeSpot, to: routeSpot }).optional().catch(undefined), // section: corte do terreno real entre dois lugares
     stick: z
       .object({
         setting: z.enum(PLACE_IDS), // lugar do catálogo (vira place + cenário simples na montagem)
@@ -99,6 +105,15 @@ const SceneOutSchema = z.object({
         clock: z.string().trim().regex(/^\d{2}:\d{2}$/).optional(),
         odd: z.array(z.enum(STICK_ODDS)).max(4).optional().catch(undefined),
         shot: z.enum(SHOTS).optional().catch(undefined),
+        // direção de cinema (lib/cineLook.ts); valor errado some, não derruba
+        who: opt(30).catch(undefined),
+        wear: wear.optional().catch(undefined),
+        partner: z.object({ who: opt(30), look: z.enum(STICK_LOOKS), wear: wear.optional().catch(undefined), action: z.enum(STICK_ACTIONS).optional().catch(undefined) }).optional().catch(undefined),
+        crowd: z.number().int().min(0).max(8).optional().catch(undefined),
+        insert: z
+          .object({ kind: z.enum(INSERT_KINDS), title: opt(60), lines: z.array(z.string().trim().max(60)).max(6).optional(), word: opt(40) })
+          .optional()
+          .catch(undefined),
         hero: actor.optional().catch(undefined),
         others: z.array(actor).max(6).optional().catch(undefined),
         // desenhos prontos pelo nome (lib/stickIcons.ts); cor inválida não derruba o roteiro
@@ -246,11 +261,12 @@ export function styleGuidance(style: string, ctx?: StepContext): string {
   if (isStoryStyle(style)) {
     const in3d = style === "mundo3d";
     const universal = isUniversalStory(style);
+    const cine = cineOf(style, ctx?.template.editStyle ?? { cine: "auto", preset: "" });
     return [
       in3d
         ? "Estilo visual: ANIMAÇÃO 3D de brinquedo, montada em código (personagens de corpo arredondado com cabeça de objeto, cenários simples, luz e sombra). TODAS as cenas são type \"stick\" e têm o campo stick:"
         : universal
-          ? "Estilo visual: STICKERMAN NOIR, animação 2D desenhada em código em preto e branco com UM vermelho. De 75% a 90% das cenas são type \"stick\" (com o campo stick). As outras são cartelas, quando a informação pede: text_card (frase-chave → heading), list (2 a 5 itens → heading + items), stat (número → statValue + statLabel), quote (citação real → quoteText + quoteAuthor) e map (lugar real → place, heading, lat, lon). Nunca duas cartelas seguidas, nunca stock_image. Campo stick:"
+          ? "Estilo visual: STICKERMAN NOIR, animação 2D desenhada em código, escura, com luz âmbar e UM vermelho. De 75% a 90% das cenas são type \"stick\" (com o campo stick). As outras são cartelas, quando a informação pede: text_card (frase-chave → heading), list (2 a 5 itens → heading + items), stat (número → statValue + statLabel), quote (citação real → quoteText + quoteAuthor) e map (lugar real → place, heading, lat, lon). Nunca duas cartelas seguidas, nunca stock_image. Campo stick:"
           : "Estilo visual: ANIMAÇÃO DE PALITINHO desenhada em código. TODAS as cenas são type \"stick\" e têm o campo stick:",
       ...(in3d
         ? [
@@ -280,6 +296,12 @@ export function styleGuidance(style: string, ctx?: StepContext): string {
       "- searchTerms: use ['stick figure'] (não há fotos neste estilo).",
       `- threat: o que aparece no lugar dos zumbis (${STICK_THREATS.join(", ")}); a quantidade vem de 'zombies'. Em suspense rural prefira vulto, fantasma, lobo ou corvo.`,
       `- look: SEMPRE preencha com a aparência de quem AGE na cena (${STICK_LOOKS.join(", ")}). Se a frase fala da vizinha, quem aparece é ela, não o protagonista. Cada personagem mantém o mesmo look na história toda, e personagens importantes têm looks diferentes.`,
+      ...(cine
+        ? [
+            `- shot: OPCIONAL, plano em que a cena abre (geral, medio, close). wear: outfit = ${OUTFITS.join(", ")}; color = ${WEAR_COLORS.join(", ")}.`,
+            `- who, partner, crowd e insert { kind (${INSERT_KINDS.join(", ")}), title, lines, word }: ver "Direção de cinema".`,
+          ]
+        : []),
       "- label: etiqueta curta opcional antes do relógio (ex.: '1987', 'DIA 2', 'A LENDA').",
       ...(universal ? ["- narrator e flashback: não use neste estilo. clock e label: só quando a data ou a hora importam."] : [
       "- narrator: true = cena do NARRADOR (o Espantalho no milharal falando com o público; não mostra a ação). flashback: true = cena de lembrança contada pelo narrador (sépia, filme antigo).",
@@ -336,6 +358,8 @@ export async function script(ctx: StepContext) {
 
   // a cara do canal fica guardada no vídeo: mexer no molde depois não muda o que já foi feito
   if (ctx.style === "documentario") saveDocLook(ctx.dir, docLookOf(t));
+  const cine = cineOf(ctx.style, t.editStyle);
+  saveCine(ctx.dir, cine);
 
   const parts: BlockOut[] = [];
   for (let b = 0; b < blocks.length; b++) {
@@ -395,7 +419,7 @@ export async function script(ctx: StepContext) {
       ...(short ? shortCraftLines(fiction, seconds) : longCraftLines(fiction)),
       ...(ctx.style === "documentario" ? documentaryCraftLines(short) : []),
       ...(story ? animationCraftLines() : []),
-      ...(universal ? noirCraftLines() : []),
+      ...(cine ? cineCraftLines(cine) : universal ? noirCraftLines() : []),
       ...(story && isWeird(t) ? weirdWorldLines() : []),
       ...editStyleLines(t.editStyle, fiction),
       chapters.includes(n - 1) ? "- O último capítulo fecha o vídeo com uma conclusão forte (sem 'é isso, pessoal')." : "",
@@ -426,7 +450,7 @@ export async function script(ctx: StepContext) {
         ? []
         : [
             "- type: stock_image (foto que ilustra), text_card (frase/título curto na tela → heading), quote (citação real → quoteText + quoteAuthor),",
-            ctx.style === "documentario" ? "  compare (dois tamanhos → compare) e section (corte em camadas → layers)," : "  (compare, section e punch não existem neste estilo: não use),",
+            ctx.style === "documentario" ? "  compare (dois tamanhos → compare) e section (corte em camadas → layers; ou o terreno real entre dois lugares → route)," : "  (compare, section, route e punch não existem neste estilo: não use),",
             "  list (2 a 5 itens curtos → heading + items), stat (número em destaque → statValue + statLabel), map (lugar → place + heading; e lat/lon quando souber).",
             "- searchTerms: SEMPRE 2 ou 3 buscas curtas em INGLÊS (2 a 4 palavras, coisas concretas e fotografáveis) para achar uma imagem de fundo",
             "  em bancos de imagens livres (Wikimedia Commons/Openverse). Ex.: 'medieval castle ruins', 'honey bee flower'. Evite termos abstratos.",

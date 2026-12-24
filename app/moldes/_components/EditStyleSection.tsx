@@ -16,6 +16,7 @@ import {
   type TemplateInput,
 } from "@/lib/templateSchema";
 import { SOUND_MOODS } from "@/lib/soundCatalog";
+import { autoCine, CINE, CINE_IDS } from "@/remotion/stick/cine/look";
 import { DOC_FONTS, DOC_LINES, DOC_PALETTES, type DocLook } from "@/remotion/doc/look";
 import { Field, input, Section } from "./ui";
 
@@ -219,6 +220,7 @@ export function EditStyleSection({
   const currentLearned = t.visualStyle === "aprendido" ? learned.find((x) => x.id === t.learnedStyleId) : undefined;
 
   const setE = (patch: Partial<EditStyle>) => setT((p) => ({ ...p, editStyle: { ...p.editStyle, ...patch } }));
+  const auto = autoCine(t.visualStyle, e.preset);
   const pick = (id: string) => {
     const p = EDIT_PRESETS.find((x) => x.id === id)!;
     setT((prev) => ({
@@ -253,6 +255,24 @@ export function EditStyleSection({
         para você aprovar.
       </p>
 
+      {(t.visualStyle === "noir" || t.visualStyle === "palitinho") && (
+        <div className="mt-5">
+          <Field
+            label="Direção de cinema"
+            hint="Como a animação é filmada: personagens de tinta com roupa, luz de lâmpada, closes no rosto e objetos em tela cheia, com cortes dentro da cena. Vale para os próximos roteiros; vídeos já feitos não mudam."
+          >
+            <select className={input} value={e.cine ?? "auto"} onChange={(ev) => setE({ cine: ev.target.value as EditStyle["cine"] })}>
+              <option value="auto">Automática{` (agora: ${auto ? CINE[auto].label : "desenho clássico"})`}</option>
+              {CINE_IDS.map((id) => (
+                <option key={id} value={id}>
+                  {{ noir: "Noir: noite, luz âmbar e um vermelho só", torto: "Mundo torto: cor viva, violeta e turquesa", lampiao: "Lampião: suspense na roça" }[id]}
+                </option>
+              ))}
+              <option value="classico">Desenho clássico (como era antes)</option>
+            </select>
+          </Field>
+        </div>
+      )}
       {t.visualStyle === "documentario" && <DocLookPicker look={e.docLook ?? null} onChange={(docLook) => setE({ docLook })} />}
 
       <div className="mt-5 grid gap-4 sm:grid-cols-2">

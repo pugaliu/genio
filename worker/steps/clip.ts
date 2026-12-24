@@ -2,6 +2,7 @@
 // (começa com gancho, tem começo/meio/fim) e o Gênio copia o roteiro, o áudio e as imagens dessas cenas.
 // As etapas seguintes reaproveitam tudo: o roteiro já existe, a voz já existe (só refaz os tempos), as imagens também.
 import { copyBackdrops } from "../../lib/backdrops";
+import { CINE_FILE } from "../../lib/cineLook";
 import { DOC_LOOK_FILE } from "../../lib/docLook";
 import fs from "node:fs";
 import { readReview, reviewFile, type ImageReviewFile } from "../../lib/imageReview";
@@ -108,7 +109,7 @@ export async function prepareClip(ctx: StepContext) {
   };
   writeJson(path.join(ctx.dir, "scenes.json"), out);
   // efeitos sonoros (Fase 25): os sons criados para o vídeo de origem vêm junto (sem nova chamada ao Claude)
-  if (exists(path.join(srcDir, DOC_LOOK_FILE))) fs.copyFileSync(path.join(srcDir, DOC_LOOK_FILE), path.join(ctx.dir, DOC_LOOK_FILE)); // o Short tem a cara do vídeo
+  for (const f of [DOC_LOOK_FILE, CINE_FILE]) if (exists(path.join(srcDir, f))) fs.copyFileSync(path.join(srcDir, f), path.join(ctx.dir, f)); // o Short tem a cara do vídeo
   if (exists(path.join(srcDir, "sounds.json"))) fs.copyFileSync(path.join(srcDir, "sounds.json"), path.join(ctx.dir, "sounds.json"));
   copyBackdrops(srcDir, ctx.dir, new Map(picked.map((s, i) => [s.id, scenes[i].id])));
   writeJson(path.join(ctx.dir, "visuals.json"), visuals);

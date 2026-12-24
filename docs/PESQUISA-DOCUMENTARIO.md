@@ -14,6 +14,7 @@ Vídeo indicado pelo dono: https://www.youtube.com/watch?v=1dYjXP16_4w (canal BM
 | Globo 3D iluminado que viaja até o país | cena `map` com lat/lon |
 | Comparar tamanhos lado a lado com medida | cena `compare` |
 | Corte do terreno em camadas com régua | cena `section` |
+| Países com relevo de verdade | sombra do relevo no globo e corte do terreno entre dois lugares (`section` com `route`), com altitude real |
 | Número gigante com explicação pequena | cena `stat` |
 | Uma cor de fundo, um destaque, letra e uma linha próprias em toda cena | identidade por canal: 10 cores, 6 letras, 6 linhas |
 | Dois fatos que não combinam; cada resposta abre outra dúvida; cena real com data; fatos com fonte | regras de pesquisa e roteiro |
@@ -21,9 +22,10 @@ Vídeo indicado pelo dono: https://www.youtube.com/watch?v=1dYjXP16_4w (canal BM
 
 ## O que ficou de fora
 
-- **Relevo com dados reais de altitude:** exige baixar um arquivo público de elevação (NOAA/NASA). Os países hoje são lisos.
 - **Fotos por IA no Google Flow:** é manual, no site. O Gênio segue com fotos livres.
 - **Fish Audio:** pago para monetizar. O Gênio tem as vozes do Estúdio.
 - **As cores e a linha do autor** (vinho com amarelo, traço-ponto): copiar a cara de outro canal é o risco que ele mesmo aponta.
 
 Fronteiras: Natural Earth, domínio público.
+
+Relevo: [NOAA ETOPO 2022](https://www.ncei.noaa.gov/products/etopo-global-relief-model), 60 segundos de arco (~1,8 km por ponto). O original (466 MB) fica em `data/relief/`, fora do git; o projeto leva a sombra pronta (`public/relief/`, 16 MB) e a altitude reduzida (`assets/relief/elev.png`, 22 MB). Sem o original, o corte usa a reduzida. Recriar: `npx tsx scripts/build-relief.ts`. Limite: picos isolados saem mais baixos que o número oficial, porque cada ponto cobre ~1,8 km.

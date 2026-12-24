@@ -1,6 +1,6 @@
 // Globo do documentário: a Terra iluminada de um lado e na sombra do outro; a câmera voa até o país, que se levanta do chão na
 // cor do canal. Fronteiras: Natural Earth (domínio público), pelo pacote world-atlas. Desenhado em SVG com d3-geo: em qualquer
-// zoom as linhas continuam nítidas, e longe usa o traçado simples (rápido).
+// zoom as linhas continuam nítidas, e longe usa o traçado simples (rápido). As montanhas vêm de relief.tsx, entre as camadas.
 import React, { useMemo } from "react";
 import { AbsoluteFill, interpolate } from "remotion";
 import { geoCentroid, geoContains, geoDistance, geoGraticule10, geoInterpolate, geoOrthographic, geoPath, type GeoPermissibleObjects } from "d3-geo";
@@ -14,6 +14,7 @@ import { clamp, EASE, ramp } from "../ease";
 import type { RenderScene } from "../types";
 import type { DocTheme } from "./look";
 import { Punch, SignLine } from "./parts";
+import { Relief } from "./relief";
 
 type Geo = GeoPermissibleObjects & { properties?: { name?: string } };
 const load = (t: unknown) => {
@@ -60,7 +61,7 @@ export const GlobeScene: React.FC<{ scene: RenderScene; th: DocTheme }> = ({ sce
     // quanto da Terra cabe na largura da tela no fim da viagem: o país com folga, sem ficar grande nem pequeno demais
     const span = Math.min(58, Math.max(vertical ? 13 : 20, (home?.radius ?? 8) * 2.7));
     const close = NEAR.filter((c, i) => i !== home?.index && geoDistance(geoCentroid(c), [lon, lat]) * DEG < span * 1.4 + 30);
-    return { home, close, end: (Math.min(W, H * 1.35) / span) * DEG };
+    return { home, close, span, end: (Math.min(W, H * 1.35) / span) * DEG };
   }, [lat, lon, W, H, vertical]);
 
   const origin: [number, number] = from ? [from.lon, from.lat] : [lon - 58, lat * 0.35 + 6];
@@ -79,6 +80,7 @@ export const GlobeScene: React.FC<{ scene: RenderScene; th: DocTheme }> = ({ sce
 
   const proj = geoOrthographic().rotate([-here[0] - drift * 1.4, -here[1]]).scale(R).translate([cx, cy]).clipAngle(90).clipExtent([[-60, -60], [W + 60, H + 60]]).precision(0.5);
   const path = geoPath(proj);
+  const view = { lon: here[0] + drift * 1.4, lat: here[1], R, cx, cy };
   const zoomed = R > R0 * 1.9;
   const land = (zoomed ? at.close : FAR).map((c) => path(c) ?? "").join("");
   const home = at.home ? (path(at.home.whole) ?? "") : "";
@@ -123,6 +125,9 @@ export const GlobeScene: React.FC<{ scene: RenderScene; th: DocTheme }> = ({ sce
         <circle cx={cx} cy={cy} r={R} fill="url(#gsea)" />
         <path d={path(geoGraticule10()) ?? ""} fill="none" stroke={th.edge} strokeOpacity={0.2} strokeWidth={1.2} />
         <path d={land} fill={th.land} stroke={th.edge} strokeWidth={1.4} strokeLinejoin="round" />
+      </svg>
+      <Relief view={{ ...view, W, H }} area={{ lon, lat, deg: at.span * 0.95 }} strength={0.85} />
+      <svg width={W} height={H} style={{ position: "absolute", inset: 0 }}>
         <circle cx={cx} cy={cy} r={R} fill="url(#gshade)" opacity={sun} />
         <rect width={W} height={H} fill="url(#gside)" opacity={1 - sun} />
         {/* o país: um bloco que sobe do mapa */}
@@ -133,6 +138,9 @@ export const GlobeScene: React.FC<{ scene: RenderScene; th: DocTheme }> = ({ sce
             <path d={home} fill={th.hot} fillOpacity={0.25 + 0.75 * ramp(frame, trip * 0.5, trip)} stroke={th.accent} strokeWidth={3} transform={`translate(${-depth * 0.25} ${-depth * 0.8})`} />
           </g>
         )}
+      </svg>
+      {home && lift > 0 && <Relief view={{ ...view, W, H }} area={{ lon, lat, deg: at.span * 0.95 }} strength={0.8 * ramp(frame, trip * 0.5, trip)} home={{ d: home, dx: -depth * 0.25, dy: -depth * 0.8 }} />}
+      <svg width={W} height={H} style={{ position: "absolute", inset: 0 }}>
         {arc && <path d={arc} fill="none" stroke="#fff" strokeWidth={6} strokeLinecap="round" strokeDasharray="2 18" opacity={0.92} />}
         <g transform={`translate(${pin[0]} ${pin[1] - depth * 0.8})`}>
           {frame > trip && [0, 0.5].map((o) => { const k = ((frame - trip) / 48 + o) % 1; return <circle key={o} r={12 + k * 84} fill="none" stroke="#fff" strokeWidth={4 * (1 - k)} opacity={0.8 * (1 - k)} />; })}

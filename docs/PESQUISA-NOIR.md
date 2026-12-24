@@ -22,3 +22,22 @@ palito e trabalhos noir soltos). O molde junta o que as referências têm em com
 - [Pixune: arte monocromática em jogos e animação](https://pixune.com/blog/monochrome-art-style)
 - [PremiumBeat: iluminação de film noir](https://www.premiumbeat.com/blog/lighting-for-film-noir/)
 - [FilmLocal: técnicas de luz noir](https://filmlocal.com/filmmaking/film-noir-lighting-techniques/)
+
+## Canal de referência do dono: linguagem visual (24/12/2026)
+
+Cinco vídeos de @SobreviventePalito, 45 a 60 s de cada, vistos em sequência de quadros e medidos com a skill `reverse-engineer-video`:
+[1](https://youtu.be/HUlCC02_mNI), [2](https://youtu.be/TuC8rgoKB-0), [3](https://youtu.be/cgRThnR1FHc), [4](https://youtu.be/U0iV_yJL89A), [5](https://youtu.be/4tY1YXvoK9w).
+Os trechos foram usados só para análise e apagados. Resultado: **direção de cinema** (`remotion/stick/cine/`, `lib/cineLook.ts`).
+
+| O que o canal faz | No Gênio |
+|---|---|
+| Fundo ameixa/azul bem escuro, luz âmbar de lâmpada | paletas `noir`, `torto` e `lampiao` (`look.ts`), cenário com correção de cor |
+| Cabeça preta redonda, olhos claros que piscam, contorno de luz | `ink.tsx`, com 9 roupas e 12 cores |
+| Aberto → médio → rosto sobre fundo desfocado → objeto na tela inteira | `shots.ts` corta a cena sozinho |
+| O detalhe conta a história: celular, caderno sendo escrito, crachá, placa, relógio, rota | `stick.insert`, 9 tipos, na palavra dita |
+| Corte seco e empurrão lento e constante da câmera | sem emenda em íris; câmera +5,5% por plano |
+| "DIA N" e a hora discretos, que somem depois de 3 a 4 s | `CineHud` (no Mundo Torto o contador fica) |
+| Figurantes escuros ao fundo, outra pessoa de frente | `crowd` e `partner` |
+
+**Não entrou:** nada de apocalipse zumbi, personagens, cenas, textos ou roteiros do canal. O vermelho único, a chuva e o clima de investigação já eram do molde.
+Cada molde tem cara própria: Noir (âmbar e vermelho), Mundo Torto (roxo, turquesa e cores vivas), Espantalho (luz de lampião).
