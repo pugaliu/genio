@@ -350,7 +350,7 @@ export async function renderKit(dir: string, spec: ChannelKitSpec, log: (m: stri
   fs.mkdirSync(dir, { recursive: true });
   const server = await serveDir(dir);
   try {
-    const photo = fs.existsSync(path.join(dir, KIT_FILES.photo)) ? `${server.url}/${KIT_FILES.photo}?v=${stamp(path.join(dir, KIT_FILES.photo))}` : null;
+    const photo = fs.existsSync(/*turbopackIgnore: true*/ path.join(/*turbopackIgnore: true*/ dir, KIT_FILES.photo)) ? `${server.url}/${KIT_FILES.photo}?v=${stamp(path.join(/*turbopackIgnore: true*/ dir, KIT_FILES.photo))}` : null;
     const inputProps: KitRenderProps = { spec, imageUrl: photo };
     const jobs: { id: string; file: string; format: "jpeg" | "png"; maxBytes: number }[] = [
       { id: "ChannelBanner", file: KIT_FILES.banner, format: "jpeg", maxBytes: BANNER.maxBytes },
@@ -359,7 +359,7 @@ export async function renderKit(dir: string, spec: ChannelKitSpec, log: (m: stri
     ];
     for (const j of jobs) {
       const composition = await selectComposition({ serveUrl, id: j.id, inputProps, logLevel: "error" });
-      const out = path.join(dir, j.file);
+      const out = path.join(/*turbopackIgnore: true*/ dir, j.file);
       const tmp = out.replace(/(\.\w+)$/, `.tmp$1`);
       for (const quality of [92, 85, 75]) {
         await renderStill({

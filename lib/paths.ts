@@ -1,7 +1,8 @@
 import path from "node:path";
 
 // Tudo que é gerado em tempo de execução fica em data/ (fora do git).
-export const ROOT_DIR = process.cwd();
+// turbopackIgnore: sem isto o build segue estes caminhos e lê data/ inteira (vídeos de gigabytes) até faltar memória.
+export const ROOT_DIR = path.resolve(/*turbopackIgnore: true*/ process.cwd());
 export const DATA_DIR = path.join(ROOT_DIR, "data");
 export const DB_PATH = path.join(DATA_DIR, "genio.db");
 export const JOBS_DIR = path.join(DATA_DIR, "jobs");

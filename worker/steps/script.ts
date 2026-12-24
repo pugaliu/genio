@@ -8,6 +8,8 @@ import { runClaude } from "../../lib/claude";
 import { updateJob } from "../../lib/jobs";
 import { learnedInfoForJob } from "../../lib/learnedStyles";
 import {
+  DRAWING_PLACES,
+  DRAWING_SIZES,
   STICK_ACTIONS,
   STICK_MOODS,
   STICK_PROPS,
@@ -67,6 +69,18 @@ const SceneOutSchema = z.object({
         narrator: z.boolean().optional(),
         flashback: z.boolean().optional(),
         clock: z.string().trim().regex(/^\d{2}:\d{2}$/).optional(),
+        // desenhos prontos pelo nome (lib/stickIcons.ts); cor inválida não derruba o roteiro
+        items: z
+          .array(
+            z.object({
+              name: z.string().trim().min(2).max(40),
+              place: z.enum(DRAWING_PLACES),
+              color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional().catch(undefined),
+              size: z.enum(DRAWING_SIZES).optional(),
+            }),
+          )
+          .max(3)
+          .optional(),
         // biblioteca do palitinho (Fase 24): peças extras pelo id (as prontas acima são o plano B)
         extra: z
           .object({
@@ -217,6 +231,11 @@ export function styleGuidance(style: string, ctx?: StepContext): string {
       "- label: etiqueta curta opcional antes do relógio (ex.: '1987', 'DIA 2', 'A LENDA').",
       "- narrator: true = cena do NARRADOR (o Espantalho no milharal falando com o público; não mostra a ação). flashback: true = cena de lembrança contada pelo narrador (sépia, filme antigo).",
       "  Use narrator/flashback SOMENTE se as regras do molde pedirem um narrador; nesse caso, toda cena da história é flashback e o narrador aparece na abertura, nas viradas e no fim.",
+      "- Prefira a ação que MOSTRA o que a narração diz (cavar, rastelar, chorar, telefonar, empurrar…); a ferramenta de cada ação já aparece sozinha (pá, rastelo, telefone, violino). Evite repetir 'parado' e 'falar' em cenas seguidas.",
+      "- items: até 3 DESENHOS PRONTOS por cena, de uma biblioteca com milhares de objetos, bichos e construções. Use em ~2 de cada 3 cenas, com o que a narração cita.",
+      "  Cada um: name = substantivo concreto EM INGLÊS, 1 ou 2 palavras (ex.: 'tractor', 'oil lantern', 'cow', 'tombstone'; nunca ideias abstratas nem marcas);",
+      `  place = ${DRAWING_PLACES.join(", ")} (na mão, no chão ao lado, ao fundo, no céu); color = #rrggbb natural do objeto, clara o bastante para aparecer (à noite, evite cores escuras); size = ${DRAWING_SIZES.join(", ")}.`,
+      "  Tente items ANTES de pedir uma peça nova: newPieces só para o que não é um objeto/bicho comum.",
       ...libraryPromptLines(),
     ].join("\n");
   if (style === "colagem" || style === "popup")

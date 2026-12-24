@@ -2,6 +2,7 @@
 // e pela prévia de 20 s de um estilo aprendido (lib/learnedStyles.ts). Duas imagens livres (Wikimedia/Openverse,
 // pelo buscador do próprio Gênio) ficam em cache em data/cache/style-preview-src/.
 import fs from "node:fs";
+import { drawingsFor, findDrawing } from "./stickIcons";
 import path from "node:path";
 import { download, searchImages } from "./images";
 import { DATA_DIR } from "./paths";
@@ -91,17 +92,21 @@ export function demoProps(name: string, base: string, frames = 66): VideoProps {
       name === "espantalho"
         ? [
             [{ setting: "milharal", action: "parado", time: "noite", zombies: 0, props: [], mood: "tenso", narrator: true }, "Eu vi tudo daqui do milharal."],
-            [{ setting: "fazenda", action: "andar", time: "entardecer", zombies: 1, threat: "vulto", look: "chapeu", props: ["lanterna"], mood: "tenso", flashback: true, label: "1987", clock: "18:40" }, "O velho Tonico voltava pra casa…"],
+            [{ setting: "fazenda", action: "andar", time: "entardecer", zombies: 1, threat: "vulto", look: "chapeu", props: [], items: [{ name: "oil lantern", place: "mao", color: "#ffd23f" }, { name: "tractor", place: "chao", color: "#d9493f", size: "g" }], mood: "tenso", flashback: true, label: "1987", clock: "18:40" }, "O velho Tonico voltava pra casa…"],
             [{ setting: "celeiro", action: "esconder", time: "noite", zombies: 1, threat: "fantasma", look: "menina", props: [], mood: "panico", flashback: true, clock: "23:10" }, "…e a menina se escondeu no celeiro."],
             [{ setting: "milharal", action: "parado", time: "noite", zombies: 0, props: [], mood: "tenso", narrator: true }, "Mas ninguém acreditou em mim."],
           ]
         : [
             [{ setting: "rua", action: "assustado", time: "manha", zombies: 3, props: ["mochila"], mood: "panico", say: "Ah, não!", clock: "07:15" }, "A rua estava cheia deles."],
             [{ setting: "cidade", action: "fugir", time: "tarde", zombies: 3, props: ["mochila", "taco"], mood: "panico", clock: "14:20" }, "Ele correu como nunca."],
-            [{ setting: "rua", action: "lutar", time: "entardecer", zombies: 2, props: ["taco"], mood: "tenso", clock: "18:10" }, "E teve que lutar."],
+            [{ setting: "fazenda", action: "cavar", time: "entardecer", zombies: 0, props: [], items: [{ name: "treasure chest", place: "chao", color: "#c98a4b" }, { name: "cow", place: "fundo", color: "#f2ede4" }], mood: "tenso", clock: "18:10" }, "Cavou um esconderijo na fazenda."],
             [{ setting: "telhado", action: "comemorar", time: "noite", zombies: 0, props: ["lanterna"], mood: "triunfo", say: "Sobrevivi!", clock: "23:59" }, "Sobreviveu ao primeiro dia."],
           ];
-    return finish("palitinho", st.map(([stick, n], i) => scene(i, frames, { type: "stick", searchTerms: [], stick }, n, null, base)), frames);
+    const full = st.map(([stick, n]): [StickScene, string] => {
+      const map = Object.fromEntries((stick.items ?? []).map((it) => [it.name, findDrawing(it.name)]));
+      return [{ ...stick, drawings: drawingsFor(stick.items, map) }, n];
+    });
+    return finish("palitinho", full.map(([stick, n], i) => scene(i, frames, { type: "stick", searchTerms: [], stick }, n, null, base)), frames, { edit: { transition: "fade", zoom: "suave", dynamics: 2 } });
   }
   const scenes = [
     scene(0, frames, { type: "stock_image", searchTerms: [], heading: "O segredo das cores" }, "Por séculos, pintores guardaram um segredo.", "img1", base),

@@ -29,7 +29,7 @@ export async function GET(req: Request, { params }: Ctx) {
     file = fs.existsSync(f) ? f : null;
   }
   if (!file) return new Response("Arquivo não encontrado.", { status: 404 });
-  const data = fs.readFileSync(file);
+  const data = fs.readFileSync(/*turbopackIgnore: true*/ file);
   return new Response(new Uint8Array(data), {
     headers: { "Content-Type": file.endsWith(".mp4") ? "video/mp4" : "image/jpeg", "Cache-Control": "no-store", "Content-Length": String(data.length) },
   });

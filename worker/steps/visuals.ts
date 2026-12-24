@@ -6,6 +6,7 @@ import { download, isGoodShape, normalizeImage, relevance, searchImages, type Im
 import { ClaudeLimitError, getClaudePause } from "../../lib/claude";
 import { markReviewPending, reviewImages, reviewNeeded } from "../../lib/imageReview";
 import { resolveJobPieces } from "../../lib/stickLibrary";
+import { GAME_ICONS_CREDIT, resolveJobDrawings } from "../../lib/stickIcons";
 import { resolveJobSounds } from "../../lib/soundLibrary";
 import { mediaSize } from "../../lib/proc";
 import type { ScenesFile } from "../../remotion/types";
@@ -30,6 +31,7 @@ export async function visuals(ctx: StepContext) {
   const outFile = path.join(ctx.dir, "visuals.json");
   if (exists(outFile)) {
     ctx.log("Imagens já prontas (retomando).");
+    findStickDrawings(ctx);
     await runStickPieces(ctx, "visuals");
     await runJobSounds(ctx);
     await runImageReview(ctx, "visuals");
@@ -132,9 +134,22 @@ export async function visuals(ctx: StepContext) {
   writeJson(outFile, result);
   fs.rmSync(partialFile, { force: true });
   ctx.log(`Imagens: ${found} cenas com imagem própria, ${missing} sem (créditos de ${credits.length} imagens em credits.json).`);
+  findStickDrawings(ctx);
   await runStickPieces(ctx, "visuals");
   await runJobSounds(ctx);
   await runImageReview(ctx, "visuals");
+}
+
+/** Desenhos prontos que o roteiro pediu por nome (palitinho): acha nos pacotes, sem Claude, e registra o crédito. */
+export function findStickDrawings(ctx: StepContext): void {
+  const { scenes } = readJson<ScenesFile>(path.join(ctx.dir, "scenes.json"));
+  if (!scenes.some((s) => s.visual.stick?.items?.length)) return;
+  const r = resolveJobDrawings(ctx.dir, scenes);
+  const creditsFile = path.join(ctx.dir, "credits.json");
+  const credits = (exists(creditsFile) ? readJson<Credit[]>(creditsFile) : []).filter((c) => c.provider !== GAME_ICONS_CREDIT.provider);
+  if (r.gameIcons.ids.length) credits.push({ ...GAME_ICONS_CREDIT, scenes: r.gameIcons.scenes });
+  writeJson(creditsFile, credits);
+  ctx.log(`Desenhos do palitinho: ${r.found.length} achados${r.missing.length ? `; sem desenho: ${r.missing.join(", ")}` : ""}.`);
 }
 
 /**

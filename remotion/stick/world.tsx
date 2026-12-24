@@ -6,7 +6,10 @@ import { useCurrentFrame, useVideoConfig } from "../clock";
 import { fitFont, useLayout } from "../common";
 import type { RenderScene, StickScene, VideoProps } from "../types";
 import { BANG, GROUND, H, HAND, HEAD_R, INK, W, ZINK, sin, type Time } from "./core";
-import { heroPose, zombiePose } from "./actions";
+import { heroPose } from "./actions";
+import { BoilFilter, Drawings } from "./drawings";
+import { blendBody, enterFrom, heroBody, sinceHit, walkSpeed, zombieBody } from "./motion";
+import { HANDS_BUSY, ToolBack, ToolFront } from "./tools";
 import { Figure, faceFor } from "./figure";
 import { Backpack, Bat, Bush, Car, Crate, Flashlight, HandItem } from "./objects";
 import { Backdrop, isIndoor } from "./settings";
@@ -36,25 +39,48 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
   const threat = s.threat ?? "zumbi";
   const running = s.action === "correr" || s.action === "fugir";
   const driving = s.action === "dirigir";
-  const scroll = (running ? 22 : driving ? 30 : 0) * frame;
   const night = s.time === "noite";
 
   // posição do boneco
+  // Quem anda vai na velocidade do próprio passo (o pé não escorrega): atravessa a tela e, se a cena for longa,
+  // o cenário passa a correr junto (ao ar livre) ou o boneco para e respira (lugar fechado).
   let heroX = 860;
-  if (s.action === "andar") heroX = interpolate(t, [0, dur], [460, 1250]);
-  else if (s.action === "procurar") heroX = interpolate(t, [0, dur], [620, 1080]);
-  else if (running) heroX = 1020;
+  let scroll = driving ? 30 * 30 * t : 0; // o chão anda 1,2 × scroll (settings/index.tsx)
+  let mt = t; // tempo do movimento
+  let arrived = 0; // 0 = andando, 1 = parado no fim do caminho
+  const step = customAction ? 0 : walkSpeed(s.action);
+  if (running) {
+    heroX = 1020;
+    mt = t * 1.35;
+    scroll = (step || 410) * 1.35 * t / 1.2;
+  } else if (step) {
+    const rate = s.action === "andar" || s.action === "marchar" ? 1.12 : 1;
+    const v = step * rate;
+    const total = v * dur;
+    const x0 = Math.max(460, 860 - total / 2);
+    const room = 1250 - x0;
+    mt = t * rate;
+    if (total <= room || !outdoor) {
+      heroX = x0 + Math.min(room, v * t);
+      arrived = Math.max(0, Math.min(1, (v * t - room) / (v * 0.35) + 1));
+    } else {
+      heroX = x0 + (room * t) / dur;
+      scroll = ((v - room / dur) * t) / 1.2;
+    }
+  } else if (customAction?.move === "andar") heroX = interpolate(t, [0, dur], [460, 1250]);
   else if (s.action === "esconder" || s.action === "espiar") heroX = 760;
   else if (s.action === "barricar") heroX = outdoor ? 860 : 1120;
   const dir = 1;
-  const pose = customAction ? customPose(customAction, t) : heroPose(s.action, t);
-  let body = solve(pose, heroX, dir);
+  const placeX = heroX; // lugar da ação (o corpo pode balançar em volta)
+  let body = customAction ? solve(customPose(customAction, t), heroX, dir) : heroBody(s.action, mt, heroX, dir);
+  if (arrived > 0) body = blendBody(body, heroBody("parado", t, heroX, dir), arrived);
+  if (!step) body = enterFrom(s0.from, body, t, heroX, dir);
   // deitado: na cama (quarto/hospital) ou no chão; "acordar" levanta da cama até ficar em pé ao lado
   const bed = s.setting === "quarto" ? { x: 450, y: GROUND - 170 } : s.setting === "hospital" ? { x: 470, y: GROUND - 150 } : null;
   let rot = 0;
   let lieDx = 0;
   let lieDy = 0;
-  if (s.action === "dormir" || s.action === "acordar") {
+  if (s.action === "dormir" || (s.action === "acordar" && bed)) {
     if (bed) heroX = s.action === "acordar" ? 760 : bed.x;
     body = solve(heroPose("parado", t), heroX, dir, GROUND);
     const k = s.action === "acordar" ? interpolate(t, [0.6, Math.min(3.2, dur * 0.6)], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : 0;
@@ -63,10 +89,9 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
     rot = -90 * (1 - k);
     lieDx = (restX - body.hip[0]) * (1 - k);
     lieDy = (restY - body.hip[1]) * (1 - k);
-  } else if (s.action === "cair") {
-    body = solve(heroPose("parado", t), heroX, dir, GROUND);
-    rot = interpolate(t, [0.3, 0.9], [0, 88], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   }
+  // golpe do taco (as batidas vêm do movimento capturado)
+  const hit = customAction ? null : sinceHit(s.action, t);
 
   // zumbis (dentro de casa, só aparecem "dentro" quando a ação é com eles; senão, lá fora, pela janela)
   const zombiesOutside = !outdoor && !["lutar", "esconder", "espiar", "fugir", "correr", "procurar", "cair"].includes(s.action);
@@ -77,9 +102,9 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
     let zx: number;
     const attacking = s.action === "lutar" && i === 0;
     if (running) zx = heroX - 420 - i * 180 + sin(t * 2 + i) * 30 - interpolate(t, [0, dur], [0, 120]);
-    else if (s.action === "lutar") zx = i === 0 ? heroX + 230 + (((t % 0.9) / 0.9 > 0.6 ? 40 : 0) as number) : heroX + 420 + i * 160;
+    else if (s.action === "lutar") zx = i === 0 ? heroX + 300 + (hit !== null && hit < 0.3 ? 40 * (1 - hit / 0.3) : 0) : heroX + 470 + i * 160;
     else if (s.action === "esconder" || s.action === "espiar") zx = interpolate(t, [0, dur], [1700 + i * 160, 1080 + i * 160]);
-    else if (s.action === "dirigir") zx = 1900 + i * 200 - frame * 30;
+    else if (s.action === "dirigir") zx = 1900 + i * 200 - 900 * t;
     else zx = Math.max(heroX + 320 + i * 150, 1780 + i * 170 - t * 55);
     return { zx, depth, attacking, phase: i * 1.7 };
   });
@@ -98,15 +123,18 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
 
   const cover = s.action === "esconder" || s.action === "espiar";
   const coverX = heroX + 150;
+  const drawings = s0.drawings ?? [];
+  const busy = !customAction && HANDS_BUSY.includes(s.action);
+  const handDrawing = !busy && !rot && drawings.some((d) => d.place === "mao");
+  const lookBack = s.action === "fugir" && sin(t * 1.7) > 0.45;
   const has = (p: string) => s.props.includes(p as never);
   const handProp = customProps.find((p) => p.place === "mao") ?? null;
-  const holding = handProp ? null : s.action === "barricar" ? "martelo" : s.action === "comer" ? "comida" : s.action === "procurar" && has("mapa") ? "mapa" : has("radio") && s.action === "falar" ? "radio" : has("garrafa") && s.action === "parado" ? "garrafa" : null;
-  const showBat = has("taco") && !handProp && !rot && !["comer", "dirigir", "barricar"].includes(s.action);
-  const showLight = has("lanterna") && !rot && !holding && !showBat;
+  const holding = handProp || handDrawing ? null : s.action === "barricar" ? "martelo" : s.action === "comer" ? "comida" : s.action === "procurar" && has("mapa") ? "mapa" : has("radio") && s.action === "falar" ? "radio" : has("garrafa") && s.action === "parado" ? "garrafa" : null;
+  const showBat = has("taco") && !handProp && !handDrawing && !rot && !busy;
+  const showLight = has("lanterna") && !handDrawing && !busy && !rot && !holding && !showBat;
 
   // batida do taco
-  const hitPhase = (t % 0.9) / 0.9;
-  const pow = s.action === "lutar" ? interpolate(hitPhase, [0.6, 0.68, 0.85], [0, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : 0;
+  const pow = (s.action === "lutar" || s.action === "chutar") && hit !== null ? interpolate(hit, [0, 0.07, 0.24], [0, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : 0;
 
   // vertical: janela de ~860 px do mundo que segue o boneco (o céu continua para cima)
   const VW = 880;
@@ -121,11 +149,18 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
 
   return (
     <svg width="100%" height="100%" viewBox={viewBox} preserveAspectRatio="xMidYMid slice" style={{ position: "absolute", inset: 0, filter: s.mood === "triste" ? "saturate(0.6)" : undefined }}>
+      {drawings.length > 0 && (
+        <defs>
+          <BoilFilter t={t} />
+        </defs>
+      )}
       <g transform={camera}>
         <Backdrop setting={s.setting} time={s.time} f={frame} scroll={scroll} custom={customSetting} />
         {customProps
           .filter((p) => p.place === "fundo" || p.place === "ceu")
           .map((p, i) => (p.place === "ceu" ? <CustomObject key={p.id} piece={p} x={1400 - i * 420} y={300} t={t} night={night} /> : <CustomObject key={p.id} piece={p} x={1560 - i * 320} y={GROUND - 50} s={0.75} t={t} night={night} />))}
+        <Drawings list={drawings} place="ceu" t={t} baseX={0} scroll={scroll} morning={s.time === "manha" || s.time === "amanhecer"} />
+        <Drawings list={drawings} place="fundo" t={t} baseX={0} scroll={scroll} />
         {k > 0 && <Ambient setting={s.setting} outdoor={outdoor} night={night} f={frame} amount={k} layer="back" />}
         {/* zumbis lá fora, vistos pela janela */}
         {nzWindow > 0 && (
@@ -141,7 +176,7 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
                 return (
                   <g key={`zw${i}`} transform={`translate(${zx} 540) scale(0.42) translate(${-zx} ${-GROUND})`}>
                     {threat === "zumbi" && !customThreat ? (
-                      <Figure b={solve(zombiePose(t, i * 1.3, false), zx, i % 2 ? 1 : -1)} dir={i % 2 ? 1 : -1} color={ZINK} headFill="#9fc495" face="zumbi" t={t} />
+                      <Figure b={zombieBody(t, i * 1.3, false, zx, i % 2 ? 1 : -1)} dir={i % 2 ? 1 : -1} color={ZINK} headFill="#9fc495" face="zumbi" t={t} />
                     ) : (
                       customThreat ? <CustomCharacter piece={customThreat} x={zx} ground={GROUND} t={t} phase={i * 1.3} depth={1} dir={i % 2 ? 1 : -1} night={night} /> : <ThreatFigure kind={threat} x={zx} ground={GROUND} t={t} phase={i * 1.3} depth={1} dir={i % 2 ? 1 : -1} />
                     )}
@@ -160,7 +195,7 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
           .map((z, i) => (
             <g key={`zb${i}`} transform={`translate(${z.zx} ${GROUND}) scale(${z.depth}) translate(${-z.zx} ${-GROUND - 40})`}>
               {threat === "zumbi" && !customThreat ? (
-                <Figure b={solve(zombiePose(t, z.phase, z.attacking), z.zx, -1)} dir={-1} color={ZINK} headFill="#9fc495" face="zumbi" t={t} opacity={0.9} />
+                <Figure b={zombieBody(t, z.phase, z.attacking, z.zx, -1)} dir={-1} color={ZINK} headFill="#9fc495" face="zumbi" t={t} opacity={0.9} />
               ) : (
                 customThreat ? <CustomCharacter piece={customThreat} x={z.zx} ground={GROUND + 40} t={t} phase={z.phase} depth={1} dir={-1} night={night} /> : <ThreatFigure kind={threat} x={z.zx} ground={GROUND + 40} t={t} phase={z.phase} depth={1} dir={-1} />
               )}
@@ -172,7 +207,9 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
           .map((p, i) => (
             <CustomObject key={p.id} piece={p} x={heroX + (heroX > 1300 ? -260 - i * 170 : 260 + i * 170)} y={GROUND} t={t} night={night} />
           ))}
+        <Drawings list={drawings} place="chao" t={t} baseX={step ? 1330 : placeX + (busy ? 420 : 190)} scroll={running || (step && scroll) ? scroll : 0} />
         {companion && <CustomCharacter piece={companion} x={heroX > 700 ? heroX - 250 : heroX + 260} ground={GROUND} t={t} phase={0.7} depth={0.95} dir={1} night={night} />}
+        {!rot && !customAction && <ToolBack action={s.action} b={body} x={placeX} t={t} />}
         {k > 0 && running && <DustKick x={body.lf[0]} y={GROUND} t={t} />}
         {/* boneco */}
         {driving ? (
@@ -186,19 +223,17 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
         ) : (
           <g
             transform={
-              s.action === "cair"
-                ? `rotate(${rot} ${heroX} ${GROUND - 4})`
-                : rot
-                  ? `translate(${lieDx} ${lieDy}) rotate(${rot} ${body.hip[0]} ${body.hip[1]})`
-                  : undefined
+              rot ? `translate(${lieDx} ${lieDy}) rotate(${rot} ${body.hip[0]} ${body.hip[1]})` : undefined
             }
           >
             {has("mochila") && <Backpack b={body} dir={dir} />}
-            <Figure b={body} dir={dir} face={customAction ? customAction.face : faceFor(s.action, s.mood)} bandana look={s.look} t={t} />
+            <Figure b={body} dir={dir} look2={lookBack ? -1 : undefined} face={customAction ? customAction.face : faceFor(s.action, s.mood)} bandana look={s.look} t={t} halo={night && outdoor} />
             {showBat && <Bat b={body} />}
             {showLight && <Flashlight b={body} dir={dir} night={night || s.setting === "abrigo"} />}
             {holding && <HandItem b={body} kind={holding} />}
             {handProp && <CustomObject piece={handProp} x={body.rh[0]} y={body.rh[1]} t={t} night={night} />}
+            {handDrawing && <Drawings list={drawings} place="mao" t={t} baseX={0} scroll={0} body={body} dir={dir} />}
+            {!rot && !customAction && <ToolFront action={s.action} b={body} dir={dir} x={placeX} t={t} />}
           </g>
         )}
         {s.action === "barricar" && (
@@ -217,13 +252,13 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
           .filter((z) => z.depth === 1)
           .map((z, i) => (
             threat === "zumbi" && !customThreat ? (
-              <Figure key={`zf${i}`} b={solve(zombiePose(t, z.phase, z.attacking), z.zx, -1)} dir={-1} color={ZINK} headFill="#9fc495" face="zumbi" t={t} />
+              <Figure key={`zf${i}`} b={zombieBody(t, z.phase, z.attacking, z.zx, -1)} dir={-1} color={ZINK} headFill="#9fc495" face="zumbi" t={t} />
             ) : (
               customThreat ? <CustomCharacter key={`zf${i}`} piece={customThreat} x={z.zx} ground={GROUND} t={t} phase={z.phase} depth={1} dir={-1} night={night} /> : <ThreatFigure key={`zf${i}`} kind={threat} x={z.zx} ground={GROUND} t={t} phase={z.phase} depth={1} dir={-1} />
             )
           ))}
         {/* efeitos */}
-        {s.action === "lutar" && <Burst x={heroX + 220} y={GROUND - 330} text="POW!" k={pow} />}
+        {pow > 0 && <Burst x={heroX + 220} y={GROUND - (s.action === "chutar" ? 190 : 330)} text="POW!" k={pow} />}
         {s.action === "assustado" && <Burst x={body.head[0] - 120} y={body.head[1] - 40} text="!" k={interpolate(frame, [4, 12], [0, 0.7], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })} color="#ff6b6b" />}
         {s.action === "barricar" && <Burst x={heroX + 120} y={GROUND - 420} text="TOC!" k={interpolate((t % 0.5) / 0.5, [0.55, 0.65, 0.95], [0, 0.6, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })} color="#fff3b0" />}
         {s.action === "pensar" && (
@@ -244,10 +279,10 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
               </text>
             );
           })}
-        {s.action === "cair" && t > 0.8 && t < 1.8 && (
+        {s.action === "cair" && !customAction && t > 0.8 && t < 1.8 && (
           <g fill="rgba(160,140,120,0.6)">
             {[0, 1, 2, 3].map((i) => (
-              <circle key={i} cx={heroX - 120 + i * 60} cy={GROUND - 20} r={interpolate(t, [0.8, 1.8], [10, 40]) - i * 4} />
+              <circle key={i} cx={body.hip[0] - 150 + i * 70} cy={GROUND - 20} r={interpolate(t, [0.8, 1.8], [10, 40]) - i * 4} />
             ))}
           </g>
         )}

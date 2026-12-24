@@ -90,7 +90,7 @@ export function createChannel(name: string): Channel {
   const db = getDb();
   const base = slugify(clean);
   let slug = base;
-  for (let i = 2; db.prepare("SELECT 1 FROM channels WHERE slug = ?").get(slug) || fs.existsSync(path.join(BROWSER_PROFILES_DIR, slug)); i++) slug = `${base}-${i}`;
+  for (let i = 2; db.prepare("SELECT 1 FROM channels WHERE slug = ?").get(slug) || fs.existsSync(/*turbopackIgnore: true*/ path.join(/*turbopackIgnore: true*/ BROWSER_PROFILES_DIR, slug)); i++) slug = `${base}-${i}`;
   const r = db.prepare("INSERT INTO channels (slug, name) VALUES (?, ?)").run(slug, clean);
   return getChannel(Number(r.lastInsertRowid))!;
 }

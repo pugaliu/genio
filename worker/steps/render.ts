@@ -22,6 +22,7 @@ import { runJobSounds } from "./visuals";
 import type { Research } from "./research";
 import { learnedSpecForJob } from "../../lib/learnedStyles";
 import { readJobPieces, stickPiecesFor } from "../../lib/stickLibrary";
+import { drawingsFor, readJobDrawings } from "../../lib/stickIcons";
 import { exists, readJson, writeJson, type StepContext } from "../context";
 import type { Timeline } from "./voice";
 import type { VisualsFile } from "./visuals";
@@ -39,6 +40,17 @@ export function buildProps(ctx: StepContext, baseUrl: string): VideoProps {
   const styled = cs.preset !== "estilo" && (ctx.format === "short" || ctx.template.burnSubtitles);
   const byId = new Map(timeline.scenes.map((t) => [t.id, t]));
   const jobPieces = readJobPieces(ctx.dir);
+  const jobDrawings = readJobDrawings(ctx.dir);
+  // palitinho: receitas das peças, desenhos prontos e a ação da cena anterior (mesmo cenário) para emendar o movimento
+  const stickVisual = (i: number) => {
+    const visual = scenesFile.scenes[i].visual;
+    if (!visual.stick) return visual;
+    const pieces = stickPiecesFor(visual.stick, jobPieces);
+    const drawings = drawingsFor(visual.stick.items, jobDrawings);
+    const before = i > 0 ? scenesFile.scenes[i - 1].visual.stick : undefined;
+    const joins = before && !before.narrator && !before.extra?.action && before.setting === visual.stick.setting && before.extra?.setting === visual.stick.extra?.setting && before.action !== visual.stick.action;
+    return { ...visual, stick: { ...visual.stick, ...(pieces.length ? { pieces } : {}), ...(drawings.length ? { drawings } : {}), ...(joins ? { from: before.action } : {}) } };
+  };
   // Fase 13: cartão animado da chamada do produto na cena da chamada (vídeos longos, se o molde pedir)
   const tp = ctx.template;
   const ctaId = ctx.format !== "short" && tp.productName && tp.productPromo.onScreen ? findProductScene(scenesFile.scenes, tp.productName) : null;
@@ -48,8 +60,6 @@ export function buildProps(ctx: StepContext, baseUrl: string): VideoProps {
     const t = byId.get(s.id);
     if (!t) throw new Error(`Cena ${s.id} sem áudio (refaça a etapa Voz).`);
     const v = visuals[s.id];
-    // palitinho (Fase 24): as receitas das peças novas da biblioteca que a cena usa vão junto
-    const pieces = s.visual.stick ? stickPiecesFor(s.visual.stick, jobPieces) : [];
     return {
       index: i,
       id: s.id,
@@ -61,7 +71,7 @@ export function buildProps(ctx: StepContext, baseUrl: string): VideoProps {
       speechFrames: Math.min(t.durationInFrames, Math.ceil(t.audioSec * timeline.fps)),
       narration: s.narration,
       ...(s.pace ? { pace: s.pace } : {}),
-      visual: pieces.length ? { ...s.visual, stick: { ...s.visual.stick!, pieces } } : s.visual,
+      visual: stickVisual(i),
       imageUrl: url(v?.image),
       blurUrl: url(v?.blur),
       ...(cta && s.id === ctaId ? { cta } : {}),

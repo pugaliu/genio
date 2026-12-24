@@ -17,7 +17,7 @@ let cachedCmd: { file: string; pre: string[] } | null = null;
 
 /** Como chamar o Codex sem shell: o binário de verdade, ou node + o script do pacote npm. */
 export function resolveCodex(): { file: string; pre: string[] } {
-  if (cachedCmd && fs.existsSync(cachedCmd.pre[0] ?? cachedCmd.file)) return cachedCmd;
+  if (cachedCmd && fs.existsSync(/*turbopackIgnore: true*/ cachedCmd.pre[0] ?? cachedCmd.file)) return cachedCmd;
   const env = getToolEnv();
   const pathVar = Object.entries(env).find(([k]) => k.toLowerCase() === "path")?.[1] ?? "";
   const dirs = pathVar.split(path.delimiter).filter(Boolean);
@@ -26,8 +26,8 @@ export function resolveCodex(): { file: string; pre: string[] } {
     const js = path.join(d, "node_modules", "@openai", "codex", "bin", "codex.js");
     if (fs.existsSync(js)) return (cachedCmd = { file: process.execPath, pre: [js] });
     for (const name of process.platform === "win32" ? ["codex.exe"] : ["codex"]) {
-      const exe = path.join(d, name);
-      if (fs.existsSync(exe)) return (cachedCmd = { file: exe, pre: [] });
+      const exe = path.join(/*turbopackIgnore: true*/ d, name);
+      if (fs.existsSync(/*turbopackIgnore: true*/ exe)) return (cachedCmd = { file: exe, pre: [] });
     }
   }
   throw new CodexMissingError("Codex CLI não encontrado. Instale pela tela de boas-vindas (ou no PowerShell: npm install -g @openai/codex).");
@@ -44,7 +44,7 @@ export type RunOut = { code: number | null; stdout: string; stderr: string; time
 export function runCodexRaw(args: string[], stdin: string | null, timeoutMs: number, cwd?: string): Promise<RunOut> {
   const cmd = resolveCodex();
   return new Promise((resolve) => {
-    const child = spawn(cmd.file, [...cmd.pre, ...args], { cwd, env: cleanEnv(), windowsHide: true, stdio: ["pipe", "pipe", "pipe"] });
+    const child = spawn(/*turbopackIgnore: true*/ cmd.file, [...cmd.pre, ...args], { cwd, env: cleanEnv(), windowsHide: true, stdio: ["pipe", "pipe", "pipe"] });
     let stdout = "";
     let stderr = "";
     let timedOut = false;

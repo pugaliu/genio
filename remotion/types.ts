@@ -27,10 +27,27 @@ export const STICK_LOOKS = ["bandana", "chapeu", "menina", "idoso"] as const; //
 export const STICK_ACTIONS = [
   "parado", "andar", "correr", "fugir", "esconder", "espiar", "lutar", "pular", "comer", "dormir", "acordar",
   "assustado", "comemorar", "pensar", "falar", "procurar", "barricar", "cair", "dirigir", "acenar",
+  // movimentos capturados de pessoas (remotion/stick/motion.ts)
+  "sentar", "chorar", "rir", "dancar", "frio", "andar_triste", "bebado", "mancar", "esgueirar", "engatinhar", "marchar",
+  "cavar", "rastelar", "varrer", "cortar_lenha", "plantar", "pescar", "remar", "cozinhar", "beber", "telefonar", "digitar",
+  "escrever", "investigar", "pendurar", "carregar", "empurrar", "escalar", "arremessar", "chutar", "arco_flecha",
+  "tocar_violino", "tocar_bateria", "estrelinha",
 ] as const;
 export const STICK_TIMES = ["amanhecer", "manha", "tarde", "entardecer", "noite"] as const;
 export const STICK_PROPS = ["taco", "mochila", "lanterna", "comida", "carro", "radio", "tabuas", "mapa", "garrafa", "chave"] as const;
 export const STICK_MOODS = ["calmo", "tenso", "panico", "alivio", "triunfo", "triste", "engracado"] as const;
+/** Desenho pronto (mais de 8 mil, dos pacotes Tabler e Game-icons) pedido pelo roteiro em palavras. */
+export const DRAWING_PLACES = ["mao", "chao", "fundo", "ceu"] as const;
+export const DRAWING_SIZES = ["p", "m", "g"] as const;
+export type StickItem = {
+  name: string; // substantivo em inglês: "tractor", "oil lantern"
+  place: (typeof DRAWING_PLACES)[number];
+  color?: string; // #rrggbb
+  size?: (typeof DRAWING_SIZES)[number];
+};
+/** O desenho achado (o render põe na cena; o Remotion não lê os pacotes). */
+export type StickDrawing = StickItem & { id: string; body: string; box: number; line: boolean };
+
 export type StickScene = {
   setting: (typeof STICK_SETTINGS)[number];
   action: (typeof STICK_ACTIONS)[number];
@@ -47,6 +64,11 @@ export type StickScene = {
   flashback?: boolean; // cena de lembrança contada pelo narrador (sépia, filme antigo, narrador no canto)
   /** peças da biblioteca (Fase 24) que a cena usa no lugar das prontas (ids); as prontas acima são o "plano B" */
   extra?: StickExtra;
+  /** desenhos prontos da biblioteca grande, pedidos por nome */
+  items?: StickItem[];
+  drawings?: StickDrawing[];
+  /** ação da cena anterior no mesmo cenário (posta pelo render): o corpo passa de uma para a outra sem pulo */
+  from?: (typeof STICK_ACTIONS)[number];
   /** receitas dessas peças, postas pelo render (o Remotion não lê o banco) */
   pieces?: StickPiece[];
 };

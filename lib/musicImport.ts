@@ -402,7 +402,7 @@ const uniqueDest = (folder: string, name: string): string => {
   let dest = path.join(folder, name);
   const ext = path.extname(name);
   const base = name.slice(0, name.length - ext.length);
-  for (let n = 2; fs.existsSync(dest); n++) dest = path.join(folder, `${base} (${n})${ext}`);
+  for (let n = 2; fs.existsSync(/*turbopackIgnore: true*/ dest); n++) dest = path.join(folder, `${base} (${n})${ext}`);
   return dest;
 };
 

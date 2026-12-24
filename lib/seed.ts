@@ -31,8 +31,8 @@ function insertRows(db: Database.Database, table: string, rows: Record<string, u
 
 /** Copia os moldes de seed/ para um banco recém-criado. Devolve quantos moldes entraram. */
 export function applySeed(db: Database.Database, file = SEED_FILE): number {
-  if (!fs.existsSync(file)) return 0;
-  const seed = JSON.parse(fs.readFileSync(file, "utf8")) as SeedFile;
+  if (!fs.existsSync(/*turbopackIgnore: true*/ file)) return 0;
+  const seed = JSON.parse(fs.readFileSync(/*turbopackIgnore: true*/ file, "utf8")) as SeedFile;
   let n = 0;
   db.transaction(() => {
     n = insertRows(db, "templates", seed.templates ?? []);

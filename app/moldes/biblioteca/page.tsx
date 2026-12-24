@@ -8,6 +8,7 @@ import { PIECE_KIND_LABEL, PIECE_KINDS, type PieceKind, type StickPiece } from "
 import { btn, btnGhost, Field, input, Section } from "../_components/ui";
 
 type CatalogItem = { id: string; label: string; file: string };
+type Drawing = { id: string; body: string; box: number };
 type LibraryPiece = { piece: StickPiece; preview: string | null; uses: number; sourceJob: number | null; createdAt: string };
 
 const KIND_HINT: Record<PieceKind, string> = {
@@ -32,13 +33,17 @@ export default function StickLibraryPage() {
   const [description, setDescription] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [counts, setCounts] = useState({ drawings: 0, motions: 0 });
+  const [query, setQuery] = useState("");
+  const [drawings, setDrawings] = useState<Drawing[] | null>(null);
   const [stamp, setStamp] = useState(0);
 
   const load = useCallback(async () => {
     const r = await fetch("/api/stick-pieces", { cache: "no-store" });
-    const j = (await r.json()) as { builtin: Record<PieceKind, CatalogItem[]>; pieces: LibraryPiece[] };
+    const j = (await r.json()) as { builtin: Record<PieceKind, CatalogItem[]>; pieces: LibraryPiece[]; drawingCount: number; motionCount: number };
     setBuiltin(j.builtin);
     setPieces(j.pieces);
+    setCounts({ drawings: j.drawingCount, motions: j.motionCount });
     setStamp(Date.now());
   }, []);
   useEffect(() => {
@@ -46,6 +51,12 @@ export default function StickLibraryPage() {
       .then(load)
       .catch(() => {});
   }, [load]);
+
+  async function searchDrawings() {
+    if (query.trim().length < 2) return;
+    const r = await fetch(`/api/stick-pieces?q=${encodeURIComponent(query.trim())}`, { cache: "no-store" });
+    setDrawings(((await r.json()) as { drawings: Drawing[] }).drawings);
+  }
 
   async function create() {
     setBusy(true);
@@ -77,6 +88,37 @@ export default function StickLibraryPage() {
         title="🧩 Biblioteca do palitinho"
         description="Tudo que a animação de palitinho sabe desenhar. Quando um roteiro pede algo que não existe (um cemitério, um dragão, uma dança…), o Claude cria a peça, o Gênio confere desenhando uma imagem e guarda aqui para os próximos vídeos."
       />
+
+      <Section title={`Desenhos prontos${counts.drawings ? ` (${counts.drawings.toLocaleString("pt-BR")})` : ""}`}>
+        <p className="mb-3 text-sm text-muted">
+          O roteiro pede objetos, bichos e construções pelo nome e o Gênio acha o desenho sozinho, sem gastar o limite da IA. Procure aqui para ver o que existe (em inglês acha mais).
+          {counts.motions > 0 && ` O boneco também tem ${counts.motions} movimentos capturados de pessoas de verdade.`}
+        </p>
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void searchDrawings();
+          }}
+        >
+          <input className={input} value={query} onChange={(e) => setQuery(e.target.value)} maxLength={60} placeholder="tractor, lantern, vaca…" aria-label="Procurar desenho" />
+          <button type="submit" className={btn} disabled={query.trim().length < 2}>
+            Procurar
+          </button>
+        </form>
+        {drawings && drawings.length === 0 && <p className="mt-3 text-sm text-muted">Nada com esse nome. Tente em inglês, ou crie a peça abaixo.</p>}
+        {drawings && drawings.length > 0 && (
+          <div className="mt-4 grid grid-cols-4 gap-3 sm:grid-cols-6 lg:grid-cols-9">
+            {drawings.map((d) => (
+              <figure key={d.id} className="text-center">
+                <svg viewBox={`0 0 ${d.box} ${d.box}`} className="mx-auto h-14 w-14" dangerouslySetInnerHTML={{ __html: d.body }} />
+                <figcaption className="mt-1 break-words text-[11px] text-muted">{d.id.split(":")[1]}</figcaption>
+              </figure>
+            ))}
+          </div>
+        )}
+        <p className="mt-3 text-xs text-muted">Fontes: Tabler Icons (MIT) e game-icons.net (CC BY 3.0; o crédito entra sozinho na descrição do vídeo). Movimentos: mocap.cs.cmu.edu.</p>
+      </Section>
 
       <Section title="Peças criadas pelo Claude">
         {pieces.length === 0 ? (

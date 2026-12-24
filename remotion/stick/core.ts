@@ -56,6 +56,8 @@ export type Body = {
   lf: [number, number];
   rk: [number, number];
   rf: [number, number];
+  lt?: [number, number]; // pontas dos pés
+  rt?: [number, number];
 };
 
 /** Calcula as juntas a partir da pose, com os pés no chão. */
@@ -76,5 +78,5 @@ export function solve(p: Pose, x: number, dir: number, ground = GROUND): Body {
   const lh = seg(le[0], le[1], p.la[0] + p.la[1], FORE, dir);
   const re = seg(sh[0], sh[1], p.ra[0], UPPER, dir);
   const rh = seg(re[0], re[1], p.ra[0] + p.ra[1], FORE, dir);
-  return { hip, neck, head, sh, le, lh, re, rh, lk: add(lk0), lf: add(lf0), rk: add(rk0), rf: add(rf0) };
+  return { hip, neck, head, sh, le, lh, re, rh, lk: add(lk0), lf: add(lf0), rk: add(rk0), rf: add(rf0), lt: [lf0[0] + x + 20 * dir, lf0[1] + hipY + 1], rt: [rf0[0] + x + 20 * dir, rf0[1] + hipY + 1] };
 }

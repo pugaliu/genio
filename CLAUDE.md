@@ -98,7 +98,7 @@ Registro em `remotion/styles/index.ts` (`STYLES`) e em `VISUAL_STYLES` (`lib/tem
 - `cartoon30` — desenho dos anos 30 em P&B: película com grão e riscos, íris, cartelas art déco.
 - `aurora` — luzes de aurora com cartões de vidro fosco, números em anéis.
 - `aprendido` — desenha a receita de um estilo aprendido (`remotion/styles/aprendido.tsx`); só via molde (o job não aceita esse estilo avulso).
-- `palitinho` — animação de boneco de palito em código, sem imagens de banco. É uma **biblioteca em `remotion/stick/`**, um arquivo por tipo de peça: `core.ts` (esqueleto), `actions.ts`, `figure.tsx`, `objects.tsx`, `sky.tsx`, `settings/` (indoor, outdoor, farm + registro), `characters.tsx` (Espantalho narrador, ameaças vulto/fantasma/lobo/corvo, looks), `effects.tsx` (balão, chuva, flashback, partículas do ambiente), `world.tsx` (monta a cena), `catalog.ts` e as **peças novas** (`pieces.ts` = receita de formas, `custom.tsx` = desenho). A cena pode usar `stick.extra` (ids de peças da biblioteca) com os campos prontos como plano B. Antes/depois de mexer, compare com `npx tsx scripts/stick-snapshots.ts --out <a> [--compare <b>]`.
+- `palitinho` — animação de boneco de palito em código, sem imagens de banco. É uma **biblioteca em `remotion/stick/`**, um arquivo por tipo de peça: `core.ts` (esqueleto), `actions.ts`, `figure.tsx`, `objects.tsx`, `sky.tsx`, `settings/` (indoor, outdoor, farm + registro), `characters.tsx` (Espantalho narrador, ameaças vulto/fantasma/lobo/corvo, looks), `effects.tsx` (balão, chuva, flashback, partículas do ambiente), `world.tsx` (monta a cena), **movimento capturado** (`motion.ts` + `motion-data.json`: 48 movimentos do CMU MoCap em 2D, gerados por `scripts/build-stick-motion.ts`; passo na velocidade do chão, emenda suave com a ação anterior via `stick.from`), `tools.tsx` (ferramentas das ações: pá, ancinho, violino…), **desenhos prontos** (`drawings.tsx` + `lib/stickIcons.ts`: 8.269 desenhos dos pacotes npm Tabler/MIT e Game-icons/CC BY 3.0; o roteiro pede por nome em inglês em `stick.items`, achados sem Claude e copiados para `stick-drawings.json`; o crédito dos Game-icons entra em `credits.json`), `catalog.ts` e as **peças novas** (`pieces.ts` = receita de formas, `custom.tsx` = desenho). A cena pode usar `stick.extra` (ids de peças da biblioteca) com os campos prontos como plano B. Antes/depois de mexer, compare com `npx tsx scripts/stick-snapshots.ts --out <a> [--compare <b>]`.
 
 Para criar um estilo: copie um arquivo de `remotion/styles/`, registre nos dois lugares acima (e a orientação do roteiro em `styleGuidance`, `worker/steps/script.ts`) e gere a prévia (`scripts/make-style-previews.ts [--styles x] [--still]` → `public/style-previews/<id>.jpg/.mp4`; cenas de exemplo em `lib/stylePreview.ts`). Teste com `renderStill` (ex.: `npm run test:stick`), nunca com vídeo inteiro sem necessidade. Partículas do estilo em `particles`/`particleColor` do `StyleDef`; títulos animados com `KineticText`.
 
@@ -158,7 +158,7 @@ app/            páginas (ideias, moldes, producao, upload, painel, config) e ro
 lib/            claude.ts, db.ts, schema.ts, youtube.ts, ideas.ts, outlier.ts, templates*.ts, productAuto.ts,
                 editLearning.ts, voices.ts, localVoices.ts, images.ts, music.ts, thumbnails*.ts, metadata*.ts,
                 jobs.ts, videos.ts, channels.ts, analytics.ts, night.ts, workerProcess.ts, steps.ts, quality.ts, stickLibrary.ts,
-                synth.ts, soundCatalog.ts, soundLibrary.ts, music.ts, musicImport.ts, musicSynth.ts, sfx.ts, channelKit*.ts
+                stickIcons.ts, synth.ts, soundCatalog.ts, soundLibrary.ts, music.ts, musicImport.ts, musicSynth.ts, sfx.ts, channelKit*.ts
 lib/studio/     automação do YouTube Studio (selectors, browser, connect, upload, queue, analytics, kit, runner)
 worker/         index.ts (loop da fila + modo noturno), pipeline.ts, steps/*.ts, tts.py, tts_local.py, keepAwake.ts
 remotion/       Root.tsx, common.tsx (Shorts/legendas), clock.ts (fps), motion.tsx (movimento), styles/, stick/ (biblioteca do palitinho), thumbnail/, kit/ (banner/avatar/marca d'água)
@@ -173,7 +173,7 @@ docs/           PLANO.md (v1), PLANO-V2.md (melhorias), PROGRESSO.md, PENDENTE.m
 ## Regras de trabalho para o Claude Code
 
 - Seguir as fases de `docs/PLANO-V2.md`. Cada fase diz o que **já existe**: leia o código citado antes e não refaça o que funciona.
-- Ao terminar uma fase: rodar, testar de verdade no Windows (`npm run typecheck`, `npm run lint`, `npm run build`, `npm run test:*`), registrar em `docs/PROGRESSO.md` e fazer `git commit`.
+- Ao terminar uma fase: rodar, testar de verdade no Windows (`npm run typecheck`, `npm run lint`, `npm run build`, `npm run test:*`; **`test:production` e `test:claude` gastam o limite do Pro e o primeiro cria um job e um molde de teste no banco real** — só rode quando precisar), registrar em `docs/PROGRESSO.md` e fazer `git commit`.
 - Testar a produção sempre primeiro com um vídeo **curto (~2 min)** antes de longos; para estilos/thumbnails, prefira `renderStill`. Poupe o limite do Pro.
 - Explicar em português, de forma simples, qualquer passo que o dono precise fazer manualmente (vai para `docs/PENDENTE.md`).
 - Não instalar serviço pago nem pedir cartão de crédito.

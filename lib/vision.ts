@@ -23,7 +23,7 @@ export function labelFont(): { dir: string; file: string } | null {
     [winFonts, "verdanab.ttf"],
     ["/usr/share/fonts/truetype/dejavu", "DejaVuSans-Bold.ttf"],
   ];
-  for (const [dir, file] of candidates) if (fs.existsSync(path.join(dir, file))) return { dir, file };
+  for (const [dir, file] of candidates) if (fs.existsSync(/*turbopackIgnore: true*/ path.join(/*turbopackIgnore: true*/ dir, file))) return { dir, file };
   return null;
 }
 

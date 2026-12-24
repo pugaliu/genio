@@ -44,3 +44,8 @@ Depois dá para voltar ao guia pelo ícone 🧭 no menu.
 - **Abrir de novo:** atalho **Gênio** na Área de Trabalho (ou `Abrir-Genio.bat` na pasta).
 
 Seus vídeos, canais e chaves ficam só no seu PC, na pasta `data\`. Ela não vai para o GitHub.
+
+## Créditos dos desenhos e movimentos do palitinho
+
+- Desenhos: [Tabler Icons](https://tabler.io/icons) (MIT) e [Game-icons.net](https://game-icons.net) (CC BY 3.0, Lorc, Delapouite e colaboradores). Quando um vídeo usa desenhos do Game-icons, o crédito entra sozinho na descrição.
+- Movimentos: "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217." (conversão para BVH: B. Hahne)

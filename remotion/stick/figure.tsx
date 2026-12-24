@@ -4,11 +4,13 @@ import { HEAD_R, INK, sin, type Action, type Body } from "./core";
 import { HeadAccessory, type Look } from "./characters";
 import type { StickScene } from "../types";
 
-export type Face = "feliz" | "neutro" | "medo" | "bravo" | "dormindo" | "zumbi";
+export type Face = "feliz" | "neutro" | "medo" | "bravo" | "dormindo" | "zumbi" | "triste";
 
 export const Figure: React.FC<{
   b: Body;
   dir: number;
+  /** para onde o rosto olha (padrão: dir) */
+  look2?: number;
   color?: string;
   headFill?: string;
   face: Face;
@@ -17,14 +19,24 @@ export const Figure: React.FC<{
   t: number;
   width?: number;
   opacity?: number;
-}> = ({ b, dir, color = INK, headFill = "#ffffff", face, bandana, look, t, width = 9, opacity = 1 }) => {
+  /** luar em volta do corpo: à noite o traço preto sumia no fundo escuro */
+  halo?: boolean;
+}> = ({ b, dir, look2, color = INK, headFill = "#ffffff", face, bandana, look, t, width = 9, opacity = 1, halo }) => {
   const line = (pts: [number, number][]) => pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(" ");
   const [hx, hy] = b.head;
-  const ex = hx + dir * 12;
+  const ex = hx + (look2 ?? dir) * 12;
   return (
     <g opacity={opacity} stroke={color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" fill="none">
+      {halo && (
+        <g stroke="#b9c8f2" strokeWidth={width + 7} opacity={0.75}>
+          <path d={line([b.sh, b.le, b.lh])} />
+          <path d={line([...(b.lt ? [b.lt] : []), b.lf, b.lk, b.hip, b.rk, b.rf, ...(b.rt ? [b.rt] : [])])} />
+          <path d={line([b.hip, b.neck])} />
+          <path d={line([b.sh, b.re, b.rh])} />
+        </g>
+      )}
       <path d={line([b.sh, b.le, b.lh])} />
-      <path d={line([b.lf, b.lk, b.hip, b.rk, b.rf])} />
+      <path d={line([...(b.lt ? [b.lt] : []), b.lf, b.lk, b.hip, b.rk, b.rf, ...(b.rt ? [b.rt] : [])])} />
       <path d={line([b.hip, b.neck])} />
       <path d={line([b.sh, b.re, b.rh])} />
       <circle cx={hx} cy={hy} r={HEAD_R} fill={headFill} strokeWidth={width * 0.8} />
@@ -59,7 +71,18 @@ export const Figure: React.FC<{
             </>
           )}
           {face === "bravo" && <path d={`M${ex - 17} ${hy - 18} l 13 6 M${ex + 18} ${hy - 18} l -13 6`} strokeWidth={4} />}
-          {face === "feliz" ? (
+          {face === "triste" && (
+            <>
+              <path d={`M${ex - 18} ${hy - 15} l 12 -5 M${ex + 19} ${hy - 15} l -12 -5`} strokeWidth={4} />
+              {[0, 1].map((i) => {
+                const k = (t * 0.9 + i * 0.5) % 1;
+                return <circle key={i} cx={ex + (i ? 13 : -11)} cy={hy + 2 + k * 40} r={4.5} fill="#6cb8ff" stroke="none" opacity={1 - k} />;
+              })}
+            </>
+          )}
+          {face === "triste" ? (
+            <path d={`M${ex - 10} ${hy + 18} q 10 -11 20 0`} strokeWidth={4} />
+          ) : face === "feliz" ? (
             <path d={`M${ex - 12} ${hy + 10} q 11 12 22 0`} strokeWidth={4} />
           ) : face === "medo" ? (
             <ellipse cx={ex + 1} cy={hy + 15} rx={7} ry={9} fill={color} stroke="none" />
@@ -74,8 +97,9 @@ export const Figure: React.FC<{
 
 export function faceFor(action: Action, mood: StickScene["mood"]): Face {
   if (action === "dormir") return "dormindo";
+  if (action === "chorar" || action === "andar_triste") return "triste";
   if (action === "assustado" || action === "fugir" || mood === "panico") return "medo";
-  if (action === "lutar" || action === "barricar") return "bravo";
-  if (action === "comemorar" || mood === "triunfo" || mood === "alivio" || mood === "engracado") return "feliz";
+  if (["lutar", "barricar", "chutar", "marchar", "empurrar", "arco_flecha"].includes(action)) return "bravo";
+  if (["comemorar", "rir", "dancar", "acenar", "estrelinha", "tocar_violino", "tocar_bateria"].includes(action) || mood === "triunfo" || mood === "alivio" || mood === "engracado") return "feliz";
   return "neutro";
 }

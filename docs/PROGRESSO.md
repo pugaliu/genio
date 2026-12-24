@@ -260,3 +260,11 @@ FASE V2-30 CONCLUIDA — títulos inteligentes: o Claude vê os outliers do nich
 - **Só num vídeo** (Produção → cartão do job → "🤖 Claude"): "do molde" ou outra versão (`jobs.ai_model`, `setJobModel`, ação `model` em `/api/jobs/[id]`); vale para as próximas etapas (ex.: refazer o roteiro com outra versão); o Short herda a versão do vídeo de origem.
 - `runClaude` resolve a versão pelo `jobId` (`modelForJob`: a do vídeo → a do molde); chamadas fora de vídeo seguem no `sonnet`. Opus/Fable ganham +50% de tempo-limite. No Codex (ChatGPT) a escolha não se aplica.
 - Testado: `claude -p --model claude-opus-5-6` responde (Claude Code 2.1.355); migração no banco real (3 moldes → Opus 5.6); troca no job (molde → Sonnet → de volta); `typecheck`, `lint` e `build` ok.
+
+## Biblioteca do palitinho: desenhos prontos e movimento capturado (23/12/2026)
+
+- **8.269 desenhos prontos** (`lib/stickIcons.ts`, `remotion/stick/drawings.tsx`): pacotes `@iconify-json/tabler` (MIT) e `@iconify-json/game-icons` (CC BY 3.0), sem ícones de programa/marcas. O roteiro pede por nome (`stick.items`: nome, lugar mão/chão/fundo/céu, cor, tamanho); o Gênio acha sem Claude e sem internet, desenha com contorno de tinta que treme, entrada com mola, e guarda a cópia no job. Crédito dos Game-icons automático na descrição.
+- **48 movimentos de pessoas reais** (`remotion/stick/motion.ts`, `motion-data.json`, 278 KB, CMU MoCap): andar, correr, lutar, cair e zumbis refeitos; o pé não escorrega, a ação começa na pose da anterior e à noite o corpo ganha um contorno de luar.
+- **34 ações novas** (sentar, chorar, rir, dançar, cavar, rastelar, cortar lenha, pescar, remar, cozinhar, telefonar, violino…), 54 no total, com as ferramentas em `tools.tsx`.
+- **Moldes:** vale sozinho para todo vídeo novo no estilo palitinho (Espantalho e Mundo Torto). A biblioteca (Moldes → Biblioteca) ganhou a busca "Desenhos prontos", em português ou inglês.
+- Testado: `npm run test:stick-art` (novo), `test:stick`, `test:scene-edit`, `test:infoproduct`, `test:pace`, `test:quality`, `test:setup`, `typecheck`, `lint` e `build`; 28 cenas conferidas a olho e prévias refeitas. **Não foi produzido um vídeo inteiro** com a biblioteca nova.

@@ -10,7 +10,7 @@ export async function POST(req: Request) {
   const body = Body.safeParse(await req.json().catch(() => ({})));
   if (!body.success) return Response.json({ error: "Pedido inválido." }, { status: 400 });
   const dir = body.data.dir || null;
-  if (dir && !(fs.existsSync(dir) && fs.statSync(dir).isDirectory())) return Response.json({ error: "Essa pasta não existe." }, { status: 400 });
+  if (dir && !(fs.existsSync(/*turbopackIgnore: true*/ dir) && fs.statSync(/*turbopackIgnore: true*/ dir).isDirectory())) return Response.json({ error: "Essa pasta não existe." }, { status: 400 });
   try {
     return Response.json({ candidates: await scanForImport(dir) });
   } catch (e) {

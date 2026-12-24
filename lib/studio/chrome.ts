@@ -38,7 +38,7 @@ export async function openPlainChrome(profileDir: string, url: string): Promise<
   if (!exe) throw new Error("Não achei o Google Chrome instalado. Instale o Chrome (google.com/chrome) e tente de novo.");
   fs.mkdirSync(profileDir, { recursive: true });
   const port = await freePort();
-  const proc = spawn(
+  const proc = spawn(/*turbopackIgnore: true*/ 
     exe,
     [`--user-data-dir=${profileDir}`, `--remote-debugging-port=${port}`, "--remote-allow-origins=http://127.0.0.1", "--no-first-run", "--no-default-browser-check", "--new-window", url],
     { stdio: "ignore", windowsHide: false },

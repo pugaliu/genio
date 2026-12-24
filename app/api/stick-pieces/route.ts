@@ -5,11 +5,16 @@ import { z } from "zod";
 import { BUILTIN_CATALOG } from "@/remotion/stick/catalog";
 import { PIECE_KINDS } from "@/remotion/stick/pieces";
 import { createPieces, getPiece, listPieces, PIECE_ID_RE, slugify } from "@/lib/stickLibrary";
+import { drawingCount, searchDrawings } from "@/lib/stickIcons";
+import motionData from "@/remotion/stick/motion-data.json";
 import { ClaudeLimitError } from "@/lib/claude";
 
-export async function GET() {
+/** Com ?q= devolve os desenhos prontos que batem com a busca. */
+export async function GET(req: Request) {
   await connection();
-  return Response.json({ builtin: BUILTIN_CATALOG, pieces: listPieces() });
+  const q = new URL(req.url).searchParams.get("q")?.slice(0, 60);
+  if (q) return Response.json({ drawings: searchDrawings(q, 36).map(({ id, entry }) => ({ id, body: entry.body, box: entry.box })) });
+  return Response.json({ builtin: BUILTIN_CATALOG, pieces: listPieces(), drawingCount: drawingCount(), motionCount: Object.keys(motionData.clips).length });
 }
 
 const Body = z.object({

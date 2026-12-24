@@ -8,7 +8,7 @@ const TYPES: Record<string, string> = { ".mp3": "audio/mpeg", ".wav": "audio/wav
 export async function GET(req: Request) {
   const file = new URL(req.url).searchParams.get("f") ?? "";
   if (!canPreview(file)) return new Response("Arquivo não encontrado.", { status: 404 });
-  const data = fs.readFileSync(file);
+  const data = fs.readFileSync(/*turbopackIgnore: true*/ file);
   return new Response(new Uint8Array(data), {
     headers: { "Content-Type": TYPES[path.extname(file).toLowerCase()] ?? "application/octet-stream", "Content-Length": String(data.length), "Cache-Control": "no-store" },
   });

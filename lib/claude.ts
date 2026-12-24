@@ -175,7 +175,7 @@ export function parseLimitReset(text: string, now = new Date()): Date {
 let cachedExe: string | null = null;
 
 export function resolveClaudeExecutable(): string {
-  if (cachedExe && fs.existsSync(cachedExe)) return cachedExe;
+  if (cachedExe && fs.existsSync(/*turbopackIgnore: true*/ cachedExe)) return cachedExe;
   const env = getToolEnv();
   const pathVar = Object.entries(env).find(([k]) => k.toLowerCase() === "path")?.[1] ?? "";
   const dirs = pathVar.split(path.delimiter).filter(Boolean);
