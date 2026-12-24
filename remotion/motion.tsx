@@ -5,8 +5,9 @@
 // - texto animado: KineticText faz as palavras entrarem uma a uma.
 // Nível 0 (ou ausente nas props) = exatamente como antes; 1 leve, 2 médio (padrão dos moldes), 3 forte.
 import React, { createContext, useContext } from "react";
-import { AbsoluteFill, Easing, interpolate, random } from "remotion";
+import { AbsoluteFill, interpolate, random } from "remotion";
 import { useCurrentFrame, useVideoConfig } from "./clock";
+import { EASE } from "./ease";
 
 export const PARTICLE_KINDS = ["nenhuma", "poeira", "bokeh", "brilhos", "pixels", "papel", "estrelas"] as const;
 export type ParticleKind = (typeof PARTICLE_KINDS)[number];
@@ -23,7 +24,7 @@ export function useExit(): React.CSSProperties {
   const { dyn, dur } = useMotion();
   const frame = useCurrentFrame();
   if (!dyn || !dur) return {};
-  const k = interpolate(frame, [dur - 8, dur + 6], [0, 1], { ...clamp, easing: Easing.in(Easing.cubic) });
+  const k = interpolate(frame, [dur - 8, dur + 6], [0, 1], { ...clamp, easing: EASE.exit });
   if (k <= 0) return {};
   return { opacity: 1 - k, transform: `translateY(${(-24 * k * dyn).toFixed(2)}px) scale(${(1 + 0.03 * k * dyn).toFixed(4)})` };
 }
@@ -42,7 +43,7 @@ export const KineticText: React.FC<{ text: string; delay?: number; stagger?: num
       {words.map((w, i) => {
         if (/^\s+$/.test(w)) return w;
         const d = delay + wi++ * step;
-        const p = interpolate(frame - d, [0, 10], [0, 1], { ...clamp, easing: Easing.out(Easing.back(1.6)) });
+        const p = interpolate(frame - d, [0, 10], [0, 1], { ...clamp, easing: EASE.pop });
         const o = interpolate(frame - d, [0, 6], [0, 1], clamp) * (1 - out);
         return (
           <span key={i} style={{ display: "inline-block", opacity: o, transform: `translateY(${((1 - p) * 30 * dyn - out * 20).toFixed(2)}px) scale(${(0.85 + 0.15 * p).toFixed(4)})` }}>
@@ -135,7 +136,7 @@ export const SceneMotion: React.FC<{ dyn: number; dur: number; index: number; pa
   if (!ownCamera) {
     const p = interpolate(frame, [0, Math.max(1, dur)], [0, 1], clamp);
     const dir = index % 2 ? -1 : 1;
-    const scale = 1 + 0.025 * k + 0.03 * k * p + 0.04 * k * interpolate(frame, [dur - 4, dur + 10], [0, 1], { ...clamp, easing: Easing.in(Easing.quad) });
+    const scale = 1 + 0.025 * k + 0.03 * k * p + 0.04 * k * interpolate(frame, [dur - 4, dur + 10], [0, 1], { ...clamp, easing: EASE.cameraOut });
     const dx = Math.sin(frame / 70 + index) * 10 * k * dir;
     const dy = Math.cos(frame / 90 + index * 1.7) * 6 * k;
     const rot = Math.sin(frame / 110 + index) * 0.35 * k;

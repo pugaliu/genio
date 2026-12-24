@@ -10,6 +10,7 @@ import { SAMPLE_DURATION, presetStyle } from "./captions/style";
 import { FADE_FRAMES, type RenderScene, type VideoProps } from "./types";
 import { toBase } from "./clock";
 import { SceneMotion } from "./motion";
+import { linkBetween, Linked, type Link } from "./link";
 import { paceProfile, scenePace } from "./pace";
 import { learnedFontCss } from "./learned";
 import { ChannelAvatar, ChannelBanner, ChannelWatermark, sampleKit } from "./kit/ChannelKit";
@@ -37,6 +38,9 @@ export const Video: React.FC<VideoProps> = (props) => {
   const scaled = (s: RenderScene): RenderScene => (k === 1 ? s : { ...s, startFrame: s.startFrame * k, durationInFrames: s.durationInFrames * k, speechFrames: s.speechFrames * k });
   const look = atlasLook(props); // mapa animado e selo de data/lugar dos estilos de fotos
   const dyn = props.edit?.dynamics ?? 0; // movimento (Fase 24); ausente = 0 = como antes
+  // emenda visual: links[i] = como a cena i nasce da anterior (null = transição do molde)
+  const links: (Link | null)[] = props.scenes.map((s, i) => (i && props.edit?.link ? linkBetween(scaled(props.scenes[i - 1]), scaled(s), style.ownCamera === true) : null));
+  const overlap = (i: number) => links[i]?.frames ?? fadeOf(i);
   return (
     <AbsoluteFill style={{ background: props.custom?.palette.background ?? style.background }}>
       {props.scenes.map((s0, i) => {
@@ -58,11 +62,12 @@ export const Video: React.FC<VideoProps> = (props) => {
           <Sequence
             key={s0.id}
             from={s0.startFrame}
-            durationInFrames={s0.durationInFrames + (i === last ? 0 : real(fadeOf(i + 1)))}
+            durationInFrames={s0.durationInFrames + (i === last ? 0 : real(overlap(i + 1)))}
             premountFor={real(15)}
             name={`${s0.id} ${s0.visual.type}`}
           >
-            <FadeIn frames={i === 0 ? 0 : fadeOf(i)} slide={slide} punch={i === 0 ? 0 : profiles[i].punch}>
+            <Linked into={links[i]} out={links[i + 1] ?? null} end={s.durationInFrames}>
+            <FadeIn frames={i === 0 || links[i] || s0.reveal ? 0 : fadeOf(i)} slide={slide} punch={i === 0 || links[i] ? 0 : profiles[i].punch}>
               {framed && !atlas ? (
                 <VerticalFrame scene={s} background={style.background}>
                   {scene}
@@ -71,6 +76,7 @@ export const Video: React.FC<VideoProps> = (props) => {
                 scene
               )}
             </FadeIn>
+            </Linked>
             {look && s0.visual.stamp && !atlas && (!s0.isChapterStart || short) && <Stamp text={s0.visual.stamp} look={look} dur={s.durationInFrames} />}
             {/* Fase 13: chamada do produto animada na tela (por cima da cena; sai antes da troca) */}
             {s0.cta && <ProductCta cta={{ ...s0.cta, accent: s0.cta.accent ?? props.custom?.palette.accent ?? style.accent }} durationInFrames={s.durationInFrames} raised={!short && (props.burnSubtitles || !!props.captionStyle)} />}

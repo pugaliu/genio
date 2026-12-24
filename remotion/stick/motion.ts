@@ -31,6 +31,15 @@ export function sinceHit(action: string, t: number): number | null {
   return (f - last) / FPS;
 }
 
+/** Segundos até a próxima batida (para o corpo se preparar); null = a ação não bate. */
+export function untilHit(action: string, t: number): number | null {
+  const c = clipOf(action);
+  if (!c?.hits?.length) return null;
+  const f = (t * FPS) % c.n;
+  const next = c.hits.find((h) => h > f) ?? c.hits[0] + c.n;
+  return (next - f) / FPS;
+}
+
 const KEYS = ["neck", "head", "le", "lh", "re", "rh", "lk", "lf", "rk", "rf", "lt", "rt"] as const;
 
 /** Corpo do movimento capturado no tempo t, com curva suave (Catmull-Rom) entre os quadros guardados. */

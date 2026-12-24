@@ -50,3 +50,7 @@ next-env.d.ts
 # notas e scripts pessoais do dono
 /logs-noite/
 /limpar-uploads.ps1
+
+# restos de Python e do build de conferência
+__pycache__/
+/.next-check/

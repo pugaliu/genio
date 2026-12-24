@@ -6,9 +6,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { availableLocalVoices, localVoiceReady, MODELS_DIR, parseVoiceId } from "./localVoices";
 import { DATA_DIR, ROOT_DIR } from "./paths";
+import { ffmpeg } from "./proc";
+import { masterFilter } from "./voiceMaster";
+import { speechText, speechTokens } from "./speechText";
+import { STUDIO_PYTHON, studioCatalog, studioSample, studioTask } from "./studioVoices";
 import { getToolEnv } from "./toolEnv";
 
-export type Voice = { id: string; locale: string; gender: string; personalities: string };
+export type Voice = { id: string; locale: string; gender: string; personalities: string; name?: string };
 
 const CACHE_FILE = path.join(DATA_DIR, "cache", "edge-tts-voices.json");
 const CACHE_MAX_AGE_MS = 7 * 24 * 3600_000;
@@ -108,6 +112,8 @@ async function listEdgeVoices(): Promise<{ voices: Voice[]; source: "edge-tts" |
 }
 
 export function defaultVoiceFor(language: string, voices: Voice[], preferGender?: string): string {
+  const studio = voices.filter((v) => v.id.startsWith("studio:"));
+  if (studio.length && language.startsWith("pt")) return (studio.find((v) => !preferGender || v.gender.toLowerCase() === preferGender.toLowerCase()) ?? studio[0]).id;
   const same = voices.filter((v) => v.locale === language);
   const sameLang = same.length ? same : voices.filter((v) => v.locale.startsWith(language.slice(0, 2) + "-"));
   const pick = sameLang.find((v) => !preferGender || v.gender.toLowerCase() === preferGender.toLowerCase()) ?? sameLang[0];
@@ -124,8 +130,8 @@ export const SAMPLE_TEXTS: Record<string, string> = {
 };
 
 // Gera (ou reaproveita) um MP3 curto com a voz e a velocidade escolhidas. Devolve o nome do arquivo.
-export async function makeVoicePreview(voiceId: string, rate: string, text?: string): Promise<string> {
-  if (parseVoiceId(voiceId).engine !== "edge") return makeLocalPreview(voiceId, rate, text);
+export async function makeVoicePreview(voiceId: string, rate: string, text?: string, language = "pt-BR"): Promise<string> {
+  if (parseVoiceId(voiceId).engine !== "edge") return makeLocalPreview(voiceId, rate, text, language);
   if (!/^[a-z]{2,3}-[A-Za-z0-9-]+Neural$/.test(voiceId)) throw new Error("Voz inválida.");
   if (!/^[+-]\d{1,2}%$/.test(rate)) throw new Error("Velocidade inválida.");
   const sample = (text?.trim() || SAMPLE_TEXTS[voiceId.slice(0, 2)] || SAMPLE_TEXTS.en).slice(0, 300);
@@ -151,12 +157,28 @@ export async function makeVoicePreview(voiceId: string, rate: string, text?: str
   return file;
 }
 
-/** Amostra com voz local (Kokoro/Piper): WAV gerado pelo worker/tts_local.py. */
-async function makeLocalPreview(voiceId: string, rate: string, text?: string): Promise<string> {
+/** Amostra que vem com o app, na velocidade pedida. */
+async function studioReadySample(voice: string, rate: string): Promise<string> {
+  if (!/^[+-]\d{1,2}%$/.test(rate)) throw new Error("Velocidade inválida.");
+  const src = studioSample(voice);
+  const file = `${crypto.createHash("sha1").update(`${voice}|${rate}|${fs.statSync(src).mtimeMs}`).digest("hex").slice(0, 16)}.wav`;
+  const full = path.join(VOICE_PREVIEW_DIR, file);
+  if (fs.existsSync(full) && fs.statSync(full).size > 0) return file;
+  fs.mkdirSync(VOICE_PREVIEW_DIR, { recursive: true });
+  const speed = 1 + parseInt(rate, 10) / 100;
+  await ffmpeg(["-i", src, "-af", `${speed === 1 ? "" : `atempo=${speed.toFixed(3)},`}${await masterFilter(src)}`, "-c:a", "pcm_s16le", full]);
+  return file;
+}
+
+/** Amostra com voz local (Estúdio/Kokoro/Piper): WAV gerado pelo worker/tts_local.py. */
+async function makeLocalPreview(voiceId: string, rate: string, text?: string, language = "pt-BR"): Promise<string> {
   const { engine, voice } = parseVoiceId(voiceId);
+  // Estúdio em português, sem texto próprio: a amostra já vem pronta com o app
+  const ready = engine === "studio" && !text?.trim() && language.startsWith("pt") && studioCatalog().some((v) => v.id === voice);
+  if (ready) return studioReadySample(voice, rate);
   if (!localVoiceReady(voiceId)) throw new Error("Os arquivos dessa voz local não foram baixados (veja docs/PENDENTE.md).");
   if (!/^[+-]\d{1,2}%$/.test(rate)) throw new Error("Velocidade inválida.");
-  const lang = engine === "kokoro" ? ({ p: "pt", a: "en", b: "en", e: "es", f: "fr", i: "it" } as Record<string, string>)[voice[0]] ?? "en" : voice.slice(0, 2);
+  const lang = engine === "studio" ? language.slice(0, 2) : engine === "kokoro" ? ({ p: "pt", a: "en", b: "en", e: "es", f: "fr", i: "it" } as Record<string, string>)[voice[0]] ?? "en" : voice.slice(0, 2);
   const sample = (text?.trim() || SAMPLE_TEXTS[lang] || SAMPLE_TEXTS.en).slice(0, 300);
   const hash = crypto.createHash("sha1").update(`${voiceId}|${rate}|${sample}`).digest("hex").slice(0, 16);
   const file = `${hash}.wav`;
@@ -164,9 +186,12 @@ async function makeLocalPreview(voiceId: string, rate: string, text?: string): P
   if (fs.existsSync(full) && fs.statSync(full).size > 0) return file;
   fs.mkdirSync(VOICE_PREVIEW_DIR, { recursive: true });
   const task = path.join(VOICE_PREVIEW_DIR, `${hash}.task.json`);
-  fs.writeFileSync(task, JSON.stringify({ engine, voice, rate, models: MODELS_DIR, items: [{ id: "preview", text: sample, audio: full, words: full + ".words.json" }] }), "utf8");
+  const item = { id: "preview", text: sample, audio: full, words: full + ".words.json" };
+  const studio = engine === "studio";
+  if (studio) fs.writeFileSync(task, JSON.stringify({ ...studioTask(voice, rate, language), items: [{ ...item, text: speechText(sample, language), tokens: speechTokens(sample, language) }] }), "utf8");
+  else fs.writeFileSync(task, JSON.stringify({ engine, voice, rate, models: MODELS_DIR, items: [item] }), "utf8");
   const r = await new Promise<ExecResult>((resolve) => {
-    const child = spawn("python", [path.join(ROOT_DIR, "worker", "tts_local.py"), task], { env: getToolEnv(), windowsHide: true });
+    const child = spawn(studio ? STUDIO_PYTHON : "python", [path.join(ROOT_DIR, "worker", studio ? "tts_studio.py" : "tts_local.py"), task], { env: getToolEnv(), windowsHide: true });
     let stdout = "";
     let stderr = "";
     const timer = setTimeout(() => child.kill(), 180_000);

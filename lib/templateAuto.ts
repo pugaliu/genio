@@ -85,7 +85,7 @@ export function buildAutoPrompt(req: AutoRequest, voices: Voice[]): string {
     "- name: nome curto do molde/canal (pode sugerir um nome de canal original).",
     "- format: 'short' SÓ se a descrição ou os links pedirem Shorts/vídeos curtos/verticais; senão 'long'. Em 'short', shortSeconds de 25 a 60 (uma história completa costuma render em 30 a 50).",
     "- targetMinutes: inteiro entre 8 e 60 (em 'short', use 8).",
-    "- voiceId: escolha UMA voz da lista abaixo, do mesmo idioma do canal, combinando com o tom. voiceRate: '+0%', '-5%', '+10%' etc. (entre -20% e +20%).",
+    "- voiceId: escolha UMA voz da lista abaixo, do mesmo idioma do canal, combinando com o tom. Prefira as \"studio:\" (as mais naturais) para canais em português. voiceRate: '+0%', '-5%', '+10%' etc. (entre -20% e +20%).",
     `- visualStyle: ${BUILTIN_STYLES.map((s) => `${s.id} = ${s.hint}`).join(" | ")}`,
     "- scriptRules.hook: como abrir os primeiros 30–60 s (técnica do gancho, com um exemplo).",
     "- scriptRules.structure: estrutura do roteiro (capítulos, ritmo, viradas, como manter retenção, como encerrar).",
@@ -118,7 +118,7 @@ export function draftToTemplate(d: Draft, req: AutoRequest, voices: Voice[]): Te
   const language = VOICE_LOCALES.has(d.language)
     ? d.language
     : (LANGUAGES.find((l) => l.code.slice(0, 2) === d.language.slice(0, 2).toLowerCase())?.code ?? req.language ?? base.language);
-  const voice = voices.find((v) => v.id === d.voiceId && v.locale.slice(0, 2) === language.slice(0, 2));
+  const voice = voices.find((v) => v.id === d.voiceId && (v.id.startsWith("studio:") || v.locale.slice(0, 2) === language.slice(0, 2)));
   const notes = [d.notes.trim(), d.research.trim() ? `Pesquisa do molde automático:\n${d.research.trim()}` : ""]
     .filter(Boolean)
     .join("\n\n");

@@ -5,13 +5,13 @@ import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { makeVoicePreview, VOICE_PREVIEW_DIR } from "@/lib/voices";
 
-const Body = z.object({ voiceId: z.string().max(100), rate: z.string().max(5), text: z.string().max(300).optional() });
+const Body = z.object({ voiceId: z.string().max(100), rate: z.string().max(5), text: z.string().max(300).optional(), language: z.string().max(10).optional() });
 
 export async function POST(request: Request) {
   const body = Body.safeParse(await request.json().catch(() => null));
   if (!body.success) return Response.json({ error: "Pedido inválido." }, { status: 400 });
   try {
-    const file = await makeVoicePreview(body.data.voiceId, body.data.rate, body.data.text);
+    const file = await makeVoicePreview(body.data.voiceId, body.data.rate, body.data.text, body.data.language);
     return Response.json({ url: `/api/voices/preview?f=${file}` });
   } catch (e) {
     return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 502 });

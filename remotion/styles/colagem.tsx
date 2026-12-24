@@ -6,7 +6,7 @@ import { useCurrentFrame } from "../clock";
 import { loadFont as loadMarker } from "@remotion/google-fonts/PermanentMarker";
 import { loadFont as loadType } from "@remotion/google-fonts/SpecialElite";
 import { loadFont as loadCaveat } from "@remotion/google-fonts/Caveat";
-import { Captions, countUp, fitFont, SANS, SERIF, useLayout } from "../common";
+import { Captions, countUp, fitFont, itemAt, SANS, SERIF, statSpan, useLayout } from "../common";
 import type { RenderScene, VideoProps } from "../types";
 import type { StyleDef } from "./index";
 
@@ -181,7 +181,7 @@ const Scene: React.FC<{ scene: RenderScene; video: VideoProps }> = ({ scene }) =
   const v = scene.visual;
   const t = v.type;
   const photo = (t === "stock_image" || t === "map" || t === "stick") && scene.imageUrl;
-  const statP = interpolate(frame, [8, 50], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const statP = interpolate(frame, statSpan(scene, 8, 50), [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const mapDrop = useDrop(18, scene.id + "m");
   const chapDrop = useDrop(2, scene.id + "c");
   return (
@@ -212,7 +212,7 @@ const Scene: React.FC<{ scene: RenderScene; video: VideoProps }> = ({ scene }) =
           )}
           <div style={{ display: "flex", flexWrap: "wrap", gap: 40, justifyContent: "center", maxWidth: vertical ? 900 : 1700 }}>
             {(v.items ?? []).slice(0, 5).map((it, i) => (
-              <PostIt key={i} text={it} i={i} seed={scene.id} delay={10 + i * Math.max(8, Math.floor((scene.speechFrames * 0.6) / Math.max(1, (v.items ?? []).length)))} />
+              <PostIt key={i} text={it} i={i} seed={scene.id} delay={itemAt(scene, i, 10, Math.max(8, Math.floor((scene.speechFrames * 0.6) / Math.max(1, (v.items ?? []).length))))} />
             ))}
           </div>
         </AbsoluteFill>

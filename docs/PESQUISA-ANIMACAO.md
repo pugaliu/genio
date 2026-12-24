@@ -11,7 +11,12 @@ que várias repetem, o que é princípio de animação ou o que está em documen
 | Planejar antes de desenhar: história em batidas, depois as cenas | `worker/steps/research.ts` (enredo) → `script.ts` |
 | Uma ação clara por cena, que se entende sem som; causa e efeito entre cenas | `animationCraftLines` em `lib/craft.ts` |
 | Tudo sai do quadro atual, nada de relógio ou sorteio solto | `remotion/toy/`, `remotion/stick/` (regra no topo de `toy/world.tsx`) |
-| Entrada rápida que assenta, saída que acelera, deslocamento suave nas pontas; uma curva por tipo de elemento | `spring` (`stick/drawings.tsx`), câmera e mapas |
+| Entrada rápida que assenta, saída que acelera, deslocamento suave nas pontas; uma curva por tipo de elemento | `remotion/ease.ts`: 7 curvas (`EASE`) e 5 molas (`SPRINGS`), usadas por todos os estilos, pelo palitinho, pelo 3D e pelos mapas. `npm run test:motion` falha se aparecer curva solta fora dali. (Antes desta correção só os desenhos, a câmera e os mapas seguiam a regra, cada um com a sua cópia) |
+| Cada coisa aparece quando é dita | `lib/wordCues.ts`: desenhos do palitinho/3D (`items[].word`), itens de lista e números entram na palavra, pelo tempo real da voz |
+| Corte na batida da música | `lib/beat.ts`: a imagem troca até 0,3 s antes ou depois para cair na batida; a voz não sai do lugar. Música sem batida clara não mexe em nada |
+| Silêncio antes da revelação | `lib/reveal.ts`, campo `reveal` do roteiro: pausa de 0,75 s (Short 0,45 s), música e efeitos mudos, corte seco e impacto na palavra |
+| O fim de uma cena vira o começo da outra | `remotion/link.tsx`: recorte na forma do objeto, mergulho e arrasto, só em algumas trocas |
+| Preparação antes da ação e reação exagerada depois | `remotion/stick/cartoon.ts`: agacha, estica e amassa, no 2D e no 3D; mais forte no humor, contido no drama |
 | Elementos entram um depois do outro, não juntos | desenhos, clones, olhos no céu, listas |
 | Fundo, meio e frente em profundidades diferentes | cenários 3D (`toy/set.tsx`), paralaxe do palitinho |
 | Movimento de corpo de verdade vale mais que pose trocada | movimento capturado, agora também no 3D |

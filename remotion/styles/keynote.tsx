@@ -4,7 +4,7 @@ import { AbsoluteFill, interpolate } from "remotion";
 import { useCurrentFrame } from "../clock";
 import { KineticText } from "../motion";
 import { paceProfile, scenePace } from "../pace";
-import { Captions, countUp, fitFont, KenBurns, SANS, useAppear } from "../common";
+import { Captions, countUp, fitFont, itemAt, KenBurns, SANS, statSpan, useAppear } from "../common";
 import type { RenderScene, VideoProps } from "../types";
 import type { StyleDef } from "./index";
 
@@ -129,7 +129,7 @@ const ListSlide: React.FC<{ scene: RenderScene }> = ({ scene }) => {
     <AbsoluteFill style={{ justifyContent: "center", padding: "60px 200px 0" }}>
       {scene.visual.heading && <div style={{ ...h, fontFamily: SANS, color: INK, fontWeight: 800, fontSize: 72, marginBottom: 50 }}>{scene.visual.heading}</div>}
       {items.map((it, i) => (
-        <Item key={i} text={it} i={i} delay={10 + i * spread} color={accentOf(scene)} />
+        <Item key={i} text={it} i={i} delay={itemAt(scene, i, 10, spread)} color={accentOf(scene)} />
       ))}
     </AbsoluteFill>
   );
@@ -137,7 +137,7 @@ const ListSlide: React.FC<{ scene: RenderScene }> = ({ scene }) => {
 
 const StatSlide: React.FC<{ scene: RenderScene }> = ({ scene }) => {
   const frame = useCurrentFrame();
-  const p = interpolate(frame, [4, 45], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const p = interpolate(frame, statSpan(scene, 4, 45), [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const value = scene.visual.statValue || "";
   const a = useAppear(0);
   const b = useAppear(18);

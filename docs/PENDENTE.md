@@ -112,3 +112,5 @@
   - **Aprendizado:** só começa com **4 ou mais vídeos no ar e medidos** no mesmo molde; aí aparece em **Moldes → (molde) → Títulos** o ranking de ângulos e a regra "📊 Títulos" nas regras aprendidas.
   - **Ajustes no molde:** em **Moldes → (molde) → Títulos** escolha o tamanho máximo, se pode MAIÚSCULAS e emoji (padrão: 70 caracteres, no máx. 1 palavra em maiúsculas, sem emoji).
   - **Conferir:** os vídeos **28 e 30** estão com o mesmo link do YouTube (`B4M3VlMs3IU`) no banco — um deles provavelmente foi enviado duas vezes ou ficou com o link errado. Veja no Studio qual é qual; se precisar, me diga que eu corrijo.
+
+- **Vozes do Estúdio (24/12/2026):** abra Moldes → (um molde) → Voz, ouça com ▶ e escolha. Sugestões: Espantalho → Joaquim; Frente de Batalha → Heitor ou Otávio; Mundo Torto → Igor; Mundo Estranho → Miguel; Mundo 3D → Caio. As medidas dizem que elas falam certo e à brasileira, mas ninguém ouviu ainda: se alguma soar mal, diga qual e eu refaço. A narração leva umas 2 vezes a duração do áudio (10 min de voz ≈ 20 min).

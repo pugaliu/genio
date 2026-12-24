@@ -6,7 +6,7 @@ import { AbsoluteFill, Img, interpolate, random } from "remotion";
 import { useCurrentFrame } from "../clock";
 import { loadFont as loadKalam } from "@remotion/google-fonts/Kalam";
 import { loadFont as loadGaegu } from "@remotion/google-fonts/Gaegu";
-import { Captions, countUp, fitFont, useLayout } from "../common";
+import { Captions, countUp, fitFont, itemAt, statSpan, useLayout } from "../common";
 import type { RenderScene, VideoProps } from "../types";
 import type { StyleDef } from "./index";
 
@@ -195,7 +195,7 @@ const Scene: React.FC<{ scene: RenderScene; video: VideoProps }> = ({ scene }) =
   const photo = (t === "stock_image" || t === "map" || t === "stick") && scene.imageUrl;
   const items = (v.items ?? []).slice(0, 6);
   const step = Math.max(9, Math.floor((scene.speechFrames * 0.6) / Math.max(1, items.length)));
-  const statP = interpolate(f, [6, 45], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const statP = interpolate(f, statSpan(scene, 6, 45), [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   return (
     <AbsoluteFill>
       <Paper scene={scene} />
@@ -214,12 +214,12 @@ const Scene: React.FC<{ scene: RenderScene; video: VideoProps }> = ({ scene }) =
           )}
           <div style={{ display: "flex", flexDirection: "column", gap: 22, alignItems: "flex-start" }}>
             {items.map((it, i) => (
-              <div key={i} style={{ display: "flex", alignItems: "center", gap: 26, opacity: f >= 8 + i * step ? 1 : 0 }}>
+              <div key={i} style={{ display: "flex", alignItems: "center", gap: 26, opacity: f >= itemAt(scene, i, 8, step) ? 1 : 0 }}>
                 <div style={{ position: "relative", width: 70, height: 70 }}>
                   <RoughBox w={70} h={70} seed={`${scene.id}c${i}`} width={5} />
-                  <DrawnPath d="M10 38 L28 60 L66 4" len={110} delay={8 + i * step + 6} w={70} h={70} style={{ position: "absolute", left: 4, top: -6 }} width={10} />
+                  <DrawnPath d="M10 38 L28 60 L66 4" len={110} delay={itemAt(scene, i, 8, step) + 6} w={70} h={70} style={{ position: "absolute", left: 4, top: -6 }} width={10} />
                 </div>
-                <HandText text={it} seed={`${scene.id}i${i}`} size={fitFont(it, 64, 40, 26)} delay={8 + i * step} />
+                <HandText text={it} seed={`${scene.id}i${i}`} size={fitFont(it, 64, 40, 26)} delay={itemAt(scene, i, 8, step)} />
               </div>
             ))}
           </div>

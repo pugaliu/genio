@@ -1,12 +1,14 @@
-// Vozes LOCAIS (rodam no PC, sem internet): Kokoro e Piper. Ids no molde: "kokoro:pm_alex", "piper:pt_BR-faber-medium".
+// Vozes LOCAIS (rodam no PC, sem internet): Estúdio (lib/studioVoices.ts), Kokoro e Piper.
+// Ids no molde: "studio:heitor", "kokoro:pm_alex", "piper:pt_BR-faber-medium".
 // Os modelos ficam em data/models/ (baixados uma vez; ver docs/PENDENTE.md). Sem eles, as vozes não aparecem na lista.
 import fs from "node:fs";
 import path from "node:path";
 import { DATA_DIR } from "./paths";
+import { studioCatalog, studioReady, studioVoiceReady } from "./studioVoices";
 
 export const MODELS_DIR = path.join(DATA_DIR, "models");
 
-export type TtsEngine = "edge" | "kokoro" | "piper";
+export type TtsEngine = "edge" | "studio" | "kokoro" | "piper";
 
 export const LOCAL_VOICES = [
   { id: "kokoro:pm_alex", locale: "pt-BR", gender: "Male", personalities: "Local · Kokoro (natural, sem internet)" },
@@ -21,7 +23,7 @@ export const LOCAL_VOICES = [
 ] as const;
 
 export function parseVoiceId(id: string): { engine: TtsEngine; voice: string } {
-  const m = /^(kokoro|piper):([\w.-]+)$/.exec(id);
+  const m = /^(studio|kokoro|piper):([\w.-]+)$/.exec(id);
   return m ? { engine: m[1] as TtsEngine, voice: m[2] } : { engine: "edge", voice: id };
 }
 
@@ -35,12 +37,14 @@ export function piperVoiceReady(voice: string): boolean {
 
 export function localVoiceReady(id: string): boolean {
   const { engine, voice } = parseVoiceId(id);
+  if (engine === "studio") return studioVoiceReady(voice);
   if (engine === "kokoro") return kokoroReady();
   if (engine === "piper") return piperVoiceReady(voice);
   return true;
 }
 
-/** Vozes locais disponíveis (modelos baixados). */
-export function availableLocalVoices() {
-  return LOCAL_VOICES.filter((v) => localVoiceReady(v.id));
+/** Vozes locais disponíveis (modelos baixados): as do Estúdio primeiro. */
+export function availableLocalVoices(): { id: string; locale: string; gender: string; personalities: string; name?: string }[] {
+  const studio = studioReady() ? studioCatalog().map((v) => ({ id: `studio:${v.id}`, locale: "pt-BR", gender: v.gender, name: v.name, personalities: `Estúdio · ${v.use}` })) : [];
+  return [...studio, ...LOCAL_VOICES.filter((v) => localVoiceReady(v.id))];
 }

@@ -47,9 +47,10 @@ export type StickItem = {
   place: (typeof DRAWING_PLACES)[number];
   color?: string; // #rrggbb
   size?: (typeof DRAWING_SIZES)[number];
+  word?: string; // palavra da narração em que o desenho entra
 };
 /** O desenho achado (o render põe na cena; o Remotion não lê os pacotes). */
-export type StickDrawing = StickItem & { id: string; body: string; box: number; line: boolean };
+export type StickDrawing = StickItem & { id: string; body: string; box: number; line: boolean; at?: number /* s: entra aqui (na palavra); negativo = já estava na cena anterior */ };
 
 // Estranhezas do mundo fictício (palitinho e 3D): o que está "errado" na cena
 export const STICK_ODDS = ["gigante", "minusculo", "clones", "flutuando", "cabeca_para_baixo", "cores_trocadas", "olhos_no_ceu", "duas_luas", "chuva_de_coisas", "cabeca_solta", "nas_alturas"] as const;
@@ -102,6 +103,8 @@ export type Scene = {
   visual: SceneVisual;
   /** efeitos sonoros desta cena (Fase 25): id do catálogo/biblioteca e a palavra da narração em que toca */
   sfx?: SceneSfx[];
+  /** palavra que revela: antes dela a voz faz uma pausa e a música some (lib/reveal.ts) */
+  reveal?: string;
   /** Fase 13: esta é a cena da chamada do produto (o render põe o cartão animado se o molde pedir) */
   productCta?: boolean;
 };
@@ -148,6 +151,10 @@ export type RenderScene = {
   visual: SceneVisual;
   imageUrl: string | null;
   blurUrl: string | null;
+  /** momentos em que as coisas da tela são ditas (s desde o começo da cena): itens da lista e número */
+  on?: { items?: number[]; stat?: number };
+  /** a cena começa logo depois do silêncio da revelação: corte seco */
+  reveal?: boolean;
   /** Fase 13: cartão animado da chamada do produto (só na cena da chamada, se o molde pedir) */
   cta?: SceneCta;
 };
@@ -160,7 +167,7 @@ export type VideoProps = {
   format?: VideoFormat; // "short" = vertical 1080x1920, legendas grandes no centro
   // estilo de edição do molde; pace = ritmo base 1 a 5 (ausente = 3, assim jobs antigos mantêm o mesmo hash dos pedaços)
   // dynamics = movimento extra (Fase 24: câmera, partículas, elementos entrando/saindo, texto animado), 0–3; ausente = 0
-  edit?: { transition: "fade" | "corte" | "slide"; zoom: "nenhum" | "suave" | "forte"; pace?: number; dynamics?: number };
+  edit?: { transition: "fade" | "corte" | "slide"; zoom: "nenhum" | "suave" | "forte"; pace?: number; dynamics?: number; link?: boolean /* emenda visual (remotion/link.tsx) */ };
   fps: number;
   width: number;
   height: number;

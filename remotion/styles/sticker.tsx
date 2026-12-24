@@ -2,11 +2,12 @@
 // (corte de adesivo), sombra e cantinho descolando, entrando com "tapa" (cresce, passa do ponto e assenta).
 // Títulos em letra gorda com contorno branco, listas em adesivos-pílula, número dentro de uma estrela/explosão.
 import React from "react";
-import { AbsoluteFill, Img, interpolate, random, spring } from "remotion";
+import { AbsoluteFill, Img, interpolate, random } from "remotion";
+import { springOf } from "../ease";
 import { useCurrentFrame, useVideoConfig } from "../clock";
 import { loadFont as loadLuckiest } from "@remotion/google-fonts/LuckiestGuy";
 import { loadFont as loadFredoka } from "@remotion/google-fonts/Fredoka";
-import { Captions, countUp, fitFont, useLayout } from "../common";
+import { Captions, countUp, fitFont, itemAt, statSpan, useLayout } from "../common";
 import type { RenderScene, VideoProps } from "../types";
 import type { StyleDef } from "./index";
 
@@ -21,7 +22,7 @@ const STICKERS = ["#ff4d6d", "#2ec4b6", "#ffbe0b", "#3a86ff", "#8338ec", "#fb560
 function useSlap(delay: number, seed: string) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const s = spring({ frame: frame - delay, fps, config: { damping: 9, stiffness: 160, mass: 0.7 } });
+  const s = springOf(frame - delay, fps, "sticker");
   const rot = (random(seed) - 0.5) * 10;
   return { opacity: Math.min(1, s * 3), transform: `rotate(${rot + (1 - s) * -14}deg) scale(${0.3 + s * 0.7})` } as React.CSSProperties;
 }
@@ -179,10 +180,10 @@ const BigWord: React.FC<{ text: string; seed: string; max?: number; color?: stri
   );
 };
 
-const Burst: React.FC<{ value: string; seed: string }> = ({ value, seed }) => {
+const Burst: React.FC<{ scene: RenderScene; value: string; seed: string }> = ({ scene, value, seed }) => {
   const frame = useCurrentFrame();
   const slap = useSlap(4, seed);
-  const p = interpolate(frame, [8, 46], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const p = interpolate(frame, statSpan(scene, 8, 46), [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const spin = frame * 0.3;
   const size = 540;
   return (
@@ -240,14 +241,14 @@ const Scene: React.FC<{ scene: RenderScene; video: VideoProps }> = ({ scene }) =
           {v.heading && <BigWord text={v.heading} seed={scene.id + "h"} max={96} />}
           <div style={{ display: "flex", flexWrap: "wrap", gap: 26, justifyContent: "center", maxWidth: vertical ? 960 : 1600 }}>
             {items.map((it, i) => (
-              <Pill key={i} text={it} color={STICKERS[i % STICKERS.length]} delay={10 + i * step} seed={`${scene.id}i${i}`} size={fitFont(it, 58, 38, 22)} />
+              <Pill key={i} text={it} color={STICKERS[i % STICKERS.length]} delay={itemAt(scene, i, 10, step)} seed={`${scene.id}i${i}`} size={fitFont(it, 58, 38, 22)} />
             ))}
           </div>
         </AbsoluteFill>
       )}
       {t === "stat" && (
         <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", padding: pad, gap: 20 }}>
-          <Burst value={v.statValue || ""} seed={scene.id + "b"} />
+          <Burst scene={scene} value={v.statValue || ""} seed={scene.id + "b"} />
           {v.statLabel && <Pill text={v.statLabel} color={INK} delay={16} seed={scene.id + "sl"} size={fitFont(v.statLabel, 54, 34, 36)} />}
         </AbsoluteFill>
       )}

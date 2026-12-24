@@ -4,7 +4,8 @@ import React from "react";
 import { random } from "remotion";
 import type { StickDrawing } from "../types";
 import { GROUND, INK, sin } from "./core";
-import { Icon, spring } from "./drawings";
+import { Icon } from "./drawings";
+import { spring } from "../ease";
 
 export const SkyEyes: React.FC<{ min: number; max: number; top: number; vertical: boolean; t: number; hx: number }> = ({ min, max, top, vertical, t, hx }) => {
   const w = max - min;

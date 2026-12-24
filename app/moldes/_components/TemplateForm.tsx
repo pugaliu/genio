@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -16,6 +16,7 @@ import type { Voice } from "@/lib/voices";
 import { btn, btnGhost, input, Field, Section } from "./ui";
 import { EditStyleSection } from "./EditStyleSection";
 import { CaptionSection } from "./CaptionSection";
+import { VoicePicker } from "./VoicePicker";
 import { QualitySection } from "./QualitySection";
 import { TitleSection } from "./TitleSection";
 import { ProductIdeas } from "./ProductIdeas";
@@ -35,8 +36,6 @@ export function TemplateForm({ initial, templateId, banner }: Props) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
-  const [preview, setPreview] = useState<{ loading: boolean; url?: string; error?: string }>({ loading: false });
-  const audioRef = useRef<HTMLAudioElement>(null);
 
   useEffect(() => {
     fetch("/api/voices")
@@ -57,39 +56,13 @@ export function TemplateForm({ initial, templateId, banner }: Props) {
   const setThumb = (k: keyof TemplateInput["thumbnailStyle"], v: string) =>
     set("thumbnailStyle", { ...t.thumbnailStyle, [k]: v } as TemplateInput["thumbnailStyle"]);
 
-  // Vozes do idioma escolhido (mesmo código; se não houver, mesmo idioma base).
-  const langVoices = useMemo(() => {
-    const exact = voices.filter((v) => v.locale === t.language);
-    const list = exact.length ? exact : voices.filter((v) => v.locale.slice(0, 2) === t.language.slice(0, 2));
-    if (t.voiceId && !list.some((v) => v.id === t.voiceId))
-      return [{ id: t.voiceId, locale: t.language, gender: "?", personalities: "voz atual" }, ...list];
-    return list;
-  }, [voices, t.language, t.voiceId]);
-
   function changeLanguage(code: string) {
-    const first = voices.find((v) => v.locale === code) ?? voices.find((v) => v.locale.slice(0, 2) === code.slice(0, 2));
+    const first = voices.find((v) => v.locale === code && !v.id.startsWith("studio:")) ?? voices.find((v) => v.locale.slice(0, 2) === code.slice(0, 2));
     setSaved(false);
-    setT((p) => ({ ...p, language: code, voiceId: p.voiceId.startsWith(code) ? p.voiceId : (first?.id ?? p.voiceId) }));
+    setT((p) => ({ ...p, language: code, voiceId: p.voiceId.startsWith(code) || p.voiceId.startsWith("studio:") ? p.voiceId : (first?.id ?? p.voiceId) }));
   }
 
   const rateNum = parseInt(t.voiceRate, 10) || 0;
-
-  async function playPreview() {
-    setPreview({ loading: true });
-    try {
-      const res = await fetch("/api/voices/preview", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ voiceId: t.voiceId, rate: t.voiceRate }),
-      });
-      const d = await res.json();
-      if (!res.ok) return setPreview({ loading: false, error: d.error ?? `HTTP ${res.status}` });
-      setPreview({ loading: false, url: d.url });
-      setTimeout(() => audioRef.current?.play().catch(() => {}), 50);
-    } catch (e) {
-      setPreview({ loading: false, error: String(e) });
-    }
-  }
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -223,16 +196,8 @@ export function TemplateForm({ initial, templateId, banner }: Props) {
       </Section>
 
       <Section title="Voz">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Voz" hint={voices.length ? `${langVoices.length} vozes para ${t.language}` : "Carregando vozes…"}>
-            <select className={input} value={t.voiceId} onChange={(e) => set("voiceId", e.target.value)}>
-              {langVoices.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.id.replace(/^[a-z]{2}-[A-Z]{2}-/, "").replace(/Neural$/, "")} · {v.gender === "Male" ? "masculina" : v.gender === "Female" ? "feminina" : v.gender} · {v.personalities}
-                </option>
-              ))}
-            </select>
-          </Field>
+        <VoicePicker voices={voices} value={t.voiceId} rate={t.voiceRate} language={t.language} onChange={(id) => set("voiceId", id)} />
+        <div className="mt-4 max-w-md">
           <Field label={`Velocidade: ${t.voiceRate}`} hint="0% = normal. Narração de documentário costuma ficar entre -5% e +10%.">
             <input
               type="range"
@@ -247,13 +212,6 @@ export function TemplateForm({ initial, templateId, banner }: Props) {
               className="w-full"
             />
           </Field>
-        </div>
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          <button type="button" onClick={playPreview} disabled={preview.loading || !t.voiceId} className={btnGhost}>
-            {preview.loading ? "Gerando amostra…" : "▶ Ouvir amostra"}
-          </button>
-          {preview.url && <audio ref={audioRef} src={preview.url} controls className="h-8" />}
-          {preview.error && <span className="text-sm text-red-600 dark:text-red-400">❌ {preview.error}</span>}
         </div>
       </Section>
 

@@ -140,3 +140,32 @@ export function animationCraftLines(): string[] {
     "- Poucos elementos: um protagonista, uma ameaça ou coadjuvante e 1 ou 2 objetos que importam. Tela cheia não se lê no celular.",
   ];
 }
+
+/** Escrever para a voz: regras das skills de narração (docs/PESQUISA-VOZ.md). A voz só interpreta o que o texto e a pontuação dão. */
+export function voiceCraftLines(language: string): string[] {
+  const pt = language.toLowerCase().startsWith("pt");
+  return [
+    "",
+    "## Escreva para o OUVIDO (a voz interpreta a pontuação)",
+    "- Leia em voz alta: uma ideia por frase, 6 a 18 palavras. Alterne: duas frases médias, uma bem curta. Frase longa sem respiro sai corrida.",
+    "- A palavra mais forte vai no FIM da frase: é nela que a voz cai.",
+    "- Pontuação é direção: ponto = queda firme; vírgula = respiro; reticências (…) = hesitação ou suspense, no máximo 1 a cada 5 frases; interrogação sobe o tom; exclamação só no auge. Não use travessão, parênteses nem ponto e vírgula.",
+    "- Emoção vem das palavras e do ritmo, não de maiúsculas. Nada de PALAVRAS EM CAIXA ALTA na narração.",
+    "- Listas faladas: diga quantos são, um item por frase, e feche com uma frase de conclusão.",
+    pt
+      ? "- Português do Brasil falado: \"a gente\", \"pra\" e \"tá\" quando o tom do canal deixar. Evite três consoantes duras seguidas, rimas sem querer e cacofonia (\"por cada\", \"uma mão\")."
+      : "- Use contractions and spoken phrasing; avoid tongue twisters and unintended rhymes.",
+    "- Nome estrangeiro difícil: use uma vez e depois troque por \"ele\", \"a cidade\", \"o navio\". Sigla pouco conhecida: escreva por extenso.",
+  ];
+}
+
+/** Silêncio antes da revelação. */
+export function revealLines(short: boolean): string[] {
+  return [
+    "",
+    "## Silêncio antes da revelação (campo reveal)",
+    `- ${short ? "No máximo UMA cena do Short" : "De 1 a 3 cenas do vídeo inteiro (no máximo uma por capítulo)"}: a da maior revelação. Preencha reveal com UMA palavra da narração dessa cena, escrita igual: a que entrega a surpresa.`,
+    "- O Gênio faz uma pausa de verdade antes da frase dessa palavra, a música some e volta de uma vez. Monte a frase para isso: suspense, ponto ou reticências, e então a frase curta que revela.",
+    "- Sem uma virada forte, não use: silêncio à toa parece defeito.",
+  ];
+}

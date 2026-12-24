@@ -17,7 +17,10 @@ import type { Caption, RenderScene, ScenesFile, VideoProps } from "../../remotio
 import { findProductScene, linkInDescription } from "../../lib/productLinks";
 import { regroupCaptions } from "../../remotion/captions/style";
 import { allCues, buildSfxTrack, readJobSounds } from "../../lib/sfx";
-import { ensureMusic, guessMood, isMusicMood } from "../../lib/musicSynth";
+import { beatShifts, type MusicSpan } from "../../lib/beat";
+import { duckExpression } from "../../lib/reveal";
+import { findWord, sceneCues, wordsIn } from "../../lib/wordCues";
+import { ensureMusic, guessMood, isMusicMood, MUSIC_STYLES } from "../../lib/musicSynth";
 import { CATALOG_IDS, moodLabel, type SoundMood } from "../../lib/soundCatalog";
 import { runJobSounds } from "./visuals";
 import type { Research } from "./research";
@@ -32,6 +35,13 @@ const CHUNK_SECONDS = 120; // 2 min por pedaço (em quadros: depende do fps do m
 
 // ───────────────────────── props ─────────────────────────
 
+/** Quanto a imagem de cada cena adianta/atrasa para cair na batida (quadros), gravado pelo render. */
+type CutsFile = { shifts: Record<string, number> };
+const cutsOf = (dir: string): Record<string, number> => {
+  const f = path.join(dir, "cuts.json");
+  return exists(f) ? readJson<CutsFile>(f).shifts : {};
+};
+
 export function buildProps(ctx: StepContext, baseUrl: string): VideoProps {
   const scenesFile = readJson<ScenesFile>(path.join(ctx.dir, "scenes.json"));
   const timeline = readJson<Timeline>(path.join(ctx.dir, "timeline.json"));
@@ -40,6 +50,13 @@ export function buildProps(ctx: StepContext, baseUrl: string): VideoProps {
   const cs = ctx.template.captionStyle;
   const styled = cs.preset !== "estilo" && (ctx.format === "short" || ctx.template.burnSubtitles);
   const byId = new Map(timeline.scenes.map((t) => [t.id, t]));
+  // corte na batida: só a imagem se desloca; a cena vai até o começo (também deslocado) da próxima
+  const shifts = cutsOf(ctx.dir);
+  const shown = (i: number) => {
+    const t = byId.get(scenesFile.scenes[i].id);
+    return t ? t.startFrame + (i ? (shifts[t.id] ?? 0) : 0) : 0;
+  };
+  const revealed = new Set((timeline.reveals ?? []).filter((r) => (byId.get(r.scene)?.startFrame ?? 0) / timeline.fps >= r.end - 0.05).map((r) => r.scene));
   const jobPieces = readJobPieces(ctx.dir);
   const jobDrawings = readJobDrawings(ctx.dir);
   // palitinho: receitas das peças, desenhos prontos e a ação da cena anterior (mesmo cenário) para emendar o movimento
@@ -47,7 +64,16 @@ export function buildProps(ctx: StepContext, baseUrl: string): VideoProps {
     const visual = scenesFile.scenes[i].visual;
     if (!visual.stick) return visual;
     const pieces = stickPiecesFor(visual.stick, jobPieces);
-    const drawings = drawingsFor(visual.stick.items, jobDrawings);
+    // cada desenho entra na palavra marcada; o que já estava na cena anterior continua na tela
+    const start = shown(i) / timeline.fps;
+    const tl = byId.get(scenesFile.scenes[i].id);
+    const spoken = tl ? wordsIn(captions, tl.startFrame / timeline.fps, tl.startFrame / timeline.fps + tl.audioSec) : [];
+    const had = new Set(i > 0 ? (scenesFile.scenes[i - 1].visual.stick?.items ?? []).map((x) => `${x.name}|${x.place}`) : []);
+    const drawings = drawingsFor(visual.stick.items, jobDrawings).map((d) => {
+      if (had.has(`${d.name}|${d.place}`)) return { ...d, at: -9 };
+      const w = d.word ? findWord(spoken, d.word) : null;
+      return w ? { ...d, at: Math.max(0.05, Math.round((w.s - start - 0.08) * 1000) / 1000) } : d;
+    });
     const before = i > 0 ? scenesFile.scenes[i - 1].visual.stick : undefined;
     const joins = before && !before.narrator && !before.extra?.action && before.setting === visual.stick.setting && before.extra?.setting === visual.stick.extra?.setting && before.action !== visual.stick.action;
     return { ...visual, stick: { ...visual.stick, ...(pieces.length ? { pieces } : {}), ...(drawings.length ? { drawings } : {}), ...(joins ? { from: before.action } : {}) } };
@@ -61,15 +87,21 @@ export function buildProps(ctx: StepContext, baseUrl: string): VideoProps {
     const t = byId.get(s.id);
     if (!t) throw new Error(`Cena ${s.id} sem áudio (refaça a etapa Voz).`);
     const v = visuals[s.id];
+    const from = shown(i);
+    const until = i + 1 < scenesFile.scenes.length ? shown(i + 1) : t.startFrame + t.durationInFrames;
+    const a0 = t.startFrame / timeline.fps;
+    const on = sceneCues(s.visual, wordsIn(captions, a0, a0 + t.audioSec), from / timeline.fps, scenesFile.language);
     return {
       index: i,
       id: s.id,
       chapterIndex: s.chapterIndex,
       chapterTitle: s.chapterTitle,
       isChapterStart: i === 0 || scenesFile.scenes[i - 1].chapterIndex !== s.chapterIndex,
-      startFrame: t.startFrame,
-      durationInFrames: t.durationInFrames,
-      speechFrames: Math.min(t.durationInFrames, Math.ceil(t.audioSec * timeline.fps)),
+      startFrame: from,
+      durationInFrames: until - from,
+      speechFrames: Math.max(1, Math.min(until - from, Math.ceil(t.audioSec * timeline.fps) + t.startFrame - from)),
+      ...(on ? { on } : {}),
+      ...(revealed.has(s.id) ? { reveal: true } : {}),
       narration: s.narration,
       ...(s.pace ? { pace: s.pace } : {}),
       visual: stickVisual(i),
@@ -87,6 +119,7 @@ export function buildProps(ctx: StepContext, baseUrl: string): VideoProps {
       ...(ctx.template.editStyle.pace !== 3 ? { pace: ctx.template.editStyle.pace } : {}),
       // movimento (Fase 24): só entra quando ligado (0 = props iguais às de antes)
       ...(ctx.template.editStyle.dynamics ? { dynamics: ctx.template.editStyle.dynamics } : {}),
+      ...(ctx.template.editStyle.visualLink ? { link: true } : {}),
     },
     fps: timeline.fps,
     width: ctx.format === "short" ? 1080 : 1920,
@@ -353,6 +386,60 @@ export function musicBedFilter(segments: MusicSegment[], firstInput: number, fmt
   return { inputs, filter };
 }
 
+/** Onde cada faixa toca na linha do tempo do vídeo (espelho do musicBedFilter), para achar as batidas. */
+export async function musicSpans(segments: MusicSegment[]): Promise<MusicSpan[]> {
+  const out: MusicSpan[] = [];
+  const half = MOOD_XFADE_SEC / 2;
+  for (const [si, seg] of segments.entries()) {
+    const to = seg.endSec + (si < segments.length - 1 ? half : 0);
+    let from = seg.startSec - (si > 0 ? half : 0);
+    for (const file of seg.tracks) {
+      if (from >= to) break;
+      if (seg.loop) {
+        out.push({ file, from, to, bpm: MUSIC_STYLES[seg.mood].bpm });
+        break;
+      }
+      const d = await mediaDuration(file);
+      out.push({ file, from, to: Math.min(to, from + d) });
+      from += d - TRACK_XFADE_SEC;
+    }
+  }
+  return out;
+}
+
+/** Calcula e grava os cortes na batida (cuts.json). Sem música ou desligado no molde = cortes no lugar de sempre. */
+async function planCuts(ctx: StepContext, timeline: Timeline) {
+  const file = path.join(ctx.dir, "cuts.json");
+  const shifts: Record<string, number> = {};
+  try {
+    if (ctx.template.editStyle.beatCuts) {
+      const music = await chooseMusic(ctx, timeline.durationSec);
+      if (music.segments.length) {
+        const spans = await musicSpans(music.segments);
+        const cuts = timeline.scenes.map((s) => s.startFrame / timeline.fps);
+        const moved = await beatShifts(cuts, spans);
+        const silent = new Set((timeline.reveals ?? []).map((r) => r.scene));
+        let on = 0;
+        timeline.scenes.forEach((s, i) => {
+          // a revelação corta na volta do som, não na batida
+          if (!i || !moved[i] || silent.has(s.id)) return;
+          const f = Math.round(moved[i] * timeline.fps);
+          // cena curtinha não pode encolher demais
+          if (f < 0 && timeline.scenes[i - 1].durationInFrames + f < timeline.fps * 0.8) return;
+          if (f > 0 && s.durationInFrames - f < timeline.fps * 0.8) return;
+          if (f) shifts[s.id] = f;
+          on++;
+        });
+        ctx.log(on ? `Cortes no ritmo da música: ${on} de ${timeline.scenes.length - 1} trocas de cena caem na batida.` : "A música não tem batida marcada: os cortes seguem a fala.");
+      }
+    }
+  } catch (e) {
+    if (ctx.signal.aborted) throw e;
+    ctx.log(`Não deu para achar a batida da música (${e instanceof Error ? e.message.slice(0, 160) : String(e)}); os cortes seguem a fala.`, "warn");
+  }
+  writeJson(file, { shifts } satisfies CutsFile);
+}
+
 const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
 
 /**
@@ -370,17 +457,19 @@ async function sfxTrack(ctx: StepContext, durationSec: number): Promise<string |
     const jobSounds = readJobSounds(ctx.dir);
     const captions = exists(path.join(ctx.dir, "subtitles.json")) ? readJson<Caption[]>(path.join(ctx.dir, "subtitles.json")) : [];
     const byId = new Map(timeline.scenes.map((t) => [t.id, t]));
+    const shifts = cutsOf(ctx.dir);
     const scenes = scenesFile.scenes
       .filter((s) => byId.has(s.id))
       .map((s) => ({
         startSec: byId.get(s.id)!.startFrame / timeline.fps,
+        cutSec: (byId.get(s.id)!.startFrame + (shifts[s.id] ?? 0)) / timeline.fps,
         audioSec: byId.get(s.id)!.audioSec,
         pace: s.pace,
         chapterIndex: s.chapterIndex,
         sfx: s.sfx,
         narration: s.narration,
       }));
-    const cues = allCues(scenes, captions, ctx.template.editStyle.pace, jobSounds);
+    const cues = allCues(scenes, captions, ctx.template.editStyle.pace, jobSounds, timeline.reveals);
     const out = await buildSfxTrack(cues, durationSec, path.join(ctx.dir, "sfx.wav"), ctx.signal, jobSounds);
     if (out) {
       const auto = cues.filter((c) => c.auto);
@@ -408,19 +497,23 @@ export async function mixAudio(ctx: StepContext, silent: string, out: string, du
   const vol = ctx.template.editStyle.musicVolume ?? (Number(getSetting(SETTING_KEYS.musicVolume) ?? "0.18") || 0.18);
   const fmt = "aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo";
   const D = durationSec.toFixed(3);
+  // silêncio de verdade antes da revelação: música e efeitos somem e voltam de uma vez
+  const reveals = readJson<Timeline>(path.join(ctx.dir, "timeline.json")).reveals ?? [];
+  const hush = reveals.length ? `volume='${duckExpression(reveals)}':eval=frame` : "anull";
+  if (reveals.length) ctx.log(`Silêncio antes da revelação em ${reveals.map((r) => clock(r.start)).join(", ")}.`);
   const args = ["-i", silent, "-i", narration];
   const bed = segments.length ? musicBedFilter(segments, 2, fmt) : null;
   if (bed) args.push(...bed.inputs);
   const sfxIn = sfx ? args.filter((a) => a === "-i").length : -1;
   if (sfx) args.push("-i", sfx);
-  const sfxChain = sfx ? `[${sfxIn}:a]${fmt},volume=${SFX_VOLUME}[fx]` : "";
+  const sfxChain = sfx ? `[${sfxIn}:a]${fmt},volume=${SFX_VOLUME},${hush}[fx]` : "";
   let filter: string;
   if (bed) {
     filter = [
       `[1:a]${fmt},asplit=2[voice][sc]`,
       ...bed.filter,
       `[bed]volume=${vol},atrim=0:${D},afade=t=in:d=2,afade=t=out:st=${Math.max(0, durationSec - 4).toFixed(3)}:d=4[mus]`,
-      `[mus][sc]sidechaincompress=threshold=0.02:ratio=8:attack=20:release=450[ducked]`,
+      `[mus][sc]sidechaincompress=threshold=0.02:ratio=8:attack=20:release=450,${hush}[ducked]`,
       ...(sfx ? [sfxChain] : []),
       `[voice][ducked]${sfx ? "[fx]" : ""}amix=inputs=${sfx ? 3 : 2}:duration=first:normalize=0,alimiter=limit=0.95[aout]`,
     ].join(";");
@@ -468,6 +561,7 @@ export async function render(ctx: StepContext) {
   ctx.signal.addEventListener("abort", onAbort);
   try {
     const serveUrl = await getBundle((m) => ctx.log(m));
+    await planCuts(ctx, timeline);
     const inputProps = buildProps(ctx, server.url);
     writeJson(path.join(ctx.dir, "props.json"), buildProps(ctx, "."));
     const composition = await selectComposition({ serveUrl, id: "Main", inputProps, logLevel: "error" });

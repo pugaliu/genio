@@ -5,7 +5,7 @@ import { AbsoluteFill, Img, interpolate, random } from "remotion";
 import { useCurrentFrame } from "../clock";
 import { loadFont as loadPress } from "@remotion/google-fonts/PressStart2P";
 import { loadFont as loadVT } from "@remotion/google-fonts/VT323";
-import { Captions, countUp, useLayout } from "../common";
+import { Captions, countUp, itemAt, statSpan, useLayout } from "../common";
 import type { RenderScene, VideoProps } from "../types";
 import type { StyleDef } from "./index";
 
@@ -141,7 +141,7 @@ const Menu: React.FC<{ scene: RenderScene }> = ({ scene }) => {
   const { vertical } = useLayout();
   const items = (scene.visual.items ?? []).slice(0, 6);
   const spread = Math.max(10, Math.floor((scene.speechFrames * 0.7) / Math.max(1, items.length)));
-  const visible = Math.min(items.length, Math.floor((frame - 8) / spread) + 1);
+  const visible = items.filter((_, i) => frame >= itemAt(scene, i, 8, spread)).length;
   return (
     <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", padding: vertical ? "0 40px 300px" : 0 }}>
       <Box style={{ minWidth: vertical ? 0 : 1100, width: vertical ? "100%" : undefined }}>
@@ -160,7 +160,7 @@ const Menu: React.FC<{ scene: RenderScene }> = ({ scene }) => {
 const PowerBar: React.FC<{ scene: RenderScene }> = ({ scene }) => {
   const frame = useCurrentFrame();
   const { vertical } = useLayout();
-  const p = interpolate(frame, [8, 54], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const p = interpolate(frame, statSpan(scene, 8, 54), [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const value = scene.visual.statValue || "";
   const segs = 20;
   return (

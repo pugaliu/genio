@@ -21,6 +21,7 @@ Nada de chave de API paga: o Gênio usa o login da sua assinatura.
    - Se o Windows mostrar "O Windows protegeu o computador", clique em **Mais informações → Executar assim mesmo**.
 4. Abre a janela **Instalando o Gênio**. Clique em **Instalar** e espere (10 a 30 minutos, conforme a internet).
    Ela instala sozinha o que faltar: Node.js, Python, FFmpeg, Google Chrome, as bibliotecas do app, a voz e as vozes locais.
+   Quem tem placa de vídeo **NVIDIA com 8 GB** pode dar dois cliques também em `Instalar-Vozes.bat` (opcional, uns 12 GB): são as **vozes do Estúdio**, bem mais naturais, sem mensalidade.
    Se o Windows pedir permissão para instalar (janela de "Deseja permitir…"), clique em **Sim**.
 5. No fim, clique em **Abrir o Gênio**. Também aparece um atalho **Gênio** na Área de Trabalho.
 

@@ -2,7 +2,7 @@
 // Fronteiras: Natural Earth (domínio público), pelo pacote world-atlas. O mapa é projetado uma vez, já centrado no
 // destino; a viagem é só um zoom nesse desenho.
 import React, { useMemo } from "react";
-import { AbsoluteFill, Easing, interpolate } from "remotion";
+import { AbsoluteFill, interpolate } from "remotion";
 import { geoContains, geoGraticule10, geoMercator, geoPath, type GeoPermissibleObjects } from "d3-geo";
 import { feature } from "topojson-client";
 import type { GeometryCollection, Topology } from "topojson-specification";
@@ -11,6 +11,7 @@ import { useCurrentFrame } from "./clock";
 import { fitFont, MONO, SANS, SERIF, useLayout } from "./common";
 import type { RenderScene, StyleId, VideoProps } from "./types";
 import { learnedFontCss } from "./learned";
+import { EASE } from "./ease";
 
 export type AtlasLook = { sea: string; land: string; border: string; hot: string; accent: string; text: string; label: string; font: string; upper?: boolean; filter?: string; dash?: boolean };
 const LOOKS: Partial<Record<StyleId, AtlasLook>> = {
@@ -52,9 +53,9 @@ export const AtlasScene: React.FC<{ scene: RenderScene; look: AtlasLook }> = ({ 
 
   // a viagem termina antes da metade da cena; depois a câmera só respira
   const trip = Math.min(66, Math.max(30, scene.durationInFrames * 0.45));
-  const z = Math.exp(interpolate(frame, [0, trip], [Math.log(0.15), 0], { ...clamp, easing: Easing.inOut(Easing.cubic) })) * (1 + 0.05 * interpolate(frame, [trip, Math.max(trip + 1, scene.durationInFrames + 20)], [0, 1], clamp));
-  const land = interpolate(frame, [trip - 8, trip + 4], [0, 1], { ...clamp, easing: Easing.out(Easing.back(2)) });
-  const label = interpolate(frame, [trip, trip + 12], [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) });
+  const z = Math.exp(interpolate(frame, [0, trip], [Math.log(0.15), 0], { ...clamp, easing: EASE.travel })) * (1 + 0.05 * interpolate(frame, [trip, Math.max(trip + 1, scene.durationInFrames + 20)], [0, 1], clamp));
+  const land = interpolate(frame, [trip - 8, trip + 4], [0, 1], { ...clamp, easing: EASE.impact });
+  const label = interpolate(frame, [trip, trip + 12], [0, 1], { ...clamp, easing: EASE.enter });
   const place = scene.visual.place || scene.visual.heading || "";
   const sub = scene.visual.heading && scene.visual.heading !== place ? scene.visual.heading : "";
   const cy = vertical ? H * 0.46 : H * 0.5;

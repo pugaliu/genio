@@ -2,7 +2,7 @@
 import React from "react";
 import { AbsoluteFill, Img, interpolate } from "remotion";
 import { useCurrentFrame } from "../clock";
-import { Captions, countUp, MONO } from "../common";
+import { Captions, countUp, itemAt, MONO, statSpan } from "../common";
 import type { RenderScene, VideoProps } from "../types";
 import type { StyleDef } from "./index";
 
@@ -96,7 +96,7 @@ const ListOut: React.FC<{ scene: RenderScene }> = ({ scene }) => {
   return (
     <div style={{ fontSize: 50, color: GREEN, textShadow: glow }}>
       {scene.visual.heading && <div style={{ color: "#6cb8ff", marginBottom: 30 }}># {scene.visual.heading}</div>}
-      {items.map((it, i) => (frame >= 10 + i * spread ? <div key={i} style={{ marginBottom: 18 }}>[{i + 1}] {it}</div> : null))}
+      {items.map((it, i) => (frame >= itemAt(scene, i, 10, spread) ? <div key={i} style={{ marginBottom: 18 }}>[{i + 1}] {it}</div> : null))}
       <Cursor />
     </div>
   );
@@ -104,7 +104,7 @@ const ListOut: React.FC<{ scene: RenderScene }> = ({ scene }) => {
 
 const StatOut: React.FC<{ scene: RenderScene }> = ({ scene }) => {
   const frame = useCurrentFrame();
-  const p = interpolate(frame, [6, 50], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const p = interpolate(frame, statSpan(scene, 6, 50), [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const bar = Math.round(p * 30);
   return (
     <div style={{ color: GREEN, textShadow: glow }}>

@@ -1,13 +1,13 @@
 // Biblioteca do palitinho — o mundo: monta a cena (cenário + personagens + objetos + efeitos + câmera) a partir
 // do "stick" da cena, a cena do narrador, o relógio (HUD) e a placa das cenas de texto.
 import React from "react";
-import { AbsoluteFill, Easing, interpolate } from "remotion";
+import { AbsoluteFill, interpolate } from "remotion";
 import { useCurrentFrame, useVideoConfig } from "../clock";
 import { fitFont, useLayout } from "../common";
 import type { RenderScene, StickScene, VideoProps } from "../types";
 import { BANG, GROUND, H, HAND, HEAD_R, INK, W, ZINK, sin, type Time } from "./core";
 import { heroPose } from "./actions";
-import { BoilFilter, Drawings, spring } from "./drawings";
+import { BoilFilter, Drawings } from "./drawings";
 import { blendBody, enterFrom, heroBody, sinceHit, walkSpeed, zombieBody } from "./motion";
 import { HANDS_BUSY, ToolBack, ToolFront } from "./tools";
 import { Figure, faceFor } from "./figure";
@@ -20,6 +20,8 @@ import { Ambient, Bubble, Burst, Confetti, DustKick, FlashbackOverlay, Rain } fr
 import { ActionEffect, CustomCharacter, CustomObject, customPose, pieceOf } from "./custom";
 import type { ObjetoPiece } from "./pieces";
 import { solve } from "./core";
+import { cartoonAmount, squashAt, squashBody } from "./cartoon";
+import { EASE, spring } from "../ease";
 
 export const DEFAULT_STICK: StickScene = { setting: "rua", action: "parado", time: "manha", zombies: 0, props: [], mood: "calmo" };
 
@@ -77,6 +79,8 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
   let body = customAction ? solve(customPose(customAction, t), heroX, dir) : heroBody(s.action, mt, heroX, dir);
   if (arrived > 0) body = blendBody(body, heroBody("parado", t, heroX, dir), arrived);
   if (!step) body = enterFrom(s0.from, body, t, heroX, dir);
+  // preparação e impacto de desenho animado (agacha antes de pular, estica no ar, amassa ao pousar)
+  if (dyn > 0 && !step && !driving) body = squashBody(body, squashAt(s.action, t, (q) => (customAction ? solve(customPose(customAction, Math.max(0, q)), heroX, dir) : heroBody(s.action, Math.max(0, q), heroX, dir)), cartoonAmount(dyn, s.mood)), heroX);
   // deitado: na cama (quarto/hospital) ou no chão; "acordar" levanta da cama até ficar em pé ao lado
   const bed = s.setting === "quarto" ? { x: 450, y: GROUND - 170 } : s.setting === "hospital" ? { x: 470, y: GROUND - 150 } : null;
   let rot = 0;
@@ -98,10 +102,10 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
   const heroScale = odd.has("gigante") ? 1 + 0.95 * oddIn : odd.has("minusculo") ? 1 - 0.62 * Math.min(1, oddIn) : 1;
   const floatY = odd.has("nas_alturas") && !isIndoor(s.setting, customSetting) ? -90 + sin(t * 1.3) * 22 : odd.has("flutuando") ? -(120 * Math.min(1, t / 1.6) + sin(t * 1.4) * 16) : 0;
   if (odd.has("cabeca_solta") && !rot) body = { ...body, head: [body.head[0] + sin(t * 1.3) * 10, body.head[1] - 78 * oddIn - sin(t * 2.1) * 10] };
-  const flip = odd.has("cabeca_para_baixo") ? 180 * interpolate(t, [0.35, 1.25], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.inOut(Easing.cubic) }) : 0;
+  const flip = odd.has("cabeca_para_baixo") ? 180 * interpolate(t, [0.35, 1.25], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: EASE.travel }) : 0;
   const hue = odd.has("cores_trocadas") ? interpolate(t, [0.2, 1.2], [0, 165], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) + sin(t) * 12 : 0;
   // nas alturas: o cenário desce e ele paira
-  const high = odd.has("nas_alturas") && outdoor ? interpolate(t, [0, 0.9], [330, 560], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) }) : 0;
+  const high = odd.has("nas_alturas") && outdoor ? interpolate(t, [0, 0.9], [330, 560], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: EASE.enter }) : 0;
   const inHero = (p: [number, number]): [number, number] => [placeX + (p[0] - placeX) * heroScale, GROUND + (p[1] - GROUND) * heroScale + floatY];
   // golpe do taco (as batidas vêm do movimento capturado)
   const hit = customAction ? null : sinceHit(s.action, t);
@@ -127,7 +131,7 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
   const k = Math.max(0, Math.min(3, dyn)) / 3;
   const zoom =
     interpolate(frame, [0, scene.durationInFrames], [1, 1.07 + 0.05 * k]) +
-    (k ? interpolate(frame, [0, 20], [0.07 * k, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) }) : 0);
+    (k ? interpolate(frame, [0, 20], [0.07 * k, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: EASE.enter }) : 0);
   const shake = s.mood === "panico" || s.action === "assustado" ? [sin(frame * 1.9) * 7, sin(frame * 2.3) * 5] : [0, 0];
   const drift = k ? [sin(t * 0.45 + scene.index) * 14 * k, (running ? Math.abs(sin(t * 13)) * 6 : sin(t * 0.6) * 4) * k] : [0, 0];
   const tilt = k ? sin(t * 0.33 + scene.index * 1.3) * 0.5 * k : 0;

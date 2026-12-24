@@ -5,6 +5,10 @@ import path from "node:path";
 import { ffmpeg, mediaDuration, runProc } from "../../lib/proc";
 import { localVoiceReady, MODELS_DIR, parseVoiceId } from "../../lib/localVoices";
 import { ROOT_DIR } from "../../lib/paths";
+import { REVEAL_EVERY, REVEAL_PAUSE, revealCut, type Reveal } from "../../lib/reveal";
+import { speechTokens, speechText } from "../../lib/speechText";
+import { STUDIO_PYTHON, studioTask } from "../../lib/studioVoices";
+import { masterFilter } from "../../lib/voiceMaster";
 import type { Caption, ScenesFile } from "../../remotion/types";
 import { applyRate, paceProfile, pitchString, scenePace, volumeString, type PaceProfile } from "../../remotion/pace";
 import { exists, readJson, writeJson, type StepContext } from "../context";
@@ -26,7 +30,7 @@ export type TimelineScene = {
   audioSec: number;
   audioFile: string; // relativo à pasta do job
 };
-export type Timeline = { fps: number; totalFrames: number; durationSec: number; scenes: TimelineScene[] };
+export type Timeline = { fps: number; totalFrames: number; durationSec: number; scenes: TimelineScene[]; reveals?: Reveal[] };
 
 // ───────────────────────── legendas ─────────────────────────
 
@@ -94,6 +98,8 @@ export function buildCaptions(narration: string, words: Word[], offsetSec: numbe
   };
   for (const w of ws) {
     const len = cur.reduce((a, x) => a + x.text.length + 1, 0) + w.text.length;
+    // pausa de revelação no meio da fala: a legenda de depois não aparece antes da hora
+    if (cur.length && w.start - cur[cur.length - 1].end > 0.4) flush();
     if (cur.length >= MAX_WORDS || (cur.length && len > MAX_CHARS)) flush();
     cur.push(w);
     if (/[.!?;:…]["”»)]?$/.test(w.text) && cur.length >= 2) flush();
@@ -101,7 +107,7 @@ export function buildCaptions(narration: string, words: Word[], offsetSec: numbe
   flush();
   // sem buracos curtos entre legendas (evita piscar)
   for (let i = 0; i < chunks.length - 1; i++) {
-    if (chunks[i + 1].start - chunks[i].end < 0.6) chunks[i].end = chunks[i + 1].start;
+    if (chunks[i + 1].start - chunks[i].end < 0.4) chunks[i].end = chunks[i + 1].start;
   }
   return chunks;
 }
@@ -165,18 +171,23 @@ export async function voice(ctx: StepContext) {
   const missing = items.filter((it) => !exists(it.audio) || !fs.existsSync(it.words));
   if (missing.length) {
     if (engine !== "edge" && !localVoiceReady(ctx.template.voiceId))
-      throw new Error(`Os arquivos da voz local ${ctx.template.voiceId} não estão em data/models (veja docs/PENDENTE.md) — ou troque a voz no molde.`);
+      throw new Error(engine === "studio" ? "As vozes do Estúdio não estão instaladas neste PC. Dê dois cliques em Instalar-Vozes.bat na pasta do Gênio — ou troque a voz no molde." : `Os arquivos da voz local ${ctx.template.voiceId} não estão em data/models (veja docs/PENDENTE.md) — ou troque a voz no molde.`);
     const tasksFile = path.join(audioDir, "tasks.json");
-    const engineLabel = engine === "edge" ? "edge-tts" : engine === "kokoro" ? "Kokoro (local)" : "Piper (local)";
+    const engineLabel = engine === "edge" ? "edge-tts" : engine === "studio" ? "a voz do Estúdio" : engine === "kokoro" ? "Kokoro (local)" : "Piper (local)";
     if (engine === "edge") writeJson(tasksFile, { voice: engineVoice, rate: ctx.template.voiceRate, items: missing.map((it) => ({ ...it, mp3: it.audio })) });
+    else if (engine === "studio")
+      writeJson(tasksFile, {
+        ...studioTask(engineVoice, ctx.template.voiceRate, ctx.template.language, ctx.job.id),
+        items: missing.map((it) => ({ ...it, text: speechText(it.text, ctx.template.language), tokens: speechTokens(it.text, ctx.template.language) })),
+      });
     else writeJson(tasksFile, { engine, voice: engineVoice, rate: ctx.template.voiceRate, models: MODELS_DIR, items: missing });
     const rates = [...new Set(missing.map((it) => it.rate))].join(" / ");
     ctx.log(`Gerando a voz com ${engineLabel} (${engineVoice}, velocidade ${rates} conforme o ritmo) de ${missing.length} cena(s)…`);
     let done = 0;
     const fails: string[] = [];
-    const script = path.join(ROOT_DIR, "worker", engine === "edge" ? "tts.py" : "tts_local.py");
-    const r = await runProc("python", [script, tasksFile], {
-      timeoutMs: 90 * 60_000,
+    const script = path.join(ROOT_DIR, "worker", engine === "edge" ? "tts.py" : engine === "studio" ? "tts_studio.py" : "tts_local.py");
+    const r = await runProc(engine === "studio" ? STUDIO_PYTHON : "python", [script, tasksFile], {
+      timeoutMs: (engine === "studio" ? 240 : 90) * 60_000,
       signal: ctx.signal,
       onStdoutLine: (line) => {
         if (line.startsWith("OK ")) ctx.progress((++done / missing.length) * 0.7);
@@ -197,25 +208,43 @@ export async function voice(ctx: StepContext) {
   const captions: Caption[] = [];
   const wavDir = path.join(audioDir, "wav");
   fs.mkdirSync(wavDir, { recursive: true });
+  // silêncio antes da revelação (marcado pelo roteiro): onde a fala de cada cena é cortada
+  const pause = ctx.format === "short" ? REVEAL_PAUSE.short : REVEAL_PAUSE.long;
+  const cuts = scenes.map((s, i) => (s.reveal ? revealCut(readJson<Word[]>(items[i].words), s.reveal) : null));
+  const reveals: Reveal[] = [];
+  const allowed = (at: number) => (ctx.format === "short" ? !reveals.length : !reveals.length || at - reveals[reveals.length - 1].end >= REVEAL_EVERY);
   let frame = 0;
   for (let i = 0; i < scenes.length; i++) {
     ctx.checkCancelled();
     const s = scenes[i];
     const mp3 = items[i].audio;
-    const audioSec = await mediaDuration(mp3);
+    const rawSec = await mediaDuration(mp3);
+    const at0 = frame / FPS;
+    // pausa no meio da fala desta cena
+    const cut = cuts[i] && allowed(at0) ? cuts[i]! : 0;
+    const audioSec = rawSec + (cut ? pause : 0);
+    if (cut) reveals.push({ start: at0 + cut, end: at0 + cut + pause, scene: s.id });
+    // a cena seguinte começa pela revelação: a pausa fica no fim desta, com a imagem parada
+    const hold = i + 1 < scenes.length && cuts[i + 1] === 0 && allowed(at0 + audioSec);
     // respiro conforme o ritmo da cena; Shorts têm ritmo rápido: quase sem pausa entre as cenas
     const gap = ctx.format === "short" ? 0.12 : sceneGap(scenes[i], basePace);
-    const extra = i === scenes.length - 1 ? (ctx.format === "short" ? 0.8 : TAIL_SEC) : gap;
+    const extra = i === scenes.length - 1 ? (ctx.format === "short" ? 0.8 : TAIL_SEC) : gap + (hold ? pause : 0);
     const durationInFrames = Math.ceil((audioSec + extra) * FPS);
     const D = durationInFrames / FPS;
+    if (hold) reveals.push({ start: at0 + audioSec + 0.05, end: at0 + D, scene: scenes[i + 1].id });
     // WAV com a duração exata da cena (fala + silêncio) — juntando todos, o áudio bate com o vídeo frame a frame
     const wav = path.join(wavDir, wavName(s.id, FPS)); // a duração exata depende do fps (Fase 24)
     if (!exists(wav)) {
-      await ffmpeg(["-i", mp3, "-af", `apad=whole_dur=${D.toFixed(6)},atrim=0:${D.toFixed(6)}`, "-ar", String(SAMPLE_RATE), "-ac", "1", "-c:a", "pcm_s16le", wav], {
-        signal: ctx.signal,
-      });
+      // acabamento de estúdio (lib/voiceMaster.ts); no ritmo rápido a voz fica um pouco mais presente
+      const master = await masterFilter(mp3, (parseInt(items[i].volume, 10) || 0) / 8, ctx.signal);
+      const fit = `apad=whole_dur=${D.toFixed(6)},atrim=0:${D.toFixed(6)}`;
+      const c = cut.toFixed(3);
+      const chain = cut
+        ? `[0:a]aresample=${SAMPLE_RATE},aformat=channel_layouts=mono,${master},asplit[x][y];[x]atrim=0:${c},afade=t=out:st=${Math.max(0, cut - 0.03).toFixed(3)}:d=0.03,apad=pad_dur=${pause}[a];[y]atrim=${c},asetpts=PTS-STARTPTS,afade=t=in:d=0.02[b];[a][b]concat=n=2:v=0:a=1,${fit}[o]`
+        : `[0:a]${master},${fit}[o]`;
+      await ffmpeg(["-i", mp3, "-filter_complex", chain, "-map", "[o]", "-ar", String(SAMPLE_RATE), "-ac", "1", "-c:a", "pcm_s16le", wav], { signal: ctx.signal });
     }
-    const words = readJson<Word[]>(items[i].words);
+    const words = readJson<Word[]>(items[i].words).map((w) => (cut && w.start >= cut - 0.02 ? { ...w, start: w.start + pause, end: w.end + pause } : w));
     captions.push(...buildCaptions(s.narration, words, frame / FPS, audioSec));
     timeline.push({ id: s.id, startFrame: frame, durationInFrames, audioSec, audioFile: path.relative(ctx.dir, mp3) });
     frame += durationInFrames;
@@ -231,8 +260,8 @@ export async function voice(ctx: StepContext) {
   const durationSec = frame / FPS;
   writeJson(path.join(ctx.dir, "subtitles.json"), captions);
   fs.writeFileSync(path.join(ctx.dir, "subtitles.srt"), toSrt(captions), "utf8");
-  writeJson(timelineFile, { fps: FPS, totalFrames: frame, durationSec, scenes: timeline } satisfies Timeline);
+  writeJson(timelineFile, { fps: FPS, totalFrames: frame, durationSec, scenes: timeline, ...(reveals.length ? { reveals } : {}) } satisfies Timeline);
   const mm = Math.floor(durationSec / 60);
   const ss = Math.round(durationSec % 60);
-  ctx.log(`Narração pronta: ${mm} min ${ss} s, ${captions.length} legendas.`);
+  ctx.log(`Narração pronta: ${mm} min ${ss} s, ${captions.length} legendas${reveals.length ? `, ${reveals.length} silêncio(s) antes de revelação` : ""}.`);
 }

@@ -26,7 +26,7 @@ import {
 } from "../../remotion/types";
 import type { EditStyle } from "../../lib/templateSchema";
 import { applyRate, clampPace, paceProfile } from "../../remotion/pace";
-import { animationCraftLines, documentaryCraftLines, isStoryStyle, longCraftLines, shortCraftLines, styleGuide, weirdWorldLines } from "../../lib/craft";
+import { animationCraftLines, documentaryCraftLines, isStoryStyle, longCraftLines, revealLines, shortCraftLines, styleGuide, voiceCraftLines, weirdWorldLines } from "../../lib/craft";
 import { exists, readJson, writeJson, type StepContext } from "../context";
 import { languageLabel, type Research } from "./research";
 import { getPiece, libraryPromptLines, MAX_NEW_PIECES, PIECE_ID_RE } from "../../lib/stickLibrary";
@@ -51,6 +51,7 @@ const SceneOutSchema = z.object({
   narration: z.string().trim().min(3).max(1200),
   // efeitos sonoros (Fase 25): id do som e a palavra da narração em que toca
   sfx: z.array(z.object({ id: soundId, word: opt(40) })).max(4).optional(),
+  reveal: opt(40), // palavra que revela: antes dela, silêncio de verdade (lib/reveal.ts)
   pace: z.number().int().min(1).max(5).optional(), // ritmo deste trecho (Fase 23); sem = o do molde
   productCta: z.boolean().optional(), // Fase 13: a cena da chamada do produto (ganha o cartão animado na tela)
   visual: z.object({
@@ -93,6 +94,7 @@ const SceneOutSchema = z.object({
               place: z.enum(DRAWING_PLACES),
               color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional().catch(undefined),
               size: z.enum(DRAWING_SIZES).optional(),
+              word: opt(40), // entra quando esta palavra é dita
             }),
           )
           .max(3)
@@ -258,7 +260,9 @@ export function styleGuidance(style: string, ctx?: StepContext): string {
       "- Prefira a ação que MOSTRA o que a narração diz (cavar, rastelar, chorar, telefonar, empurrar…); a ferramenta de cada ação já aparece sozinha (pá, rastelo, telefone, violino). Evite repetir 'parado' e 'falar' em cenas seguidas.",
       "- items: até 3 DESENHOS PRONTOS por cena, de uma biblioteca com milhares de objetos, bichos e construções. Use em ~2 de cada 3 cenas, com o que a narração cita.",
       "  Cada um: name = substantivo concreto EM INGLÊS, 1 ou 2 palavras (ex.: 'tractor', 'oil lantern', 'cow', 'tombstone'; nunca ideias abstratas nem marcas);",
-      `  place = ${DRAWING_PLACES.join(", ")} (na mão, no chão ao lado, ao fundo, no céu); color = #rrggbb natural do objeto, clara o bastante para aparecer (à noite, evite cores escuras); size = ${DRAWING_SIZES.join(", ")}.`,
+      `  place = ${DRAWING_PLACES.join(", ")} (na mão, no chão ao lado, ao fundo, no céu); color = #rrggbb natural do objeto, clara o bastante para aparecer (à noite, evite cores escuras); size = ${DRAWING_SIZES.join(", ")};`,
+      "  word = a palavra da narração DESTA cena em que o objeto é citado, escrita igual: ele aparece na tela exatamente quando a voz diz (se a voz não cita, não preencha).",
+      "- Ligue uma cena na outra: quando fizer sentido, repita nos items da cena seguinte o objeto que fechou a anterior (mesmo name e place). Ele continua na tela e a história emenda.",
       "  Se a frase gira em torno de um objeto que ele segura, place = 'mao' com action carregar, andar ou parado: ele precisa aparecer.",
       "  Tente items ANTES de pedir uma peça nova: newPieces só para o que não é um objeto/bicho comum.",
       ...(in3d ? ["- Neste estilo não use extra nem newPieces (não existem em 3D)."] : libraryPromptLines()),
@@ -361,10 +365,12 @@ export async function script(ctx: StepContext) {
       ...paceMarkLines(short ? clampPace(Math.max(4, t.editStyle.pace)) : t.editStyle.pace, short),
       ...(t.editStyle.soundEffects ? soundPromptLines(short ? Math.max(4, t.editStyle.pace) : t.editStyle.pace, short) : []),
       ...musicMoodPromptLines(t.editStyle, short),
+      ...voiceCraftLines(t.language),
+      ...revealLines(short),
       short ? "" : "",
       "",
       "## Narração (vai para uma voz sintética)",
-      "- Texto corrido e falado, frases curtas e claras. Sem emojis, sem markdown, sem rubricas como [música] ou (pausa).",
+      "- Texto corrido e falado. Sem emojis, sem markdown, sem rubricas como [música] ou (pausa).",
       "- Não leia URLs. Números escritos de forma natural.",
       story
         ? "- Narrador contando a história com a voz e o tom pedidos no molde (sem indicação: 3ª pessoa, humor e tensão); cada cena é um acontecimento visível."
@@ -429,6 +435,7 @@ export async function script(ctx: StepContext) {
           chapterTitle: c.title,
           narration: s.narration.replace(/\s+/g, " ").trim(),
           ...(s.pace ? { pace: clampPace(s.pace) } : {}),
+          ...(s.reveal ? { reveal: s.reveal } : {}),
           ...(s.productCta && product ? { productCta: true } : {}),
           ...(t.editStyle.soundEffects && s.sfx?.length ? { sfx: cleanSfx(s.sfx) } : {}),
           // história animada: a cena com "stick" é sempre do tipo stick

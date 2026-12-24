@@ -4,7 +4,7 @@ import { AbsoluteFill, interpolate } from "remotion";
 import { useCurrentFrame } from "../clock";
 import { KineticText } from "../motion";
 import { paceProfile, scenePace } from "../pace";
-import { BlurBackground, Captions, countUp, fitFont, KenBurns, SANS, SERIF, useAppear, useLayout } from "../common";
+import { BlurBackground, Captions, countUp, fitFont, itemAt, KenBurns, SANS, SERIF, statSpan, useAppear, useLayout } from "../common";
 import type { RenderScene, VideoProps } from "../types";
 import type { StyleDef } from "./index";
 
@@ -101,7 +101,7 @@ const List: React.FC<{ scene: RenderScene }> = ({ scene }) => {
         <div style={{ ...head, fontFamily: SERIF, color: "white", fontSize: 76, marginBottom: 50, textShadow: shadow }}>{scene.visual.heading}</div>
       )}
       {items.map((it, i) => (
-        <ListItem key={i} text={it} delay={12 + i * spread} />
+        <ListItem key={i} text={it} delay={itemAt(scene, i, 12, spread)} />
       ))}
     </AbsoluteFill>
   );
@@ -109,7 +109,7 @@ const List: React.FC<{ scene: RenderScene }> = ({ scene }) => {
 
 const Stat: React.FC<{ scene: RenderScene }> = ({ scene }) => {
   const frame = useCurrentFrame();
-  const p = interpolate(frame, [6, 50], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const p = interpolate(frame, statSpan(scene, 6, 50), [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const value = scene.visual.statValue || "";
   const a0 = useAppear(0);
   const a1 = useAppear(20);

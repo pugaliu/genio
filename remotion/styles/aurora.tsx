@@ -2,13 +2,14 @@
 // rosa) e tudo em cima vira VIDRO FOSCO: cartões translúcidos com borda clara, brilho que passa, fotos em molduras de
 // vidro arredondadas, números dentro de um anel em degradê. Visual moderno e limpo (tecnologia, finanças, ciência).
 import React from "react";
-import { AbsoluteFill, Easing, Img, interpolate, random } from "remotion";
+import { AbsoluteFill, Img, interpolate, random } from "remotion";
 import { useCurrentFrame } from "../clock";
 import { KineticText } from "../motion";
 import { loadFont as loadOutfit } from "@remotion/google-fonts/Outfit";
-import { Captions, countUp, fitFont, useLayout } from "../common";
+import { Captions, countUp, fitFont, itemAt, statSpan, useLayout } from "../common";
 import type { RenderScene, VideoProps } from "../types";
 import type { StyleDef } from "./index";
+import { EASE } from "../ease";
 
 const { fontFamily: OUTFIT } = loadOutfit("normal", { weights: ["300", "600", "800"], subsets: ["latin", "latin-ext"] });
 
@@ -21,7 +22,7 @@ const TEXT = "#f4f7ff";
 
 function useRise(delay: number, dur = 20) {
   const frame = useCurrentFrame();
-  const p = interpolate(frame - delay, [0, dur], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) });
+  const p = interpolate(frame - delay, [0, dur], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: EASE.enter });
   return { p, style: { opacity: p, transform: `translateY(${(1 - p) * 50}px) scale(${0.96 + p * 0.04})`, filter: `blur(${(1 - p) * 10}px)` } as React.CSSProperties };
 }
 
@@ -115,7 +116,7 @@ const GlassPhoto: React.FC<{ scene: RenderScene; label?: string }> = ({ scene, l
 
 const Ring: React.FC<{ value: string; scene: RenderScene }> = ({ value, scene }) => {
   const frame = useCurrentFrame();
-  const p = interpolate(frame, [8, 50], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) });
+  const p = interpolate(frame, statSpan(scene, 8, 50), [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: EASE.enter });
   const pal = PALETTES[scene.chapterIndex % PALETTES.length];
   const num = parseFloat((value.match(/[\d.,]+/)?.[0] ?? "").replace(",", "."));
   const frac = value.includes("%") && Number.isFinite(num) ? Math.min(1, num / 100) : 0.78;
@@ -174,7 +175,7 @@ const Scene: React.FC<{ scene: RenderScene; video: VideoProps }> = ({ scene }) =
           {v.heading && <Heading text={v.heading} max={84} />}
           <div style={{ display: "flex", flexDirection: "column", gap: 20, width: vertical ? 960 : 1200 }}>
             {items.map((it, i) => (
-              <Glass key={i} seed={`${scene.id}${i}`} delay={10 + i * step} style={{ padding: "22px 34px" }} radius={26}>
+              <Glass key={i} seed={`${scene.id}${i}`} delay={itemAt(scene, i, 10, step)} style={{ padding: "22px 34px" }} radius={26}>
                 <div style={{ display: "flex", alignItems: "center", gap: 26 }}>
                   <div style={{ width: 54, height: 54, borderRadius: 27, background: `linear-gradient(135deg, ${pal[0]}, ${pal[1]})`, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: OUTFIT, fontWeight: 800, fontSize: 30, color: "#0a0d20", flexShrink: 0 }}>{i + 1}</div>
                   <div style={{ fontFamily: OUTFIT, fontWeight: 600, fontSize: fitFont(it, 52, 34, 30), color: TEXT }}>{it}</div>

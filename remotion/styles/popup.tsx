@@ -2,12 +2,13 @@
 // "levanta" da página como um recorte de papel (3D), com camadas de grama e nuvens de papel na frente.
 // Texto na página da esquerda em letra de livro infantil. Nos Shorts vira uma página só, em pé.
 import React from "react";
-import { AbsoluteFill, Img, interpolate, random, spring } from "remotion";
+import { AbsoluteFill, Img, interpolate, random } from "remotion";
+import { springOf } from "../ease";
 import { useCurrentFrame, useVideoConfig } from "../clock";
 import { KineticText } from "../motion";
 import { loadFont as loadFredoka } from "@remotion/google-fonts/Fredoka";
 import { loadFont as loadKalam } from "@remotion/google-fonts/Kalam";
-import { Captions, countUp, fitFont, useLayout } from "../common";
+import { Captions, countUp, fitFont, itemAt, statSpan, useLayout } from "../common";
 import type { RenderScene, VideoProps } from "../types";
 import type { StyleDef } from "./index";
 
@@ -22,7 +23,7 @@ const TABLE = "radial-gradient(ellipse at 50% 30%, #8a5d38, #5a3a20 70%, #3e2814
 function usePop(delay: number) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  return spring({ frame: frame - delay, fps, config: { damping: 11, stiffness: 120, mass: 0.8 } });
+  return springOf(frame - delay, fps, "paper");
 }
 
 /** Recorte de papel em pé (gira do deitado para o em pé, dobrando na base). */
@@ -79,7 +80,7 @@ const Scene: React.FC<{ scene: RenderScene; video: VideoProps }> = ({ scene }) =
   const v = scene.visual;
   const t = v.type;
   const photo = (t === "stock_image" || t === "map" || t === "stick") && !!scene.imageUrl;
-  const statP = interpolate(frame, [12, 50], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const statP = interpolate(frame, statSpan(scene, 12, 50), [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const items = (v.items ?? []).slice(0, 5);
   const spread = Math.max(8, Math.floor((scene.speechFrames * 0.6) / Math.max(1, items.length)));
   const page2 = usePop(4);
@@ -174,7 +175,7 @@ const Scene: React.FC<{ scene: RenderScene; video: VideoProps }> = ({ scene }) =
           <>
             {heading && <div style={{ fontFamily: FRED, fontSize: vertical ? 54 : 62, color: INK, marginBottom: 24 }}>{heading}</div>}
             {items.map((it, i) => {
-              const k = interpolate(frame - 10 - i * spread, [0, 12], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+              const k = interpolate(frame - itemAt(scene, i, 10, spread), [0, 12], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
               return (
                 <div
                   key={i}

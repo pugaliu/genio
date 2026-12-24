@@ -2,7 +2,7 @@
 // coadjuvantes com cabeça de objeto, ameaças, desenhos em volume, estranhezas e câmera por enquadramento.
 // Regras do 3D no Remotion: tudo sai do quadro (nunca useFrame nem Math.random) e a luz acompanha o canvas.
 import React, { useLayoutEffect, useMemo } from "react";
-import { AbsoluteFill, Easing, interpolate } from "remotion";
+import { AbsoluteFill, interpolate } from "remotion";
 import { ThreeCanvas } from "@remotion/three";
 import { useThree } from "@react-three/fiber";
 import { NeutralToneMapping, Object3D, PerspectiveCamera, Quaternion, Vector3 } from "three";
@@ -11,7 +11,7 @@ import { fitFont, useLayout } from "../common";
 import type { CastActor, RenderScene, Shot, StickDrawing, StickScene, VideoProps } from "../types";
 import { BANG, sin, solve, type Action, type Body } from "../stick/core";
 import { heroPose } from "../stick/actions";
-import { spring } from "../stick/drawings";
+import { cartoonAmount, NO_SQUASH, squashAt } from "../stick/cartoon";
 import { faceFor } from "../stick/figure";
 import { blendBody, enterFrom, heroBody, walkSpeed, zombieBody } from "../stick/motion";
 import { HANDS_BUSY } from "../stick/tools";
@@ -19,6 +19,7 @@ import { Actor, Head, headAt, Threat3, to3 } from "./actor";
 import { Ball, Cyl, LIGHT, rnd, type V3 } from "./base";
 import { isRoom, Set3 } from "./set";
 import { Car3, Drawing3, Tool3 } from "./things";
+import { EASE, spring } from "../ease";
 
 const HERO: CastActor = { head: "bola", color: "#f2994a" };
 const ZOMBIE: CastActor = { head: "bola", color: "#6fa36b" };
@@ -128,17 +129,19 @@ export const ToyWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn: number
   let body = lying || driving ? solve(heroPose("parado", t), 0, 1) : heroBody(s.action, mt, 0, 1);
   if (stop > 0) body = blendBody(body, heroBody("parado", t, 0, 1), stop);
   if (!speed && !lying && !driving) body = enterFrom(s.from, body, t, 0, 1);
+  // preparação e impacto: a mesma deformação do 2D, aplicada no corpo 3D
+  const sq = dyn > 0 && !speed && !lying && !driving ? squashAt(s.action, t, (q) => heroBody(s.action, Math.max(0, q), 0, 1), cartoonAmount(dyn, s.mood)) : NO_SQUASH;
 
   const scale = odd.has("gigante") ? 2.3 : odd.has("minusculo") ? 0.34 : 1;
-  const grow = scale === 1 ? 1 : 1 + (scale - 1) * interpolate(t, [0.25, 0.85], [0, 1], { ...clamp, easing: Easing.out(Easing.back(1.6)) });
-  const float = odd.has("flutuando") && !(odd.has("nas_alturas") && !room) ? interpolate(t, [0.2, 1.8], [0, room ? 1.1 : 2.4], { ...clamp, easing: Easing.inOut(Easing.cubic) }) + sin(t * 1.4) * 0.14 : 0;
+  const grow = scale === 1 ? 1 : 1 + (scale - 1) * interpolate(t, [0.25, 0.85], [0, 1], { ...clamp, easing: EASE.pop });
+  const float = odd.has("flutuando") && !(odd.has("nas_alturas") && !room) ? interpolate(t, [0.2, 1.8], [0, room ? 1.1 : 2.4], { ...clamp, easing: EASE.travel }) + sin(t * 1.4) * 0.14 : 0;
   // nas alturas: o mundo inteiro desce e ele paira, com nuvens em volta
-  const high = odd.has("nas_alturas") && !room ? interpolate(t, [0, 0.9], [7, 11], { ...clamp, easing: Easing.out(Easing.cubic) }) : 0;
-  const headOff = odd.has("cabeca_solta") ? interpolate(t, [0.3, 1], [0, 0.95], { ...clamp, easing: Easing.out(Easing.back(1.8)) }) + sin(t * 2.1) * 0.12 : 0;
+  const high = odd.has("nas_alturas") && !room ? interpolate(t, [0, 0.9], [7, 11], { ...clamp, easing: EASE.enter }) : 0;
+  const headOff = odd.has("cabeca_solta") ? interpolate(t, [0.3, 1], [0, 0.95], { ...clamp, easing: EASE.impact }) + sin(t * 2.1) * 0.12 : 0;
 
   // deitado: na cama do quarto/hospital ou no chão
   const bed = s.setting === "quarto" || s.setting === "hospital";
-  const up = s.action === "acordar" ? interpolate(t, [0.6, Math.min(2.6, dur * 0.6)], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) }) : 0;
+  const up = s.action === "acordar" ? interpolate(t, [0.6, Math.min(2.6, dur * 0.6)], [0, 1], { ...clamp, easing: EASE.travel }) : 0;
   const lie = lying ? 1 - up : 0;
   const lieAt: V3 = bed ? [0.4 * lie, 1.62 * lie, -1.7 * lie] : [1.4 * lie, 0.5 * lie, 0];
 
@@ -155,7 +158,7 @@ export const ToyWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn: number
   const base = { geral: [21, 0.34, 0.2, 2.9], medio: [15, 0.42, 0.13, 2.35], close: [9.2, 0.6, 0.05, 3.05], baixo: [14, 0.5, -0.12, 2.9], alto: [18, 0.36, 0.6, 1.8], orbita: [16, 0.1, 0.16, 2.35] }[shot];
   const p = interpolate(t, [0, Math.max(0.5, dur)], [0, 1], clamp);
   const k = Math.max(0, Math.min(3, dyn)) / 3;
-  const punch = interpolate(t, [0, 0.5], [0.09, 0], { ...clamp, easing: Easing.out(Easing.cubic) }) * k;
+  const punch = interpolate(t, [0, 0.5], [0.09, 0], { ...clamp, easing: EASE.enter }) * k;
   let dist = base[0] * (vertical ? 1 : 0.8) * (wide && shot !== "close" ? 1.18 : 1) * (1 - 0.12 * p + punch);
   let fy = base[3];
   if (scale > 1) [dist, fy] = [dist * 1.55, fy * 1.75];
@@ -171,7 +174,7 @@ export const ToyWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn: number
   const fz = heroAt[2] * 0.6;
   const cy = fy + float * 0.7 + sin(frame * 2.3) * shake;
   const camY = Math.max(0.28, cy + Math.sin(el) * dist);
-  const flip = odd.has("cabeca_para_baixo") ? Math.PI * interpolate(t, [0.35, 1.25], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) }) : 0;
+  const flip = odd.has("cabeca_para_baixo") ? Math.PI * interpolate(t, [0.35, 1.25], [0, 1], { ...clamp, easing: EASE.travel }) : 0;
   const view: View = {
     pos: [fx + Math.sin(az) * Math.cos(el) * dist + sin(frame * 1.9) * shake, camY, fz + Math.cos(az) * Math.cos(el) * dist],
     at: [fx, cy, fz],
@@ -223,7 +226,7 @@ export const ToyWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn: number
           const h = to3(body.rh, 0.55, 0);
           const size = SIZE[hand.size ?? "m"] * 0.62;
           return (
-            <Pop t={t} delay={0.15} p={[h[0] + size * 0.25, h[1] + size * 0.3, h[2]]}>
+            <Pop t={t} delay={hand.at ?? 0.15} p={[h[0] + size * 0.25, h[1] + size * 0.3, h[2]]}>
               <group rotation={[0, 0.35, sin(t * 2) * 0.08]}>
                 <Drawing3 d={hand} size={size} />
               </group>
@@ -295,7 +298,7 @@ export const ToyWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn: number
           ))}
 
         {/* protagonista */}
-        <group position={heroAt} scale={grow} rotation={[0, 0, lie * (Math.PI / 2) + (high ? sin(t * 1.1) * 0.13 : 0) + (float ? sin(t * 0.9) * 0.12 : 0)]}>
+        <group position={heroAt} scale={[grow * sq.sx, grow * sq.sy, grow * sq.sx]} rotation={[0, 0, (-sq.rot * Math.PI) / 180 + lie * (Math.PI / 2) + (high ? sin(t * 1.1) * 0.13 : 0) + (float ? sin(t * 0.9) * 0.12 : 0)]}>
           {driving ? (
             <group position={[0, sin(t * 17) * 0.02, 0]}>
               <Car3 c={hero.color} spin={scroll / 0.5} />
@@ -349,7 +352,7 @@ export const ToyWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn: number
           const x0 = busy ? -1.7 - i * 1.5 : 0.9 + size / 2 + i * 1.7;
           const y = size / 2 + (float ? float * 0.8 + sin(t * 1.3 + i) * 0.2 : 0);
           return (
-            <Pop key={d.id} t={t} delay={0.2 + i * 0.18} p={[x0 - (speed && !room ? (scroll % 16) - 4 : 0), y, others.length ? 0.7 : -1.1]}>
+            <Pop key={d.id} t={t} delay={d.at ?? 0.2 + i * 0.18} p={[x0 - (speed && !room ? (scroll % 16) - 4 : 0), y, others.length ? 0.7 : -1.1]}>
               <group rotation={[0, 0.4 + sin(t * 0.8 + i) * 0.16 + (float ? t * 0.5 : 0), float ? sin(t + i) * 0.3 : 0]}>
                 <Drawing3 d={d} size={size} />
               </group>
@@ -359,7 +362,7 @@ export const ToyWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn: number
         {back.map((d, i) => {
           const size = SIZE[d.size ?? "m"] * (room ? 1.1 : 1.9);
           return (
-            <Pop key={d.id} t={t} delay={0.15 + i * 0.2} p={[-2.3 + i * 4 - (scroll * 0.6) % 14, size / 2, room ? -3.6 : -5.2]}>
+            <Pop key={d.id} t={t} delay={d.at ?? 0.15 + i * 0.2} p={[-2.3 + i * 4 - (scroll * 0.6) % 14, size / 2, room ? -3.6 : -5.2]}>
               <group rotation={[0, 0.3, 0]}>
                 <Drawing3 d={d} size={size} />
               </group>
@@ -367,7 +370,7 @@ export const ToyWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn: number
           );
         })}
         {sky.map((d, i) => (
-          <Pop key={d.id} t={t} delay={0.15 + i * 0.2} p={[-1.7 + i * 3.4 + sin(t * 0.5 + i) * 0.25, (room ? 5.4 : 6.6) + sin(t * 1.2 + i * 2) * 0.18, -3]}>
+          <Pop key={d.id} t={t} delay={d.at ?? 0.15 + i * 0.2} p={[-1.7 + i * 3.4 + sin(t * 0.5 + i) * 0.25, (room ? 5.4 : 6.6) + sin(t * 1.2 + i * 2) * 0.18, -3]}>
             <group rotation={[0, 0.35 + sin(t * 0.7 + i) * 0.3, 0]}>
               <Drawing3 d={d} size={SIZE[d.size ?? "m"] * 1.2} />
             </group>

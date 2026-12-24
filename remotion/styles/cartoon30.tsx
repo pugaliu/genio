@@ -7,7 +7,7 @@ import { useCurrentFrame } from "../clock";
 import { KineticText } from "../motion";
 import { loadFont as loadLimelight } from "@remotion/google-fonts/Limelight";
 import { loadFont as loadRye } from "@remotion/google-fonts/Rye";
-import { Captions, countUp, fitFont, SERIF, useLayout } from "../common";
+import { Captions, countUp, fitFont, itemAt, SERIF, statSpan, useLayout } from "../common";
 import type { RenderScene, VideoProps } from "../types";
 import type { StyleDef } from "./index";
 
@@ -128,7 +128,7 @@ const Card: React.FC<{ scene: RenderScene }> = ({ scene }) => {
   const bounce = useBounce(scene.id + "c");
   const items = (v.items ?? []).slice(0, 6);
   const step = Math.max(8, Math.floor((scene.speechFrames * 0.6) / Math.max(1, items.length)));
-  const statP = interpolate(frame, [8, 46], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const statP = interpolate(frame, statSpan(scene, 8, 46), [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const w = vertical ? 900 : 1300;
   const heading = v.heading || v.place || scene.chapterTitle;
   return (
@@ -151,7 +151,7 @@ const Card: React.FC<{ scene: RenderScene }> = ({ scene }) => {
             <>
               {v.heading && <div style={{ fontFamily: WEST, fontSize: fitFont(v.heading, 74, 44, 22), marginBottom: 26 }}>{v.heading}</div>}
               {items.map((it, i) => (
-                <div key={i} style={{ fontFamily: DECO, fontSize: fitFont(it, 54, 34, 26), lineHeight: 1.5, opacity: frame >= 10 + i * step ? 1 : 0 }}>
+                <div key={i} style={{ fontFamily: DECO, fontSize: fitFont(it, 54, 34, 26), lineHeight: 1.5, opacity: frame >= itemAt(scene, i, 10, step) ? 1 : 0 }}>
                   ★ {it} ★
                 </div>
               ))}

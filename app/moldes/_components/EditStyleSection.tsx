@@ -222,6 +222,14 @@ export function EditStyleSection({
         </Field>
         <Field label="Transição entre cenas">
           <Segmented value={e.transition} options={TRANSITIONS} onChange={(v) => setE({ transition: v })} />
+          <label className="mt-2 flex items-start gap-2 text-xs">
+            <input type="checkbox" className="mt-0.5" checked={e.visualLink ?? true} onChange={(ev) => setE({ visualLink: ev.target.checked })} />
+            <span>Emenda visual: em algumas trocas, o fim de uma cena vira o começo da outra (mudança de lugar ou de capítulo).</span>
+          </label>
+          <label className="mt-1 flex items-start gap-2 text-xs">
+            <input type="checkbox" className="mt-0.5" checked={e.beatCuts ?? true} onChange={(ev) => setE({ beatCuts: ev.target.checked })} />
+            <span>Cortar no ritmo da música: a imagem troca na batida mais próxima (a voz não muda).</span>
+          </label>
         </Field>
         <Field label="Zoom nas imagens">
           <Segmented value={e.zoom} options={ZOOMS} onChange={(v) => setE({ zoom: v })} />

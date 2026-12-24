@@ -509,7 +509,7 @@ export async function sceneFrame(jobId: number, sceneId: string): Promise<string
 // ───────────────────────── renderizar de novo ─────────────────────────
 
 /** Arquivos derivados da linha do tempo (refeitos pela etapa Voz; o áudio de cada cena que não mudou fica). */
-export const VOICE_DERIVED = ["timeline.json", "narration.wav", "subtitles.json", "subtitles.srt", path.join("audio", "wav")];
+export const VOICE_DERIVED = ["timeline.json", "narration.wav", "subtitles.json", "subtitles.srt", "cuts.json", path.join("audio", "wav")];
 /** Saídas do render (os pedaços em render/ ficam: o render reaproveita os que não mudaram). */
 export const RENDER_DERIVED = ["video.mp4", "video_silent.mp4", "props.json"];
 

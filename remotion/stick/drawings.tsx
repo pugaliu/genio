@@ -3,6 +3,7 @@
 import React from "react";
 import type { StickDrawing } from "../types";
 import { GROUND, INK, sin, type Body } from "./core";
+import { spring } from "../ease";
 
 const SIZE: Record<StickDrawing["place"], Record<"p" | "m" | "g", number>> = {
   mao: { p: 62, m: 92, g: 132 },
@@ -11,9 +12,6 @@ const SIZE: Record<StickDrawing["place"], Record<"p" | "m" | "g", number>> = {
   ceu: { p: 110, m: 190, g: 290 },
 };
 export const drawingSize = (d: StickDrawing) => SIZE[d.place][d.size ?? "m"];
-
-/** Entrada com mola: passa do tamanho e assenta. */
-export const spring = (t: number) => (t <= 0 ? 0 : 1 - Math.exp(-7 * t) * Math.cos(13 * t));
 
 /** Um desenho centrado em (x, y), com `size` px de lado. */
 export const Icon: React.FC<{ d: StickDrawing; x: number; y: number; size: number; flip?: boolean }> = ({ d, x, y, size, flip }) => {
@@ -57,7 +55,7 @@ export const Drawings: React.FC<{ list: StickDrawing[]; place: StickDrawing["pla
     <g filter="url(#boil)">
       {mine.map((d, i) => {
         const size = drawingSize(d);
-        const pop = spring(t - 0.15 - i * 0.18);
+        const pop = spring(t - (d.at ?? 0.15 + i * 0.18));
         if (pop <= 0) return null;
         if (place === "mao") {
           if (!body || i > 0) return null;

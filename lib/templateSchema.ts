@@ -130,6 +130,8 @@ export const EditStyleSchema = z.object({
   // Fase 25 (moldes antigos: "auto" = pasta de música se tiver faixas, senão trilha gerada; clima escolhido pelo roteiro)
   musicSource: z.enum(["auto", "pasta", "gerada", "nenhuma"]).default("auto"),
   musicMood: z.string().trim().max(30).default("auto"), // "auto" ou um clima de SOUND_MOODS
+  visualLink: z.boolean().default(true), // emenda visual: o fim de uma cena vira o começo da outra (remotion/link.tsx)
+  beatCuts: z.boolean().default(true), // cortes no ritmo da música (lib/beat.ts)
   soundEffects: z.boolean().default(true), // efeitos sonoros (do ritmo + marcados pelo roteiro)
 });
 export type EditStyle = z.infer<typeof EditStyleSchema>;
@@ -274,7 +276,7 @@ export const EDIT_PRESETS = [
 export type EditPresetId = (typeof EDIT_PRESETS)[number]["id"];
 
 export function defaultEditStyle(): EditStyle {
-  return { preset: "documentario-classico", pace: 3, transition: "fade", zoom: "suave", textMix: "medio", musicVolume: null, rules: "", learned: [], fps: 30, dynamics: 2, musicSource: "auto", musicMood: "auto", soundEffects: true };
+  return { preset: "documentario-classico", pace: 3, transition: "fade", zoom: "suave", textMix: "medio", musicVolume: null, rules: "", learned: [], fps: 30, dynamics: 2, musicSource: "auto", musicMood: "auto", visualLink: true, beatCuts: true, soundEffects: true };
 }
 
 // ───────────────────────── estilo de legenda (Fase 29) ─────────────────────────

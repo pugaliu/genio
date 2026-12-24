@@ -3,7 +3,8 @@
 // brilho que passa, seta pulando para baixo ("link na descrição") e saída suave antes da troca de cena.
 // Usa o relógio de 30 qps (remotion/clock.ts), então tem a mesma velocidade em qualquer fps.
 import React from "react";
-import { interpolate, spring } from "remotion";
+import { interpolate } from "remotion";
+import { springOf } from "./ease";
 import { useCurrentFrame, useVideoConfig } from "./clock";
 import type { SceneCta } from "./types";
 
@@ -41,7 +42,7 @@ export const ProductCta: React.FC<{ cta: SceneCta; durationInFrames: number; rai
   const exitStart = Math.max(enter + 30, durationInFrames - 16);
   const local = frame - enter;
   if (local < 0 || frame > durationInFrames) return null;
-  const pop = spring({ frame: local, fps, config: { damping: 13, stiffness: 140, mass: 0.8 } });
+  const pop = springOf(local, fps, "card");
   const out = interpolate(frame, [exitStart, exitStart + 14], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const accent = cta.accent || "#f5b301";
   const ink = inkOn(accent);

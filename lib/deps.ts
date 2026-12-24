@@ -3,6 +3,7 @@ import path from "node:path";
 import { getAiProvider } from "./aiProvider";
 import { codexLoginStatus } from "./codex";
 import { kokoroReady, piperVoiceReady } from "./localVoices";
+import { studioCatalog, studioReady } from "./studioVoices";
 import { findChromeExe } from "./studio/chrome";
 import { runCommand } from "./toolEnv";
 
@@ -95,6 +96,13 @@ async function checkCodex(): Promise<CheckResult[]> {
   return [cli, login];
 }
 
+// Vozes do Estúdio (opcionais): as mais naturais; pedem placa NVIDIA com 8 GB.
+function checkStudioVoices(): CheckResult {
+  const base = { id: "studio-voices", label: "Vozes do Estúdio (as mais naturais, opcional)" };
+  if (studioReady()) return { ...base, ok: true, version: `${studioCatalog().length} vozes` };
+  return { ...base, ok: false, detail: "Não instaladas. Pedem placa NVIDIA com 8 GB e uns 12 GB de disco.", hint: "Dê dois cliques em Instalar-Vozes.bat na pasta do Gênio." };
+}
+
 // Vozes locais (opcionais): modelos Kokoro/Piper em data/models (o instalador baixa).
 function checkLocalVoices(): CheckResult {
   const base = { id: "local-voices", label: "Vozes locais (Kokoro/Piper, opcional)" };
@@ -151,5 +159,5 @@ function checkPlaywright(): CheckResult {
 export async function runDependencyChecks(): Promise<CheckResult[]> {
   const ai = getAiProvider() === "codex" ? checkCodex() : Promise.all([checkTool(CLAUDE_CLI), checkClaudeLogin()]);
   const [tools, aiChecks] = await Promise.all([Promise.all(TOOLS.map(checkTool)), ai]);
-  return [...tools, ...aiChecks, checkChrome(), checkPlaywright(), checkLocalVoices()];
+  return [...tools, ...aiChecks, checkChrome(), checkPlaywright(), checkStudioVoices(), checkLocalVoices()];
 }

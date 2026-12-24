@@ -10,6 +10,7 @@ import { planSfx, scenePace, paceProfile } from "../remotion/pace";
 import { catalogSound } from "./soundCatalog";
 import { getSound, libraryWav, readJobSounds, writeRecipeWav, type JobSoundsFile } from "./soundLibrary";
 import type { Caption, SceneSfx } from "../remotion/types";
+import type { Reveal } from "./reveal";
 
 export const SFX_DIR = path.join(DATA_DIR, "cache", "sfx");
 export const CATALOG_VERSION = 1; // mudar uma receita do catálogo → subir (gera arquivos novos)
@@ -56,19 +57,19 @@ export async function ensureSfx(kind: SfxKind): Promise<string> {
 
 /** Momentos dos efeitos a partir das cenas (início em segundos) e do ritmo de cada uma. */
 export function sfxCues(
-  scenes: { startSec: number; pace?: number; chapterIndex: number }[],
+  scenes: { startSec: number; cutSec?: number; pace?: number; chapterIndex: number }[],
   basePace: number,
 ): SfxCue[] {
   const plan = planSfx(
     scenes.map((s, i) => ({
-      startSec: s.startSec,
+      startSec: s.cutSec ?? s.startSec,
       pace: scenePace(s, basePace),
       chapterStart: i > 0 && scenes[i - 1].chapterIndex !== s.chapterIndex,
     })),
   );
   return plan.slice(0, MAX_CUES).map((p) => ({
     kind: p.kind,
-    atSec: Math.max(0, scenes[p.index].startSec - RECIPES[p.kind].lead),
+    atSec: Math.max(0, (scenes[p.index].cutSec ?? scenes[p.index].startSec) - RECIPES[p.kind].lead),
   }));
 }
 
@@ -114,7 +115,7 @@ const normWord = (s: string) =>
  * da cena. Respeita um espaço mínimo entre efeitos e um máximo por minuto (pelo ritmo do molde) para não poluir.
  */
 export function markedCues(
-  scenes: { startSec: number; audioSec: number; sfx?: SceneSfx[]; narration?: string }[],
+  scenes: { startSec: number; cutSec?: number; audioSec: number; sfx?: SceneSfx[]; narration?: string }[],
   captions: Caption[],
   basePace: number,
   jobSounds?: JobSoundsFile | null,
@@ -123,7 +124,7 @@ export function markedCues(
   const out: (SfxCue & { scene: number })[] = [];
   for (const [si, s] of scenes.entries()) {
     for (const mark of (s.sfx ?? []).slice(0, 2)) {
-      let at = s.startSec;
+      let at = s.cutSec ?? s.startSec;
       const target = mark.word ? normWord(mark.word) : "";
       if (target) {
         const hit = words.find((w) => w.s >= s.startSec - 0.05 && w.s <= s.startSec + s.audioSec + 0.2 && normWord(w.t) === target) ??
@@ -159,16 +160,20 @@ export function markedCues(
  * não têm marca no começo (e longe de outro efeito).
  */
 export function allCues(
-  scenes: { startSec: number; audioSec: number; pace?: number; chapterIndex: number; sfx?: SceneSfx[]; narration?: string }[],
+  scenes: { startSec: number; cutSec?: number; audioSec: number; pace?: number; chapterIndex: number; sfx?: SceneSfx[]; narration?: string }[],
   captions: Caption[],
   basePace: number,
   jobSounds?: JobSoundsFile | null,
+  reveals: Reveal[] = [],
 ): SfxCue[] {
-  const marked = markedCues(scenes, captions, basePace, jobSounds);
+  // no vão mudo não toca nada; o som volta na palavra da revelação (com um impacto, se o roteiro não pôs outro ali)
+  const hushed = (c: SfxCue) => reveals.some((r) => c.atSec > r.start - 0.15 && c.atSec < r.end - 0.12);
+  const marked = markedCues(scenes, captions, basePace, jobSounds).filter((c) => !hushed(c));
+  const hits = reveals.filter((r) => !marked.some((m) => Math.abs(m.atSec - r.end) < 0.6)).map((r) => ({ kind: "impact", atSec: Math.max(0, r.end - RECIPES.impact.lead), auto: true }));
   const auto = sfxCues(scenes, basePace)
-    .filter((a) => !marked.some((m) => Math.abs(m.atSec - a.atSec) < 1.2))
+    .filter((a) => !hushed(a) && ![...marked, ...hits].some((m) => Math.abs(m.atSec - a.atSec) < 1.2))
     .map((a) => ({ ...a, auto: true }));
-  return [...marked, ...auto].sort((a, b) => a.atSec - b.atSec).slice(0, MAX_CUES);
+  return [...marked, ...hits, ...auto].sort((a, b) => a.atSec - b.atSec).slice(0, MAX_CUES);
 }
 
 export { readJobSounds };

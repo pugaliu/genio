@@ -2,12 +2,13 @@
 // Claude a partir de prints de um vídeo de referência. A receita vem nas props (`video.custom`); sem receita, usa a padrão.
 // As fontes são as já carregadas pelos outros estilos (Caveat, Permanent Marker, Bangers, Special Elite, Press Start, Baloo).
 import React from "react";
-import { AbsoluteFill, Easing, Img, interpolate, random, spring } from "remotion";
+import { AbsoluteFill, Img, interpolate, random } from "remotion";
 import { useCurrentFrame, useVideoConfig } from "../clock";
-import { Captions, countUp, fitFont, useLayout } from "../common";
+import { Captions, countUp, fitFont, itemAt, statSpan, useLayout } from "../common";
 import { DEFAULT_LEARNED_SPEC, learnedFontCss, type LearnedStyleSpec } from "../learned";
 import type { RenderScene, VideoProps } from "../types";
 import type { StyleDef } from "./index";
+import { EASE, springOf } from "../ease";
 
 const SpecCtx = React.createContext<LearnedStyleSpec>(DEFAULT_LEARNED_SPEC);
 const useSpec = () => React.useContext(SpecCtx);
@@ -25,10 +26,10 @@ function useEnter(delay: number, seed: string) {
   const { fps } = useVideoConfig();
   const a = spec.text.animation;
   if (a === "pop" || a === "bounce") {
-    const s = spring({ frame: f - delay, fps, config: a === "bounce" ? { damping: 7, stiffness: 140 } : { damping: 12, stiffness: 170 } });
+    const s = springOf(f - delay, fps, a === "bounce" ? "bouncy" : "snappy");
     return { opacity: Math.min(1, s * 2), transform: `scale(${0.4 + s * 0.6})` } as React.CSSProperties;
   }
-  const p = interpolate(f - delay, [0, 16], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) });
+  const p = interpolate(f - delay, [0, 16], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: EASE.enter });
   if (a === "slide") return { opacity: p, transform: `translateX(${(1 - p) * (random(seed) > 0.5 ? 120 : -120)}px)` } as React.CSSProperties;
   if (a === "wipe") return { clipPath: `inset(0 ${(1 - p) * 100}% 0 0)` } as React.CSSProperties;
   return { opacity: p, transform: `translateY(${(1 - p) * 30}px)` } as React.CSSProperties;
@@ -272,7 +273,7 @@ const Body: React.FC<{ scene: RenderScene }> = ({ scene }) => {
   const photo = (t === "stock_image" || t === "map" || t === "stick") && scene.imageUrl;
   const items = (v.items ?? []).slice(0, 6);
   const step = Math.max(7, Math.floor((scene.speechFrames * 0.6) / Math.max(1, items.length)));
-  const statP = interpolate(f, [8, 46], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const statP = interpolate(f, statSpan(scene, 8, 46), [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const align = spec.text.align === "left" ? "flex-start" : "center";
   return (
     <>
@@ -286,7 +287,7 @@ const Body: React.FC<{ scene: RenderScene }> = ({ scene }) => {
         <AbsoluteFill style={{ alignItems: align, justifyContent: "center", padding: vertical ? "0 60px 240px" : "0 180px", gap: 22 }}>
           {v.heading && <TextBox text={v.heading} size={fitFont(v.heading, 80, 44, 22)} delay={0} seed={scene.id + "h"} />}
           {items.map((it, i) => (
-            <TextBox key={i} text={`${i + 1}. ${it}`} size={fitFont(it, 54, 34, 28)} delay={10 + i * step} seed={`${scene.id}${i}`} heading={false} />
+            <TextBox key={i} text={`${i + 1}. ${it}`} size={fitFont(it, 54, 34, 28)} delay={itemAt(scene, i, 10, step)} seed={`${scene.id}${i}`} heading={false} />
           ))}
         </AbsoluteFill>
       )}

@@ -1,9 +1,10 @@
 // Peças usadas por todos os estilos.
 import React from "react";
-import { AbsoluteFill, Easing, Img, interpolate } from "remotion";
+import { AbsoluteFill, Img, interpolate } from "remotion";
 import { useCurrentFrame, useVideoConfig } from "./clock";
 import type { Caption, RenderScene } from "./types";
 import { useMotion } from "./motion";
+import { EASE } from "./ease";
 
 export const SANS = '"Segoe UI", "Helvetica Neue", Arial, sans-serif';
 export const SERIF = 'Georgia, "Times New Roman", serif';
@@ -65,11 +66,11 @@ export const BlurBackground: React.FC<{ scene: RenderScene; tint?: string; fallb
  */
 export const FadeIn: React.FC<{ frames: number; children: React.ReactNode; slide?: number; punch?: number }> = ({ frames, children, slide = 0, punch = 0 }) => {
   const frame = useCurrentFrame();
-  const scale = punch > 0 ? 1 + punch * interpolate(frame, [0, 10], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) }) : 1;
+  const scale = punch > 0 ? 1 + punch * interpolate(frame, [0, 10], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: EASE.enter }) : 1;
   const zoom = scale !== 1 ? `scale(${scale.toFixed(4)})` : "";
   if (frames <= 0) return <AbsoluteFill style={zoom ? { transform: zoom } : undefined}>{children}</AbsoluteFill>;
   const o = interpolate(frame, [0, frames], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const x = slide ? interpolate(frame, [0, frames], [slide, 0], { extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) }) : 0;
+  const x = slide ? interpolate(frame, [0, frames], [slide, 0], { extrapolateRight: "clamp", easing: EASE.enter }) : 0;
   const transform = [x ? `translateX(${x}px)` : "", zoom].filter(Boolean).join(" ");
   return <AbsoluteFill style={{ opacity: o, transform: transform || undefined }}>{children}</AbsoluteFill>;
 };
@@ -82,12 +83,12 @@ export function useAppear(delay = 0, dur = 18) {
   const frame = useCurrentFrame();
   const { dyn, dur: sceneDur } = useMotion();
   if (!dyn) {
-    const p = interpolate(frame - delay, [0, dur], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) });
+    const p = interpolate(frame - delay, [0, dur], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: EASE.enter });
     return { opacity: p, transform: `translateY(${(1 - p) * 40}px)` } as React.CSSProperties;
   }
-  const p = interpolate(frame - delay, [0, dur], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.back(1.4)) });
+  const p = interpolate(frame - delay, [0, dur], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: EASE.pop });
   const o = interpolate(frame - delay, [0, dur * 0.6], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const out = sceneDur ? interpolate(frame, [sceneDur - 8, sceneDur + 6], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.in(Easing.cubic) }) : 0;
+  const out = sceneDur ? interpolate(frame, [sceneDur - 8, sceneDur + 6], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: EASE.exit }) : 0;
   const y = (1 - p) * (40 + 20 * dyn) - out * 24 * dyn;
   const sc = 0.94 + 0.06 * p + 0.03 * out * dyn;
   return { opacity: o * (1 - out), transform: `translateY(${y.toFixed(2)}px) scale(${sc.toFixed(4)})` } as React.CSSProperties;
@@ -112,6 +113,19 @@ export const Captions: React.FC<{ captions: Caption[]; render: (text: string) =>
   const { fps } = useVideoConfig();
   const c = captionAt(captions, frame / fps);
   return c ? <>{render(c.text)}</> : null;
+};
+
+/** Quadro em que o item i da lista entra: na palavra em que é dito; sem tempo de palavra, espalhado pela fala. */
+export const itemAt = (scene: RenderScene, i: number, first: number, step: number) => {
+  const at = scene.on?.items?.[i];
+  return at === undefined ? first + i * step : Math.max(first * 0.5, at * 30 - 4);
+};
+/** Contagem do número em destaque: termina na hora em que ele é dito. */
+export const statSpan = (scene: RenderScene, from: number, to: number): [number, number] => {
+  const at = scene.on?.stat;
+  if (at === undefined) return [from, to];
+  const end = Math.max(14, at * 30 + 6);
+  return [Math.max(2, end - (to - from)), end];
 };
 
 /** Tamanho de fonte que cabe: textos longos ficam menores. */

@@ -263,13 +263,13 @@ async function main() {
   const ctx = { dir, template: t, style: "palitinho", format: "long", job: { id: 1 } } as unknown as StepContext;
   const props = buildProps(ctx, ".");
   assert.equal(props.fps, 24);
-  assert.deepEqual(props.edit, { transition: "fade", zoom: "suave", dynamics: 2 });
+  assert.deepEqual(props.edit, { transition: "fade", zoom: "suave", dynamics: 2, link: true });
   assert.deepEqual(props.scenes[0].visual.stick!.pieces!.map((p) => p.id).sort(), ["cemiterio", "dragao"]);
   assert.equal(props.scenes[1].visual.stick!.pieces, undefined, "cena sem peça extra = props iguais às de antes");
   assert.deepEqual(props.scenes[2].visual.stick!.pieces!.map((p) => p.id), ["dancar"]);
   assert.equal(props.scenes[0].speechFrames, 72, "fala em quadros do fps do job");
   t.editStyle = { ...t.editStyle, dynamics: 0 };
-  assert.deepEqual(buildProps(ctx, ".").edit, { transition: "fade", zoom: "suave" }, "movimento 0 não entra nas props");
+  assert.deepEqual(buildProps(ctx, ".").edit, { transition: "fade", zoom: "suave", link: true }, "movimento 0 não entra nas props");
   ok("props do render: peças só nas cenas que usam, movimento e fps");
 
   // ── molde: fps e movimento ──
