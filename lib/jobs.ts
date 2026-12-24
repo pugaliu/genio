@@ -6,7 +6,7 @@ import { getDb } from "./db";
 import { JOBS_DIR } from "./paths";
 import { getSetting, setSetting, SETTING_KEYS } from "./settings";
 import { getTemplate, type VisualStyleId } from "./templates";
-import { BUILTIN_STYLES } from "./templateSchema";
+import { BUILTIN_STYLES, claudeModelLabel, isClaudeModel } from "./templateSchema";
 
 import { STEP_LABELS, STEPS, type StepId } from "./steps";
 import type { VideoFormat } from "../remotion/types";
@@ -44,6 +44,7 @@ export type Job = {
   attempts: number;
   targetMinutes: number | null;
   visualStyle: VisualStyleId | null;
+  aiModel: string | null; // versão do Claude só deste vídeo (null = a do molde)
   format: VideoFormat; // "long" (16:9) ou "short" (vertical)
   sourceJobId: number | null; // Short recortado deste vídeo longo
   videoPath: string | null;
@@ -72,6 +73,7 @@ type Row = {
   attempts: number;
   target_minutes: number | null;
   visual_style: VisualStyleId | null;
+  ai_model: string | null;
   format: string | null;
   source_job_id: number | null;
   video_path: string | null;
@@ -105,6 +107,7 @@ function fromRow(r: Row): Job {
     attempts: r.attempts,
     targetMinutes: r.target_minutes,
     visualStyle: r.visual_style,
+    aiModel: r.ai_model ?? null,
     format: r.format === "short" ? "short" : "long",
     sourceJobId: r.source_job_id ?? null,
     videoPath: r.video_path,
@@ -147,6 +150,7 @@ export type CreateJobInput = {
   visualStyle?: VisualStyleId | null;
   format?: VideoFormat;
   sourceJobId?: number | null;
+  aiModel?: string | null;
 };
 
 export function createJob(input: CreateJobInput): Job {
@@ -165,7 +169,7 @@ export function createJob(input: CreateJobInput): Job {
   const db = getDb();
   const r = db
     .prepare(
-      `INSERT INTO jobs (idea_id, template_id, topic, target_minutes, visual_style, format, source_job_id, status) VALUES (?, ?, ?, ?, ?, ?, ?, 'queued')`,
+      `INSERT INTO jobs (idea_id, template_id, topic, target_minutes, visual_style, format, source_job_id, ai_model, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'queued')`,
     )
     .run(
       input.ideaId ?? null,
@@ -175,6 +179,7 @@ export function createJob(input: CreateJobInput): Job {
       input.visualStyle ?? null,
       format,
       input.sourceJobId ?? null,
+      input.aiModel && isClaudeModel(input.aiModel) ? input.aiModel : null,
     );
   const id = Number(r.lastInsertRowid);
   if (input.ideaId) db.prepare("UPDATE ideas SET status = 'queued' WHERE id = ?").run(input.ideaId);
@@ -350,6 +355,21 @@ export function nextQueuedJob(): Job | null {
 /** Todos os jobs na fila, na ordem em que o worker pega (maior prioridade, mais antigo). */
 export function queuedJobs(): Job[] {
   return (getDb().prepare(`${SELECT} WHERE j.status = 'queued' AND j.template_id IS NOT NULL ORDER BY j.priority DESC, j.id`).all() as Row[]).map(fromRow);
+}
+
+/**
+ * Versão do Claude só deste vídeo (null = volta para a do molde). Dá para trocar a qualquer hora, menos com a etapa rodando;
+ * vale para as próximas chamadas (ex.: "refazer a partir do roteiro" com outro modelo).
+ */
+export function setJobModel(id: number, model: string | null): Job {
+  const job = getJob(id);
+  if (!job) throw new Error("Job não encontrado.");
+  if (job.status === "running") throw new Error("Espere a etapa atual terminar (ou cancele) para trocar a versão do Claude.");
+  if (model !== null && !isClaudeModel(model)) throw new Error("Versão do Claude inválida.");
+  getDb().prepare("UPDATE jobs SET ai_model = ?, updated_at = datetime('now') WHERE id = ?").run(model, id);
+  const t = job.templateId ? getTemplate(job.templateId) : null;
+  addJobLog(id, null, "info", `Versão do Claude: ${model ? claudeModelLabel(model) : `a do molde (${claudeModelLabel(t?.aiModel)})`}.`);
+  return getJob(id)!;
 }
 
 /** Duração efetiva (min) e estilo efetivo de um job. */

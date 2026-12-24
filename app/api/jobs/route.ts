@@ -12,7 +12,7 @@ export async function GET() {
   return Response.json({
     jobs: listJobs(),
     worker: getWorkerInfo(),
-    templates: listTemplates().map((t) => ({ id: t.id, name: t.name, targetMinutes: t.targetMinutes, visualStyle: t.visualStyle })),
+    templates: listTemplates().map((t) => ({ id: t.id, name: t.name, targetMinutes: t.targetMinutes, visualStyle: t.visualStyle, aiModel: t.aiModel })),
     musicCount: listMusic().length,
   });
 }

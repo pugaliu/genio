@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  CLAUDE_MODELS,
   LANGUAGES,
   MOMENT_SUGGESTIONS,
   THUMBNAIL_PRESETS,
@@ -190,6 +191,18 @@ export function TemplateForm({ initial, templateId, banner }: Props) {
               onChange={(e) => set("targetMinutes", Number(e.target.value))}
               className="w-full"
             />
+          </Field>
+          <Field
+            label="Versão do Claude que faz os vídeos"
+            hint={`${CLAUDE_MODELS.find((m) => m.id === t.aiModel)?.hint ?? ""} Dá para trocar só num vídeo, na Produção.`}
+          >
+            <select className={input} value={t.aiModel} onChange={(e) => set("aiModel", e.target.value as TemplateInput["aiModel"])}>
+              {CLAUDE_MODELS.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
           </Field>
         </div>
       </Section>

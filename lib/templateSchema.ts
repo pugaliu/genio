@@ -387,6 +387,21 @@ export const ProductPromoSchema = z.object({
 export type ProductPromo = z.infer<typeof ProductPromoSchema>;
 export const defaultProductPromo = (): ProductPromo => ({ onScreen: true, onScreenText: "", pinComment: true, commentText: "", utm: true, infoproductId: null });
 
+/**
+ * Versão do Claude que faz os vídeos do molde (roteiro, imagens, thumbnail, títulos, nota).
+ * Nome completo do modelo (fixa a versão); o `claude -p --model` aceita direto. Só vale com a IA "claude" (no Codex, vale o modelo da Config).
+ */
+export const CLAUDE_MODELS = [
+  { id: "claude-opus-5-6", label: "Opus 5.6", hint: "O melhor para roteiro e decisões. Gasta mais do limite do Pro." },
+  { id: "claude-fable-5-2", label: "Fable 5.2", hint: "Muito bom em narrativa e histórias. Gasto alto do limite." },
+  { id: "claude-sonnet-5-6", label: "Sonnet 5.6", hint: "Equilíbrio: bom e rende mais vídeos por dia no Pro." },
+  { id: "claude-haiku-5-5", label: "Haiku 5.5", hint: "Rápido e econômico; roteiros mais simples." },
+] as const;
+export type ClaudeModelId = (typeof CLAUDE_MODELS)[number]["id"];
+export const DEFAULT_TEMPLATE_MODEL: ClaudeModelId = "claude-opus-5-6";
+export const isClaudeModel = (v: unknown): v is ClaudeModelId => CLAUDE_MODELS.some((m) => m.id === v);
+export const claudeModelLabel = (id: string | null | undefined) => CLAUDE_MODELS.find((m) => m.id === id)?.label ?? id ?? "";
+
 export const TemplateInputSchema = z.object({
   channelId: z.number().int().positive().nullable(),
   name: z.string().trim().min(2, "Dê um nome ao molde.").max(100),
@@ -414,6 +429,7 @@ export const TemplateInputSchema = z.object({
   uploadSrt: z.boolean().default(false), // enviar o .srt ao YouTube (legenda que o espectador liga/desliga)
   qualityGate: QualityGateSchema.default(defaultQualityGate),
   titleStyle: TitleStyleSchema.default(defaultTitleStyle), // Fase 30: tamanho, maiúsculas e emojis dos títulos
+  aiModel: z.enum(CLAUDE_MODELS.map((m) => m.id) as [ClaudeModelId, ...ClaudeModelId[]]).default(DEFAULT_TEMPLATE_MODEL),
   notes: text(5000),
   referenceLinks: z.array(z.url("Link de referência inválido.").max(500)).max(20),
   mode: z.enum(["manual", "auto"]),
@@ -453,6 +469,7 @@ export function emptyTemplate(): TemplateInput {
     uploadSrt: false,
     qualityGate: defaultQualityGate(),
     titleStyle: defaultTitleStyle(),
+    aiModel: DEFAULT_TEMPLATE_MODEL,
     notes: "",
     referenceLinks: [],
     mode: "manual",

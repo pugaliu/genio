@@ -4,12 +4,12 @@ import { useCallback, useEffect, useState } from "react";
 import { btn, btnGhost, input } from "@/app/moldes/_components/ui";
 import type { Job, JobLog, WorkerInfo } from "@/lib/jobs";
 import { STEP_LABELS, STEPS, type StepId } from "@/lib/steps";
-import { BUILTIN_STYLES, VISUAL_STYLES } from "@/lib/templateSchema";
+import { BUILTIN_STYLES, CLAUDE_MODELS, claudeModelLabel, VISUAL_STYLES } from "@/lib/templateSchema";
 import { NightPanel } from "./NightPanel";
 import { ChooseTemplate, RateEdit } from "./JobPanels";
 
 
-type TemplateOpt = { id: number; name: string; targetMinutes: number; visualStyle: string };
+type TemplateOpt = { id: number; name: string; targetMinutes: number; visualStyle: string; aiModel?: string };
 type ListData = { jobs: Job[]; worker: WorkerInfo; templates: TemplateOpt[]; musicCount: number };
 type Detail = { job: Job; logs: JobLog[]; summary: { angle: string | null; sceneCount: number | null; imageCount: number | null } };
 
@@ -337,6 +337,25 @@ function JobCard({ job, templates, open, onToggle, onChange }: { job: Job; templ
             {job.visualStyle ? ` · estilo ${job.visualStyle}` : ""}
             {job.durationSec ? ` · vídeo de ${fmtDur(job.durationSec)}` : ""}
           </p>
+          {!needsTemplate && job.status !== "ready" && job.status !== "cancelled" && (
+            <label className="flex flex-wrap items-center gap-2 text-xs text-muted" title="Versão do Claude que faz este vídeo. Vale para as próximas etapas (ex.: refazer o roteiro com outra versão).">
+              🤖 Claude:
+              <select
+                className={`${input} w-auto py-0.5 text-xs`}
+                value={job.aiModel ?? ""}
+                disabled={busy || job.status === "running"}
+                onChange={(e) => act({ action: "model", model: e.target.value || null })}
+              >
+                <option value="">do molde ({claudeModelLabel(templates.find((t) => t.id === job.templateId)?.aiModel) || "—"})</option>
+                {CLAUDE_MODELS.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {(job.status === "ready" || job.status === "cancelled") && job.aiModel && <p className="text-xs text-muted">🤖 feito com {claudeModelLabel(job.aiModel)}</p>}
           {needsTemplate ? (
             <ChooseTemplate job={job} templates={templates} onDone={onChange} />
           ) : adjust ? (

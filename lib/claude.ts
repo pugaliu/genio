@@ -20,7 +20,25 @@ import { CLAUDE_LOGS_DIR, DATA_DIR } from "./paths";
 import { getSetting } from "./settings";
 import { getToolEnv } from "./toolEnv";
 
-export const DEFAULT_MODEL = "sonnet";
+export const DEFAULT_MODEL = "sonnet"; // tarefas fora de um vídeo (ideias, moldes, sons…)
+
+/**
+ * Versão do Claude de um vídeo: a escolhida só para ele na Produção ou, se não houver, a do molde (padrão Opus 5.6).
+ * SQL direto para não criar import circular com jobs/templates.
+ */
+export function modelForJob(jobId: number): string | null {
+  try {
+    const r = getDb()
+      .prepare("SELECT COALESCE(j.ai_model, t.ai_model) AS m FROM jobs j LEFT JOIN templates t ON t.id = j.template_id WHERE j.id = ?")
+      .get(jobId) as { m: string | null } | undefined;
+    return r?.m?.trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+/** Opus e Fable pensam mais devagar: o tempo-limite de cada chamada cresce 50%. */
+const slowModel = (m: string) => /opus|fable/i.test(m);
 const DEFAULT_TIMEOUT_MS = 10 * 60_000;
 export const LIMIT_RETRY_MS = 30 * 60_000; // tenta de novo a cada 30 min
 const WEB_TOOLS = "WebSearch,WebFetch";
@@ -389,11 +407,12 @@ function recordCall(row: {
 // ───────────────────────── função principal ─────────────────────────
 
 export async function runClaude<T>(opts: RunClaudeOptions<T>): Promise<RunClaudeResult<T>> {
-  const model = opts.model ?? DEFAULT_MODEL;
+  const jobId = opts.jobId ?? null;
+  const model = opts.model ?? (jobId ? modelForJob(jobId) : null) ?? DEFAULT_MODEL;
   const purpose = opts.purpose ?? "geral";
   const allowWeb = opts.allowWeb ?? false;
-  const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  const jobId = opts.jobId ?? null;
+  const baseTimeout = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const timeoutMs = slowModel(model) ? Math.round(baseTimeout * 1.5) : baseTimeout;
 
   const provider = getAiProvider();
   const ai = aiLabel(provider);

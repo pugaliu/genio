@@ -398,4 +398,9 @@ export const MIGRATIONS: string[] = [
   );
   CREATE INDEX idx_video_stats_video ON video_stats(video_id, date DESC);
   `,
+  /* 20 — versão do Claude por molde (padrão Opus 5.6; todos os moldes existentes passam para ele) e troca por vídeo na Produção */ `
+  ALTER TABLE templates ADD COLUMN ai_model TEXT NOT NULL DEFAULT 'claude-opus-5-6';
+  UPDATE templates SET ai_model = 'claude-opus-5-6';
+  ALTER TABLE jobs ADD COLUMN ai_model TEXT;                  -- null = a versão do molde
+  `,
 ];

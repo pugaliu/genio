@@ -253,3 +253,10 @@ FASE V2-30 CONCLUIDA — títulos inteligentes: o Claude vê os outliers do nich
 - **Moldes iniciais** (`seed/`, `lib/seed.ts`, `npm run export-seed`): os 3 moldes (Espantalho, Frente de Batalha, Mundo Torto), as 8 peças do palitinho e os 4 sons criados entram só num banco novo — sem canal, sem estilo aprendido, sem link de venda, sem vídeos e sem chaves.
 - **README.md** para quem baixa do GitHub; `logs-noite/` e scripts pessoais no `.gitignore`.
 - Testado: novo `npm run test:setup` (schema strict, nulls, flags do Codex, horário do limite, moldes num banco novo sem canal/link/vídeos); `typecheck` e `lint` ok; instalador rodado de ponta a ponta numa cópia limpa do projeto (`-Auto -NoVoices -NoShortcuts`). O Codex de verdade não foi testado aqui (não está instalado neste PC).
+
+## Versão do Claude por molde e por vídeo (23/12/2026)
+
+- **No molde** (aba Moldes → Canal → "Versão do Claude que faz os vídeos"): Opus 5.6 (padrão), Fable 5.2, Sonnet 5.6 ou Haiku 5.5 (`CLAUDE_MODELS`, campo `aiModel`, coluna `templates.ai_model`). A migração 20 passou **todos os moldes existentes para o Opus 5.6**; moldes novos e do seed também nascem nele.
+- **Só num vídeo** (Produção → cartão do job → "🤖 Claude"): "do molde" ou outra versão (`jobs.ai_model`, `setJobModel`, ação `model` em `/api/jobs/[id]`); vale para as próximas etapas (ex.: refazer o roteiro com outra versão); o Short herda a versão do vídeo de origem.
+- `runClaude` resolve a versão pelo `jobId` (`modelForJob`: a do vídeo → a do molde); chamadas fora de vídeo seguem no `sonnet`. Opus/Fable ganham +50% de tempo-limite. No Codex (ChatGPT) a escolha não se aplica.
+- Testado: `claude -p --model claude-opus-5-6` responde (Claude Code 2.1.355); migração no banco real (3 moldes → Opus 5.6); troca no job (molde → Sonnet → de volta); `typecheck`, `lint` e `build` ok.

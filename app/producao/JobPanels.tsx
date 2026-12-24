@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { Job } from "@/lib/jobs";
 import { BUILTIN_STYLES, VISUAL_STYLES } from "@/lib/templateSchema";
 
-type TemplateOpt = { id: number; name: string; targetMinutes: number; visualStyle: string };
+type TemplateOpt = { id: number; name: string; targetMinutes: number; visualStyle: string; aiModel?: string };
 
 async function post(url: string, body: unknown) {
   const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
