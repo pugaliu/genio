@@ -14,10 +14,14 @@ import { ffmpeg, mediaSize } from "./proc";
 import { PROBLEM_LABELS, readReview, type ReviewItem } from "./imageReview";
 import { readThumbs } from "./thumbnailStore";
 import {
+  SHOTS,
   STICK_ACTIONS,
   STICK_MOODS,
+  STICK_ODDS,
   STICK_SETTINGS,
   type Scene,
+  type Shot,
+  type StickOdd,
   type ScenesFile,
   type StickScene,
 } from "../remotion/types";
@@ -136,7 +140,7 @@ export type SceneEditorData = {
   jobStatus: Job["status"];
   style: string | null;
   format: Job["format"];
-  stickOptions: { settings: readonly string[]; actions: readonly string[]; moods: readonly string[] };
+  stickOptions: { settings: readonly string[]; actions: readonly string[]; moods: readonly string[]; odds: readonly string[]; shots: readonly string[] | null };
   imageReview: "done" | "pending" | null; // o Claude já olhou as imagens?
 };
 
@@ -203,7 +207,7 @@ export function getSceneEditor(jobId: number): SceneEditorData {
     jobStatus: job.status,
     style: effectiveSettings(job).style,
     format: job.format,
-    stickOptions: { settings: STICK_SETTINGS, actions: STICK_ACTIONS, moods: STICK_MOODS },
+    stickOptions: { settings: STICK_SETTINGS, actions: STICK_ACTIONS, moods: STICK_MOODS, odds: STICK_ODDS, shots: effectiveSettings(job).style === "mundo3d" ? SHOTS : null },
     imageReview: review?.status ?? null,
   };
 }
@@ -270,7 +274,10 @@ export function deleteScene(jobId: number, sceneId: string) {
 
 // ───────────────────────── palitinho ─────────────────────────
 
-export type StickPatch = Partial<Pick<StickScene, "setting" | "action" | "mood">>;
+export type StickPatch = Partial<Pick<StickScene, "setting" | "action" | "mood">> & {
+  odd?: StickOdd | ""; // estranheza da cena ("" = nenhuma)
+  shot?: Shot | ""; // 3D: enquadramento ("" = automático)
+};
 
 /** Troca cenário/ação/humor de uma cena do palitinho (só o render muda). */
 export function editStick(jobId: number, sceneId: string, patch: StickPatch) {
@@ -280,6 +287,8 @@ export function editStick(jobId: number, sceneId: string, patch: StickPatch) {
   if (patch.setting && !(STICK_SETTINGS as readonly string[]).includes(patch.setting)) throw new SceneEditError("Cenário inválido.");
   if (patch.action && !(STICK_ACTIONS as readonly string[]).includes(patch.action)) throw new SceneEditError("Ação inválida.");
   if (patch.mood && !(STICK_MOODS as readonly string[]).includes(patch.mood)) throw new SceneEditError("Humor inválido.");
+  if (patch.odd && !(STICK_ODDS as readonly string[]).includes(patch.odd)) throw new SceneEditError("Estranheza inválida.");
+  if (patch.shot && !(SHOTS as readonly string[]).includes(patch.shot)) throw new SceneEditError("Enquadramento inválido.");
   const changed = applyStick(dir, file, index, patch);
   if (!changed) return;
   markEdited(dir, sceneId, `Cena ${index + 1}: ${changed}`, {});
@@ -296,7 +305,11 @@ export function applyStick(dir: string, file: ScenesFile, index: number, patch: 
     action: patch.action ?? before.action,
     mood: patch.mood ?? before.mood,
   };
-  if (after.setting === before.setting && after.action === before.action && after.mood === before.mood) return null;
+  if (patch.odd !== undefined) after.odd = patch.odd ? [patch.odd] : undefined;
+  if (patch.shot !== undefined) after.shot = patch.shot || undefined;
+  const oddChanged = patch.odd !== undefined && (after.odd ?? []).join() !== (before.odd ?? []).join();
+  const shotChanged = after.shot !== before.shot;
+  if (after.setting === before.setting && after.action === before.action && after.mood === before.mood && !oddChanged && !shotChanged) return null;
   // peça nova da biblioteca (Fase 24) no lugar do cenário/ação: escolher um pronto no editor tira a peça
   if (before.extra) {
     const extra = { ...before.extra };
@@ -310,6 +323,8 @@ export function applyStick(dir: string, file: ScenesFile, index: number, patch: 
     after.setting !== before.setting ? `cenário ${after.setting}` : "",
     after.action !== before.action ? `ação ${after.action}` : "",
     after.mood !== before.mood ? `humor ${after.mood}` : "",
+    oddChanged ? `estranheza ${after.odd?.[0] ?? "nenhuma"}` : "",
+    shotChanged ? `câmera ${after.shot ?? "automática"}` : "",
   ]
     .filter(Boolean)
     .join(", ");

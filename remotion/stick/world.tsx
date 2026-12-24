@@ -7,12 +7,14 @@ import { fitFont, useLayout } from "../common";
 import type { RenderScene, StickScene, VideoProps } from "../types";
 import { BANG, GROUND, H, HAND, HEAD_R, INK, W, ZINK, sin, type Time } from "./core";
 import { heroPose } from "./actions";
-import { BoilFilter, Drawings } from "./drawings";
+import { BoilFilter, Drawings, spring } from "./drawings";
 import { blendBody, enterFrom, heroBody, sinceHit, walkSpeed, zombieBody } from "./motion";
 import { HANDS_BUSY, ToolBack, ToolFront } from "./tools";
 import { Figure, faceFor } from "./figure";
 import { Backpack, Bat, Bush, Car, Crate, Flashlight, HandItem } from "./objects";
 import { Backdrop, isIndoor } from "./settings";
+import { FallingThings, SecondMoon, SkyEyes } from "./odd";
+import { SKY } from "./sky";
 import { Scarecrow, ThreatFigure } from "./characters";
 import { Ambient, Bubble, Burst, Confetti, DustKick, FlashbackOverlay, Rain } from "./effects";
 import { ActionEffect, CustomCharacter, CustomObject, customPose, pieceOf } from "./custom";
@@ -90,6 +92,17 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
     lieDx = (restX - body.hip[0]) * (1 - k);
     lieDy = (restY - body.hip[1]) * (1 - k);
   }
+  // estranhezas da cena (2ª parte do mundo estranho): entram com mola depois que o espectador já viu o normal
+  const odd = new Set((s.odd ?? []).slice(0, 2));
+  const oddIn = spring(t - 0.35);
+  const heroScale = odd.has("gigante") ? 1 + 0.95 * oddIn : odd.has("minusculo") ? 1 - 0.62 * Math.min(1, oddIn) : 1;
+  const floatY = odd.has("nas_alturas") && !isIndoor(s.setting, customSetting) ? -90 + sin(t * 1.3) * 22 : odd.has("flutuando") ? -(120 * Math.min(1, t / 1.6) + sin(t * 1.4) * 16) : 0;
+  if (odd.has("cabeca_solta") && !rot) body = { ...body, head: [body.head[0] + sin(t * 1.3) * 10, body.head[1] - 78 * oddIn - sin(t * 2.1) * 10] };
+  const flip = odd.has("cabeca_para_baixo") ? 180 * interpolate(t, [0.35, 1.25], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.inOut(Easing.cubic) }) : 0;
+  const hue = odd.has("cores_trocadas") ? interpolate(t, [0.2, 1.2], [0, 165], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) + sin(t) * 12 : 0;
+  // nas alturas: o cenário desce e ele paira
+  const high = odd.has("nas_alturas") && outdoor ? interpolate(t, [0, 0.9], [330, 560], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) }) : 0;
+  const inHero = (p: [number, number]): [number, number] => [placeX + (p[0] - placeX) * heroScale, GROUND + (p[1] - GROUND) * heroScale + floatY];
   // golpe do taco (as batidas vêm do movimento capturado)
   const hit = customAction ? null : sinceHit(s.action, t);
 
@@ -148,14 +161,19 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
   const sayAppear = interpolate(frame, [12, 22], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
 
   return (
-    <svg width="100%" height="100%" viewBox={viewBox} preserveAspectRatio="xMidYMid slice" style={{ position: "absolute", inset: 0, filter: s.mood === "triste" ? "saturate(0.6)" : undefined }}>
+    <svg width="100%" height="100%" viewBox={viewBox} preserveAspectRatio="xMidYMid slice" style={{ position: "absolute", inset: 0, filter: [s.mood === "triste" ? "saturate(0.6)" : "", hue ? `hue-rotate(${hue.toFixed(1)}deg)` : ""].join(" ").trim() || undefined }}>
       {drawings.length > 0 && (
         <defs>
           <BoilFilter t={t} />
         </defs>
       )}
-      <g transform={camera}>
-        <Backdrop setting={s.setting} time={s.time} f={frame} scroll={scroll} custom={customSetting} />
+      <g transform={flip ? `rotate(${flip.toFixed(2)} ${vertical ? camX : W / 2} ${vertical ? H + 70 - VH / 2 : H / 2}) ${camera}` : camera}>
+        {high > 0 && <rect x={-W} y={-1400} width={W * 3} height={2400} fill={SKY[s.time][0]} />}
+        <g transform={high ? `translate(${W / 2} ${GROUND + high * 0.35}) scale(0.62) translate(${-W / 2} ${-GROUND})` : undefined}>
+          <Backdrop setting={s.setting} time={s.time} f={frame} scroll={scroll} custom={customSetting} />
+        </g>
+        {odd.has("duas_luas") && outdoor && <SecondMoon x={(viewMin + viewMax) / 2 - (viewMax - viewMin) * 0.22} y={vertical ? 40 : 230} t={t} />}
+        {odd.has("olhos_no_ceu") && <SkyEyes min={viewMin} max={viewMax} top={vertical ? -330 : 60} vertical={vertical} t={t} hx={inHero(body.head)[0]} />}
         {customProps
           .filter((p) => p.place === "fundo" || p.place === "ceu")
           .map((p, i) => (p.place === "ceu" ? <CustomObject key={p.id} piece={p} x={1400 - i * 420} y={300} t={t} night={night} /> : <CustomObject key={p.id} piece={p} x={1560 - i * 320} y={GROUND - 50} s={0.75} t={t} night={night} />))}
@@ -207,8 +225,21 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
           .map((p, i) => (
             <CustomObject key={p.id} piece={p} x={heroX + (heroX > 1300 ? -260 - i * 170 : 260 + i * 170)} y={GROUND} t={t} night={night} />
           ))}
+        <g transform={floatY ? `translate(0 ${(floatY * 0.7 + sin(t * 1.9) * 14).toFixed(1)})` : undefined}>
         <Drawings list={drawings} place="chao" t={t} baseX={step ? 1330 : placeX + (busy ? 420 : 190)} scroll={running || (step && scroll) ? scroll : 0} />
+        </g>
+        {odd.has("clones") && !driving && !rot &&
+          [-330, 300, -190, 170, -480, 460].map((dx, i) => {
+            const pop = spring(t - 0.35 - i * 0.2);
+            const cs = 0.9 - Math.floor(i / 2) * 0.06;
+            return pop > 0 && (
+              <g key={`cl${i}`} transform={`translate(${placeX + dx} ${GROUND - 26 - (i % 3) * 14}) scale(${cs * pop}) translate(${-placeX} ${-GROUND})`}>
+                <Figure b={body} dir={dir} face={faceFor(s.action, s.mood)} bandana look={s.look} t={t + i * 0.7} halo={night && outdoor} />
+              </g>
+            );
+          })}
         {companion && <CustomCharacter piece={companion} x={heroX > 700 ? heroX - 250 : heroX + 260} ground={GROUND} t={t} phase={0.7} depth={0.95} dir={1} night={night} />}
+        <g transform={heroScale !== 1 || floatY ? `translate(${placeX} ${(GROUND + floatY).toFixed(1)}) rotate(${floatY ? (sin(t * 0.9) * 7).toFixed(2) : 0}) scale(${heroScale.toFixed(4)}) translate(${-placeX} ${-GROUND})` : undefined}>
         {!rot && !customAction && <ToolBack action={s.action} b={body} x={placeX} t={t} />}
         {k > 0 && running && <DustKick x={body.lf[0]} y={GROUND} t={t} />}
         {/* boneco */}
@@ -236,6 +267,8 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
             {!rot && !customAction && <ToolFront action={s.action} b={body} dir={dir} x={placeX} t={t} />}
           </g>
         )}
+        </g>
+        {odd.has("chuva_de_coisas") && <FallingThings min={viewMin} max={viewMax} top={vertical ? -420 : -80} t={t} drawings={drawings} />}
         {s.action === "barricar" && (
           <g stroke={INK} strokeWidth={6}>
             {[0, 1, 2].map((i) => {
@@ -287,7 +320,7 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
           </g>
         )}
         {customAction && !rot && <ActionEffect kind={customAction.effect} x={body.head[0]} y={body.head[1]} t={t} />}
-        {say && !rot && !driving && <Bubble x={body.head[0]} y={body.head[1] - HEAD_R} text={say} appear={sayAppear} minX={viewMin} maxX={viewMax} />}
+        {say && !rot && !driving && !flip && <Bubble x={inHero(body.head)[0]} y={inHero([body.head[0], body.head[1] - HEAD_R])[1]} text={say} appear={sayAppear} minX={viewMin} maxX={viewMax} />}
       </g>
       {k > 0 && <Ambient setting={s.setting} outdoor={outdoor} night={night} f={frame} amount={k} layer="front" />}
       {s.mood === "triste" && <Rain f={frame} />}
@@ -407,7 +440,7 @@ export const Scene: React.FC<{ scene: RenderScene; video: VideoProps }> = ({ sce
         <StickWorld scene={scene} s={s ?? DEFAULT_STICK} dyn={dyn} />
       </AbsoluteFill>
       {s?.flashback && <FlashbackOverlay narratorTalking={frame < scene.speechFrames} vertical={vertical} />}
-      {s ? <Hud s={s} dyn={dyn} /> : <Sign scene={scene} dyn={dyn} />}
+      {s ? !(s.odd?.length && !s.clock && !s.label) && <Hud s={s} dyn={dyn} /> : <Sign scene={scene} dyn={dyn} />}
     </AbsoluteFill>
   );
 };

@@ -86,10 +86,24 @@ function finish(style: StyleId, scenes: RenderScene[], frames: number, extra: Pa
 
 /** Prévia curta (4 cenas de ~2,2 s) de um estilo da aba Moldes. `name` pode ser "espantalho" (palitinho com narrador). */
 export function demoProps(name: string, base: string, frames = 66): VideoProps {
-  const style: StyleId = name === "espantalho" ? "palitinho" : (name as StyleId);
-  if (name === "espantalho" || style === "palitinho") {
+  const style: StyleId = name === "espantalho" || name === "mundo-estranho" ? "palitinho" : name === "documentario-dark" ? "documentario" : (name as StyleId);
+  if (style === "palitinho" || style === "mundo3d") {
     const st: [StickScene, string][] =
-      name === "espantalho"
+      name === "mundo3d"
+        ? [
+            [{ setting: "rua", action: "andar", time: "manha", zombies: 0, props: [], mood: "calmo", shot: "medio", hero: { head: "tv", color: "#e2574c" } }, "Aqui todo mundo tem cabeça de alguma coisa."],
+            [{ setting: "casa", action: "falar", time: "tarde", zombies: 0, props: [], mood: "engracado", say: "Cadê o teto?", hero: { head: "tv", color: "#e2574c" }, others: [{ head: "nuvem", color: "#8fb7de", action: "pensar" }, { head: "vela", color: "#c98a4b", action: "rir" }] }, "E ninguém acha isso estranho."],
+            [{ setting: "floresta", action: "assustado", time: "noite", zombies: 0, props: [], mood: "tenso", shot: "geral", odd: ["olhos_no_ceu"], hero: { head: "tv", color: "#e2574c" } }, "Até o céu abrir os olhos."],
+            [{ setting: "cidade", action: "andar", time: "entardecer", zombies: 0, props: [], mood: "calmo", odd: ["gigante"], hero: { head: "peixe", color: "#ff9f43" } }, "O peixe cresceu demais."],
+          ]
+        : name === "mundo-estranho"
+        ? [
+            [{ setting: "rua", action: "andar", time: "tarde", zombies: 0, props: [], mood: "calmo" }, "Nesta cidade, terça é igual a segunda."],
+            [{ setting: "cidade", action: "parado", time: "entardecer", zombies: 0, props: [], mood: "calmo", odd: ["duas_luas", "olhos_no_ceu"] }, "Só que o céu olha de volta."],
+            [{ setting: "rua", action: "dancar", time: "tarde", zombies: 0, props: [], mood: "engracado", odd: ["clones"] }, "Às 15h, chegam as cópias."],
+            [{ setting: "floresta", action: "parado", time: "manha", zombies: 0, props: [], mood: "calmo", odd: ["cabeca_para_baixo"] }, "E o chão troca de lado."],
+          ]
+        : name === "espantalho"
         ? [
             [{ setting: "milharal", action: "parado", time: "noite", zombies: 0, props: [], mood: "tenso", narrator: true }, "Eu vi tudo daqui do milharal."],
             [{ setting: "fazenda", action: "andar", time: "entardecer", zombies: 1, threat: "vulto", look: "chapeu", props: [], items: [{ name: "oil lantern", place: "mao", color: "#ffd23f" }, { name: "tractor", place: "chao", color: "#d9493f", size: "g" }], mood: "tenso", flashback: true, label: "1987", clock: "18:40" }, "O velho Tonico voltava pra casa…"],
@@ -106,7 +120,21 @@ export function demoProps(name: string, base: string, frames = 66): VideoProps {
       const map = Object.fromEntries((stick.items ?? []).map((it) => [it.name, findDrawing(it.name)]));
       return [{ ...stick, drawings: drawingsFor(stick.items, map) }, n];
     });
-    return finish("palitinho", full.map(([stick, n], i) => scene(i, frames, { type: "stick", searchTerms: [], stick }, n, null, base)), frames, { edit: { transition: "fade", zoom: "suave", dynamics: 2 } });
+    return finish(style, full.map(([stick, n], i) => scene(i, frames, { type: "stick", searchTerms: [], stick }, n, null, base)), frames, { edit: { transition: "fade", zoom: "suave", dynamics: 2 } });
+  }
+  if (name === "documentario-dark") {
+    const F = 78;
+    return finish(
+      style,
+      [
+        scene(0, F, { type: "stock_image", searchTerms: [] }, "Ele pintou um rosto que ninguém reconhece.", "img1", base),
+        scene(1, F, { type: "map", searchTerms: [], place: "Florença", heading: "Itália, 1503", lat: 43.77, lon: 11.25 }, "Tudo começa aqui, em Florença.", null, base),
+        scene(2, F, { type: "stat", searchTerms: [], statValue: "500", statLabel: "anos sem resposta" }, "E a pergunta segue sem resposta.", "img2", base),
+        scene(3, F, { type: "stock_image", searchTerms: [], stamp: "1503 · Florença" }, "Quem era ela?", "img1", base),
+      ],
+      F,
+      { edit: { transition: "corte", zoom: "suave", dynamics: 1 } },
+    );
   }
   const scenes = [
     scene(0, frames, { type: "stock_image", searchTerms: [], heading: "O segredo das cores" }, "Por séculos, pintores guardaram um segredo.", "img1", base),

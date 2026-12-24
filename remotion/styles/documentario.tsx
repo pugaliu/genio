@@ -14,7 +14,7 @@ const ChapterTitle: React.FC<{ scene: RenderScene }> = ({ scene }) => {
   const frame = useCurrentFrame();
   const { vertical } = useLayout();
   const show = interpolate(frame, [10, 28, 120, 140], [0, 1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  if (!scene.isChapterStart || show <= 0) return null;
+  if (!scene.isChapterStart || show <= 0 || vertical) return null; // Short não tem capítulos
   return (
     <div
       style={{
@@ -149,6 +149,38 @@ const MapLabel: React.FC<{ scene: RenderScene }> = ({ scene }) => {
   );
 };
 
+/**
+ * Foto em cenas longas: depois que o olho já leu a imagem, corta para um detalhe dela (plano geral → plano fechado), em vez
+ * de deixar o mesmo quadro parado. O detalhe muda conforme a cena; cenas curtas ficam num plano só.
+ */
+const Photo: React.FC<{ scene: RenderScene; src: string; dur: number; zoom: number }> = ({ scene, src, dur, zoom }) => {
+  const frame = useCurrentFrame();
+  const cuts = zoom > 0 && dur > 165 ? Math.min(3, Math.floor(dur / 105)) : 1;
+  const shot = Math.min(cuts - 1, Math.floor((frame / dur) * cuts));
+  const at = [["50% 32%", 1], ["30% 42%", 1.55], ["68% 38%", 1.42]] as const;
+  const [origin, k] = shot === 0 ? at[0] : at[1 + ((scene.index + shot) % 2)];
+  return (
+    <AbsoluteFill style={{ transform: k > 1 ? `scale(${k})` : undefined, transformOrigin: origin }}>
+      <KenBurns src={src} variant={scene.index + shot} duration={dur} intensity={zoom} />
+    </AbsoluteFill>
+  );
+};
+
+/** Grão de filme bem leve: une fotos de épocas e qualidades diferentes. */
+const Grain: React.FC = () => {
+  const frame = useCurrentFrame();
+  const n = Math.floor(frame / 3) % 6;
+  return (
+    <svg width="100%" height="100%" style={{ position: "absolute", inset: 0, opacity: 0.11, mixBlendMode: "overlay" }}>
+      <filter id="docgrain">
+        <feTurbulence type="fractalNoise" baseFrequency={0.8} numOctaves={2} seed={n} stitchTiles="stitch" />
+        <feColorMatrix type="saturate" values="0" />
+      </filter>
+      <rect width="100%" height="100%" filter="url(#docgrain)" />
+    </svg>
+  );
+};
+
 const Scene: React.FC<{ scene: RenderScene; video: VideoProps }> = ({ scene, video }) => {
   // ritmo (Fase 23): trechos calmos têm zoom mais lento, trechos acelerados mais intenso
   const zoom = (video.edit?.zoom === "nenhum" ? 0 : video.edit?.zoom === "forte" ? 2.2 : 1) * paceProfile(scenePace(scene, video.edit?.pace ?? 3)).motion;
@@ -159,8 +191,9 @@ const Scene: React.FC<{ scene: RenderScene; video: VideoProps }> = ({ scene, vid
     <AbsoluteFill style={{ background: "#0b0c10" }}>
       {photo && scene.imageUrl ? (
         <>
-          <KenBurns src={scene.imageUrl} variant={scene.index} duration={dur} intensity={zoom} />
+          <Photo scene={scene} src={scene.imageUrl} dur={dur} zoom={zoom} />
           <Vignette />
+          <Grain />
         </>
       ) : (
         <BlurBackground scene={scene} />

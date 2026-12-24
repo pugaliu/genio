@@ -26,6 +26,8 @@ export const DraftSchema = z.object({
   language: z.string(),
   goal: z.string(),
   audience: z.string(),
+  format: z.enum(["long", "short"]).optional(),
+  shortSeconds: z.number().optional(),
   targetMinutes: z.number(),
   voiceId: z.string(),
   voiceRate: z.string(),
@@ -62,7 +64,7 @@ export function voiceMenu(voices: Voice[]): string {
 export function buildAutoPrompt(req: AutoRequest, voices: Voice[]): string {
   const links = req.links.length ? req.links.map((l) => `- ${l}`).join("\n") : "(nenhum link)";
   return [
-    "Você vai criar o MOLDE de um canal do YouTube de vídeos LONGOS (8–60 min, 16:9) que será produzido de forma automatizada:",
+    "Você vai criar o MOLDE de um canal do YouTube (vídeos LONGOS de 8–60 min em 16:9, ou Shorts verticais) que será produzido de forma automatizada:",
     "narração por voz sintética (edge-tts), imagens de bancos gratuitos ou cenas animadas em código, música de fundo.",
     "Não há rosto nem apresentador na câmera.",
     "",
@@ -81,7 +83,8 @@ export function buildAutoPrompt(req: AutoRequest, voices: Voice[]): string {
     "REGRAS DOS CAMPOS:",
     `- language: um destes códigos: ${LANGUAGES.map((l) => l.code).join(", ")}. Todos os textos que vão para o vídeo (gancho, CTA, chamada do produto) no idioma do canal; os demais campos (objetivo, público, estrutura, observações, research) em português do Brasil.`,
     "- name: nome curto do molde/canal (pode sugerir um nome de canal original).",
-    "- targetMinutes: inteiro entre 8 e 60.",
+    "- format: 'short' SÓ se a descrição ou os links pedirem Shorts/vídeos curtos/verticais; senão 'long'. Em 'short', shortSeconds de 25 a 60 (uma história completa costuma render em 30 a 50).",
+    "- targetMinutes: inteiro entre 8 e 60 (em 'short', use 8).",
     "- voiceId: escolha UMA voz da lista abaixo, do mesmo idioma do canal, combinando com o tom. voiceRate: '+0%', '-5%', '+10%' etc. (entre -20% e +20%).",
     `- visualStyle: ${BUILTIN_STYLES.map((s) => `${s.id} = ${s.hint}`).join(" | ")}`,
     "- scriptRules.hook: como abrir os primeiros 30–60 s (técnica do gancho, com um exemplo).",
@@ -126,6 +129,8 @@ export function draftToTemplate(d: Draft, req: AutoRequest, voices: Voice[]): Te
     language,
     goal: d.goal.trim().slice(0, 1000),
     audience: d.audience.trim().slice(0, 1000),
+    format: d.format === "short" ? "short" : "long",
+    shortSeconds: clampInt(d.shortSeconds ?? base.shortSeconds, 15, 180),
     targetMinutes: clampInt(d.targetMinutes, 8, 60),
     voiceId: voice?.id ?? defaultVoiceFor(language, voices),
     voiceRate: normalizeRate(d.voiceRate),

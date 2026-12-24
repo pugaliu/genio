@@ -38,6 +38,8 @@ type Row = {
   goal: string | null;
   audience: string | null;
   target_minutes: number;
+  format: string | null;
+  short_seconds: number | null;
   voice_id: string | null;
   voice_rate: string;
   visual_style: string;
@@ -89,6 +91,8 @@ function fromRow(r: Row): Template {
     language: r.language,
     goal: r.goal ?? "",
     audience: r.audience ?? "",
+    format: r.format === "short" ? "short" : "long",
+    shortSeconds: r.short_seconds ?? base.shortSeconds,
     targetMinutes: r.target_minutes,
     voiceId: r.voice_id ?? base.voiceId,
     voiceRate: r.voice_rate,
@@ -139,6 +143,8 @@ function toParams(t: TemplateInput) {
     language: t.language,
     goal: t.goal,
     audience: t.audience,
+    format: t.format,
+    short_seconds: t.shortSeconds,
     target_minutes: t.targetMinutes,
     voice_id: t.voiceId,
     voice_rate: t.voiceRate,

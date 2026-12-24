@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { Job } from "@/lib/jobs";
 import { BUILTIN_STYLES, VISUAL_STYLES } from "@/lib/templateSchema";
 
-type TemplateOpt = { id: number; name: string; targetMinutes: number; visualStyle: string; aiModel?: string };
+type TemplateOpt = { id: number; name: string; targetMinutes: number; format?: "long" | "short"; shortSeconds?: number; visualStyle: string; aiModel?: string };
 
 async function post(url: string, body: unknown) {
   const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -23,6 +23,14 @@ export function ChooseTemplate({ job, templates, onDone, onCancel }: { job: Job;
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const tpl = templates.find((t) => t.id === templateId);
+
+  // o molde traz o próprio formato (longo ou Short) e a duração
+  const pickTemplate = (id: number) => {
+    setTemplateId(id);
+    const t = templates.find((x) => x.id === id);
+    if (t?.format) setFormat(t.format);
+    if (t?.format === "short" && t.shortSeconds) setSeconds(String(t.shortSeconds));
+  };
 
   if (!templates.length) return <p className="text-sm text-amber-700 dark:text-amber-400">Crie um molde na aba Moldes para produzir este vídeo.</p>;
 
@@ -52,7 +60,7 @@ export function ChooseTemplate({ job, templates, onDone, onCancel }: { job: Job;
       <div className="flex flex-wrap items-end gap-3 text-sm">
         <label className="text-xs">
           <span className="block text-muted">Molde</span>
-          <select className="field" value={templateId} onChange={(e) => setTemplateId(Number(e.target.value))}>
+          <select className="field" value={templateId} onChange={(e) => pickTemplate(Number(e.target.value))}>
             {templates.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name}

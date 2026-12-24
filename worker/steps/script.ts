@@ -8,10 +8,13 @@ import { runClaude } from "../../lib/claude";
 import { updateJob } from "../../lib/jobs";
 import { learnedInfoForJob } from "../../lib/learnedStyles";
 import {
+  CAST_HEADS,
   DRAWING_PLACES,
   DRAWING_SIZES,
+  SHOTS,
   STICK_ACTIONS,
   STICK_MOODS,
+  STICK_ODDS,
   STICK_PROPS,
   STICK_SETTINGS,
   STICK_LOOKS,
@@ -23,6 +26,7 @@ import {
 } from "../../remotion/types";
 import type { EditStyle } from "../../lib/templateSchema";
 import { applyRate, clampPace, paceProfile } from "../../remotion/pace";
+import { animationCraftLines, documentaryCraftLines, isStoryStyle, longCraftLines, shortCraftLines, styleGuide, weirdWorldLines } from "../../lib/craft";
 import { exists, readJson, writeJson, type StepContext } from "../context";
 import { languageLabel, type Research } from "./research";
 import { getPiece, libraryPromptLines, MAX_NEW_PIECES, PIECE_ID_RE } from "../../lib/stickLibrary";
@@ -35,6 +39,11 @@ const MAX_BLOCK_MINUTES = 7; // cada chamada ao Claude escreve no máximo ~7 min
 
 const opt = (max: number) => z.string().trim().max(max).optional();
 const pieceId = z.string().trim().toLowerCase().regex(PIECE_ID_RE, "id curto em minúsculas com hífen (ex.: cemiterio)");
+
+// cor/enum inválidos num campo opcional não derrubam o roteiro
+// (nada de .transform aqui: o schema vira JSON Schema para o Claude e transformações não têm como virar; o desenho usa só os primeiros)
+const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+const actor = z.object({ head: z.enum(CAST_HEADS).catch("bola"), color: hexColor.catch("#ff8a5c"), action: z.enum(STICK_ACTIONS).optional().catch(undefined) });
 
 const soundId = z.string().trim().max(60);
 
@@ -54,6 +63,9 @@ const SceneOutSchema = z.object({
     statValue: opt(40),
     statLabel: opt(160),
     place: opt(120),
+    lat: z.number().min(-85).max(85).optional().catch(undefined),
+    lon: z.number().min(-180).max(180).optional().catch(undefined),
+    stamp: opt(60),
     stick: z
       .object({
         setting: z.enum(STICK_SETTINGS),
@@ -69,6 +81,10 @@ const SceneOutSchema = z.object({
         narrator: z.boolean().optional(),
         flashback: z.boolean().optional(),
         clock: z.string().trim().regex(/^\d{2}:\d{2}$/).optional(),
+        odd: z.array(z.enum(STICK_ODDS)).max(4).optional().catch(undefined),
+        shot: z.enum(SHOTS).optional().catch(undefined),
+        hero: actor.optional().catch(undefined),
+        others: z.array(actor).max(6).optional().catch(undefined),
         // desenhos prontos pelo nome (lib/stickIcons.ts); cor inválida não derruba o roteiro
         items: z
           .array(
@@ -201,22 +217,30 @@ function editStyleLines(e: EditStyle, story: boolean): string[] {
   ];
 }
 
+/** O molde é de mundo fictício absurdo? (preset próprio ou dito com todas as letras no molde) */
+export const isWeird = (t: { niche: string; notes: string; goal: string; editStyle: { preset: string } }) =>
+  ["mundo-estranho", "mundo-3d"].includes(t.editStyle.preset) || /mundo fict[ií]cio|situa[çc][õo]es estranhas|absurd|surreal/i.test(`${t.niche} ${t.goal} ${t.notes}`);
+
 export function styleGuidance(style: string, ctx?: StepContext): string {
   if (style === "aprendido" && ctx) {
     const info = learnedInfoForJob(ctx.dir, ctx.template.learnedStyleId);
     return learnedScriptHint(info.spec, info.name, info.description);
   }
-  if (style === "sticker")
-    return "Estilo visual: adesivos (fotos recortadas como adesivo, títulos em letras gordas, listas em pílulas, números dentro de uma estrela). Use stock_image em ~55% das cenas; text_card curtos e de impacto (2–6 palavras), list e stat com frequência.";
-  if (style === "quadro")
-    return "Estilo visual: animação quadro a quadro desenhada à mão (fotos viram desenho a lápis, texto escrito à mão, ✓ riscado nas listas). Use stock_image em ~50% das cenas; text_card, list e quote com frases curtas (escritas à mão ficam melhores curtas).";
-  if (style === "cartoon30")
-    return "Estilo visual: desenho animado dos anos 30 em preto e branco (película antiga, cartelas de cinema mudo). Use stock_image em ~55% das cenas (fotos ficam P&B); text_card, quote e list viram cartelas art déco — títulos curtos e expressivos.";
-  if (style === "aurora")
-    return "Estilo visual: aurora glass (cartões de vidro fosco sobre luzes de aurora, números em anéis). Use stock_image em ~45% das cenas; stat (números com % rendem bem no anel), list e text_card limpos e objetivos.";
-  if (style === "palitinho")
+  if (isStoryStyle(style)) {
+    const in3d = style === "mundo3d";
     return [
-      "Estilo visual: ANIMAÇÃO DE PALITINHO desenhada em código. TODAS as cenas são type \"stick\" e têm o campo stick:",
+      in3d
+        ? "Estilo visual: ANIMAÇÃO 3D de brinquedo, montada em código (personagens de corpo arredondado com cabeça de objeto, cenários simples, luz e sombra). TODAS as cenas são type \"stick\" e têm o campo stick:"
+        : "Estilo visual: ANIMAÇÃO DE PALITINHO desenhada em código. TODAS as cenas são type \"stick\" e têm o campo stick:",
+      ...(in3d
+        ? [
+            `- hero: o protagonista { head, color }. head = ${CAST_HEADS.join(", ")}; color = #rrggbb vivo do corpo. O MESMO hero em todas as cenas, a não ser que a história troque de personagem.`,
+            "- others: até 3 coadjuvantes { head, color, action } que aparecem em volta. Dê cabeça e cor próprias a cada um e mantenha-as.",
+            "- Quem AGE na frase é o hero daquela cena: se a voz fala do que outro morador faz, ele vira o hero (com a cabeça e a cor dele) e o protagonista vai para others.",
+            `- shot: enquadramento (${SHOTS.join(", ")}). Mude a cada cena: 'geral' para mostrar o lugar, 'medio' para a ação, 'close' para reação e detalhe, 'baixo' para ameaça ou grandeza, 'alto' para solidão, 'orbita' para revelação. No gancho use medio ou close.`,
+          ]
+        : []),
+      `- odd: OPCIONAL, 1 estranheza visual (${STICK_ODDS.join(", ")}). Só em mundos absurdos ou sonhos, quando a narração pedir: gigante/minusculo = tamanho do protagonista; clones = cópias dele; flutuando; cabeca_para_baixo = o mundo vira; chuva_de_coisas = o 1º desenho de items chove do céu; olhos_no_ceu; duas_luas; cabeca_solta; cores_trocadas; nas_alturas = ele paira no céu com o chão lá embaixo (use em TODA cena ao ar livre em que a voz diz que ele está no alto, voando ou subindo; nunca pés no chão).`,
       `- setting (cenário): ${STICK_SETTINGS.join(", ")}.`,
       `- action (o que o boneco faz NESSA cena): ${STICK_ACTIONS.join(", ")}.`,
       `- time (luz do dia): ${STICK_TIMES.join(", ")} — avance conforme a história; clock "HH:MM" coerente (ex.: 07:30) para o relógio na tela.`,
@@ -235,18 +259,12 @@ export function styleGuidance(style: string, ctx?: StepContext): string {
       "- items: até 3 DESENHOS PRONTOS por cena, de uma biblioteca com milhares de objetos, bichos e construções. Use em ~2 de cada 3 cenas, com o que a narração cita.",
       "  Cada um: name = substantivo concreto EM INGLÊS, 1 ou 2 palavras (ex.: 'tractor', 'oil lantern', 'cow', 'tombstone'; nunca ideias abstratas nem marcas);",
       `  place = ${DRAWING_PLACES.join(", ")} (na mão, no chão ao lado, ao fundo, no céu); color = #rrggbb natural do objeto, clara o bastante para aparecer (à noite, evite cores escuras); size = ${DRAWING_SIZES.join(", ")}.`,
+      "  Se a frase gira em torno de um objeto que ele segura, place = 'mao' com action carregar, andar ou parado: ele precisa aparecer.",
       "  Tente items ANTES de pedir uma peça nova: newPieces só para o que não é um objeto/bicho comum.",
-      ...libraryPromptLines(),
+      ...(in3d ? ["- Neste estilo não use extra nem newPieces (não existem em 3D)."] : libraryPromptLines()),
     ].join("\n");
-  if (style === "colagem" || style === "popup")
-    return `Estilo visual: ${style === "colagem" ? "colagem/scrapbook (fotos polaroide, recortes, post-its)" : "livro pop-up (ilustração que levanta da página)"}. Use stock_image em ~60% das cenas; text_card, list, quote e stat para dar ritmo.`;
-  if (style === "pixel")
-    return "Estilo visual: pixel art / videogame 8-bit (fotos pixeladas, caixas de diálogo). Use stock_image em ~50% das cenas; text_card, list (vira menu) e stat (vira barra de energia) com frequência.";
-  if (style === "keynote")
-    return "Estilo visual: slides limpos. Use bastante list, stat e text_card (títulos curtos e fortes), com stock_image em ~40% das cenas.";
-  if (style === "terminal")
-    return "Estilo visual: terminal/texto digitado. Use text_card, list, stat e quote com frequência; stock_image em ~30% das cenas.";
-  return "Estilo visual: documentário. Use stock_image na maioria das cenas (~65%); text_card, quote, list, stat e map de vez em quando para dar ritmo.";
+  }
+  return styleGuide(style);
 }
 
 export async function script(ctx: StepContext) {
@@ -267,7 +285,7 @@ export async function script(ctx: StepContext) {
   const partsDir = path.join(ctx.dir, "script-parts");
   fs.mkdirSync(partsDir, { recursive: true });
 
-  const story = ctx.style === "palitinho";
+  const story = isStoryStyle(ctx.style);
   const short = ctx.format === "short";
   const seconds = Math.round(ctx.minutes * 60);
   const cta = !short && t.scriptRules.subscribeCta ? momentPlacement(t.scriptRules.subscribeCtaMoment || "após o 1º capítulo", n) : null;
@@ -299,7 +317,7 @@ export async function script(ctx: StepContext) {
 
     const prompt = [
       story
-        ? `Escreva a narração de uma HISTÓRIA ANIMADA (boneco de palito) para o YouTube, em ${languageLabel(t.language)} (${t.language}).`
+        ? `Escreva a narração de uma HISTÓRIA ANIMADA (${ctx.style === "mundo3d" ? "3D de brinquedo" : "boneco de palito"}) para ${short ? `um YouTube SHORT vertical de ~${seconds} segundos` : "o YouTube"}, em ${languageLabel(t.language)} (${t.language}).`
         : short
           ? `Escreva o roteiro de um YouTube SHORT vertical de ~${seconds} segundos, em ${languageLabel(t.language)} (${t.language}).`
           : `Escreva o roteiro de narração de um vídeo do YouTube, em ${languageLabel(t.language)} (${t.language}).`,
@@ -327,6 +345,10 @@ export async function script(ctx: StepContext) {
       t.scriptRules.structure ? `Estrutura/ritmo: ${t.scriptRules.structure}` : "",
       t.notes ? `Observações do dono: ${t.notes}` : "",
       ...specials,
+      ...(short ? shortCraftLines(story, seconds) : longCraftLines(story)),
+      ...(ctx.style === "documentario" && !short ? documentaryCraftLines() : []),
+      ...(story ? animationCraftLines() : []),
+      ...(story && isWeird(t) ? weirdWorldLines() : []),
       ...editStyleLines(t.editStyle, story),
       chapters.includes(n - 1) ? "- O último capítulo fecha o vídeo com uma conclusão forte (sem 'é isso, pessoal')." : "",
       prevScenes.length ? `\nO bloco anterior terminou assim (continue naturalmente, sem repetir):\n${prevScenes.map((s) => `“${s.narration}”`).join("\n")}` : "",
@@ -339,13 +361,13 @@ export async function script(ctx: StepContext) {
       ...paceMarkLines(short ? clampPace(Math.max(4, t.editStyle.pace)) : t.editStyle.pace, short),
       ...(t.editStyle.soundEffects ? soundPromptLines(short ? Math.max(4, t.editStyle.pace) : t.editStyle.pace, short) : []),
       ...musicMoodPromptLines(t.editStyle, short),
-      short ? "- SHORT: a primeira frase é o gancho (prende em 1–2 segundos, sem 'olá'); uma ideia só; termina com virada ou frase de impacto que dá vontade de rever." : "",
+      short ? "" : "",
       "",
       "## Narração (vai para uma voz sintética)",
       "- Texto corrido e falado, frases curtas e claras. Sem emojis, sem markdown, sem rubricas como [música] ou (pausa).",
       "- Não leia URLs. Números escritos de forma natural.",
       story
-        ? "- Narrador em 3ª pessoa contando a história com humor e tensão (como um bom contador de histórias); cada cena é um acontecimento visível."
+        ? "- Narrador contando a história com a voz e o tom pedidos no molde (sem indicação: 3ª pessoa, humor e tensão); cada cena é um acontecimento visível."
         : "- Não copie roteiros de outros canais. Tom humano, curioso, com transições entre as ideias.",
       "",
       "## Visual de cada cena",
@@ -354,7 +376,7 @@ export async function script(ctx: StepContext) {
         ? []
         : [
             "- type: stock_image (foto que ilustra), text_card (frase/título curto na tela → heading), quote (citação real → quoteText + quoteAuthor),",
-            "  list (2 a 5 itens curtos → heading + items), stat (número em destaque → statValue + statLabel), map (lugar → place + heading).",
+            "  list (2 a 5 itens curtos → heading + items), stat (número em destaque → statValue + statLabel), map (lugar → place + heading; e lat/lon quando souber).",
             "- searchTerms: SEMPRE 2 ou 3 buscas curtas em INGLÊS (2 a 4 palavras, coisas concretas e fotografáveis) para achar uma imagem de fundo",
             "  em bancos de imagens livres (Wikimedia Commons/Openverse). Ex.: 'medieval castle ruins', 'honey bee flower'. Evite termos abstratos.",
             "- heading/items/quoteText/statLabel/place no idioma do vídeo, curtos (cabem na tela).",

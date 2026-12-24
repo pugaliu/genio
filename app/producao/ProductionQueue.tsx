@@ -9,7 +9,7 @@ import { NightPanel } from "./NightPanel";
 import { ChooseTemplate, RateEdit } from "./JobPanels";
 
 
-type TemplateOpt = { id: number; name: string; targetMinutes: number; visualStyle: string; aiModel?: string };
+type TemplateOpt = { id: number; name: string; targetMinutes: number; format?: "long" | "short"; shortSeconds?: number; visualStyle: string; aiModel?: string };
 type ListData = { jobs: Job[]; worker: WorkerInfo; templates: TemplateOpt[]; musicCount: number };
 type Detail = { job: Job; logs: JobLog[]; summary: { angle: string | null; sceneCount: number | null; imageCount: number | null } };
 
@@ -134,6 +134,14 @@ function NewJobForm({ templates, onCreated }: { templates: TemplateOpt[]; onCrea
   const [msg, setMsg] = useState<string | null>(null);
   const tpl = templates.find((t) => t.id === templateId);
 
+  // o molde traz o próprio formato (longo ou Short) e a duração
+  const pickTemplate = (id: number | "") => {
+    setTemplateId(id);
+    const t = templates.find((x) => x.id === id);
+    if (t?.format) setFormat(t.format);
+    if (t?.format === "short" && t.shortSeconds) setSeconds(String(t.shortSeconds));
+  };
+
   if (!templates.length)
     return <p className="text-sm text-muted">Crie um molde na aba Moldes antes de produzir.</p>;
 
@@ -164,7 +172,7 @@ function NewJobForm({ templates, onCreated }: { templates: TemplateOpt[]; onCrea
     <form onSubmit={submit} className="card space-y-3 p-4">
       <h2 className="text-sm font-semibold">Novo vídeo</h2>
       <div className="grid gap-3 sm:grid-cols-[1fr_2fr]">
-        <select className={input} value={templateId} onChange={(e) => setTemplateId(e.target.value ? Number(e.target.value) : "")} required>
+        <select className={input} value={templateId} onChange={(e) => pickTemplate(e.target.value ? Number(e.target.value) : "")} required>
           <option value="">Molde…</option>
           {templates.map((t) => (
             <option key={t.id} value={t.id}>

@@ -17,6 +17,9 @@ export type SceneVisual = {
   statValue?: string; // stat: "97%", "1.200 km"
   statLabel?: string; // stat: o que o número significa
   place?: string; // map: nome do lugar
+  lat?: number; // map: posição (graus decimais) → mapa-múndi animado; sem isto, só o nome sobre a foto
+  lon?: number;
+  stamp?: string; // selo de data/lugar sobre a imagem (documentário), ex.: "6 JUN 1944 · NORMANDIA"
   stick?: StickScene; // stick: cena de animação de palitinho (estilo "palitinho")
 };
 
@@ -48,7 +51,22 @@ export type StickItem = {
 /** O desenho achado (o render põe na cena; o Remotion não lê os pacotes). */
 export type StickDrawing = StickItem & { id: string; body: string; box: number; line: boolean };
 
+// Estranhezas do mundo fictício (palitinho e 3D): o que está "errado" na cena
+export const STICK_ODDS = ["gigante", "minusculo", "clones", "flutuando", "cabeca_para_baixo", "cores_trocadas", "olhos_no_ceu", "duas_luas", "chuva_de_coisas", "cabeca_solta", "nas_alturas"] as const;
+export type StickOdd = (typeof STICK_ODDS)[number];
+// Só no estilo 3D: enquadramento e elenco
+export const SHOTS = ["geral", "medio", "close", "baixo", "alto", "orbita"] as const;
+export type Shot = (typeof SHOTS)[number];
+export const CAST_HEADS = ["bola", "cubo", "tv", "lampada", "peixe", "nuvem", "olho", "flor", "vela", "balao", "relogio", "aquario"] as const;
+export type CastActor = { head: (typeof CAST_HEADS)[number]; color: string; action?: (typeof STICK_ACTIONS)[number] };
+
 export type StickScene = {
+  /** estranhezas da cena (no máximo 2) */
+  odd?: StickOdd[];
+  /** 3D: enquadramento, protagonista e coadjuvantes */
+  shot?: Shot;
+  hero?: CastActor;
+  others?: CastActor[];
   setting: (typeof STICK_SETTINGS)[number];
   action: (typeof STICK_ACTIONS)[number];
   time: (typeof STICK_TIMES)[number];
@@ -111,7 +129,7 @@ export type StickRequest = { id: string; kind: import("./stick/pieces").PieceKin
 export type CaptionWord = { t: string; s: number; e: number };
 export type Caption = { start: number; end: number; text: string; words?: CaptionWord[] }; // segundos, absolutos
 
-export type StyleId = "documentario" | "keynote" | "terminal" | "colagem" | "pixel" | "popup" | "palitinho" | "sticker" | "quadro" | "cartoon30" | "aurora" | "aprendido";
+export type StyleId = "documentario" | "keynote" | "terminal" | "colagem" | "pixel" | "popup" | "palitinho" | "mundo3d" | "sticker" | "quadro" | "cartoon30" | "aurora" | "aprendido";
 export type VideoFormat = "long" | "short";
 
 /** Cena pronta para render (tempos em frames, imagem já baixada). */

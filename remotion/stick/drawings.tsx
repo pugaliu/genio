@@ -16,7 +16,7 @@ export const drawingSize = (d: StickDrawing) => SIZE[d.place][d.size ?? "m"];
 export const spring = (t: number) => (t <= 0 ? 0 : 1 - Math.exp(-7 * t) * Math.cos(13 * t));
 
 /** Um desenho centrado em (x, y), com `size` px de lado. */
-const Icon: React.FC<{ d: StickDrawing; x: number; y: number; size: number; flip?: boolean }> = ({ d, x, y, size, flip }) => {
+export const Icon: React.FC<{ d: StickDrawing; x: number; y: number; size: number; flip?: boolean }> = ({ d, x, y, size, flip }) => {
   const k = size / d.box;
   const place = `translate(${x} ${y}) scale(${flip ? -k : k} ${k}) translate(${-d.box / 2} ${-d.box / 2})`;
   // o corpo vem dos pacotes instalados no projeto (só <path>/<g>), nunca da internet nem do Claude

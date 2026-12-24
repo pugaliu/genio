@@ -17,7 +17,7 @@ const TYPE_LABEL: Record<SceneView["visualType"], string> = {
   list: "lista",
   stat: "número",
   map: "mapa",
-  stick: "palitinho",
+  stick: "animação",
 };
 
 async function call(url: string, method: string, body?: unknown) {
@@ -353,15 +353,17 @@ function SceneDetail({
 
 function StickControls({ scene, data, busy, act }: { scene: SceneView; data: Data; busy: boolean; act: (body: unknown, ok?: string) => Promise<boolean> }) {
   const st = scene.stick!;
-  const change = (field: "setting" | "stickAction" | "mood", value: string) =>
+  type Field = "setting" | "stickAction" | "mood" | "odd" | "shot";
+  const change = (field: Field, value: string) =>
     act({ action: "stick", scene: scene.id, [field]: value }, `✔ Cena ${scene.index + 1} atualizada.`);
-  const sel = (label: string, field: "setting" | "stickAction" | "mood", value: string, options: readonly string[]) => (
+  const sel = (label: string, field: Field, value: string, options: readonly string[], none?: string) => (
     <label className="space-y-1 text-sm">
       <span className="block font-medium">{label}</span>
       <select className={input} value={value} disabled={!data.editable || busy} onChange={(e) => change(field, e.target.value)}>
+        {none !== undefined && <option value="">{none}</option>}
         {options.map((o) => (
           <option key={o} value={o}>
-            {o}
+            {o.replaceAll("_", " ")}
           </option>
         ))}
       </select>
@@ -373,6 +375,8 @@ function StickControls({ scene, data, busy, act }: { scene: SceneView; data: Dat
         {sel("Cenário", "setting", st.setting, data.stickOptions.settings)}
         {sel("Ação", "stickAction", st.action, data.stickOptions.actions)}
         {sel("Humor", "mood", st.mood, data.stickOptions.moods)}
+        {sel("Estranheza", "odd", st.odd?.[0] ?? "", data.stickOptions.odds, "nenhuma")}
+        {data.stickOptions.shots && sel("Câmera", "shot", st.shot ?? "", data.stickOptions.shots, "automática")}
       </div>
       <p className="text-xs text-muted">A animação é desenhada em código: a mudança aparece quando renderizar de novo.</p>
     </div>

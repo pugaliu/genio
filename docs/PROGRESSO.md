@@ -268,3 +268,14 @@ FASE V2-30 CONCLUIDA — títulos inteligentes: o Claude vê os outliers do nich
 - **34 ações novas** (sentar, chorar, rir, dançar, cavar, rastelar, cortar lenha, pescar, remar, cozinhar, telefonar, violino…), 54 no total, com as ferramentas em `tools.tsx`.
 - **Moldes:** vale sozinho para todo vídeo novo no estilo palitinho (Espantalho e Mundo Torto). A biblioteca (Moldes → Biblioteca) ganhou a busca "Desenhos prontos", em português ou inglês.
 - Testado: `npm run test:stick-art` (novo), `test:stick`, `test:scene-edit`, `test:infoproduct`, `test:pace`, `test:quality`, `test:setup`, `typecheck`, `lint` e `build`; 28 cenas conferidas a olho e prévias refeitas. **Não foi produzido um vídeo inteiro** com a biblioteca nova.
+
+## Ofício dos moldes, Shorts de mundo estranho, animação 3D e documentário dark (23/12/2026)
+
+- **Pesquisa:** 44 páginas lidas (26 sobre animação com o Claude/Remotion/SVG/3D, 9 de documentário e canal dark, 9 de Shorts e mundos estranhos), em português e inglês. Resumo, fontes e onde cada dica entrou: `docs/PESQUISA-ANIMACAO.md`.
+- **Todos os moldes:** `lib/craft.ts` põe na pesquisa e no roteiro um guia próprio para cada estilo visual e regras de vídeo longo, documentário, Short, mundo estranho e animação.
+- **Documentário:** mapa-múndi animado (`remotion/atlas.tsx`, também nos outros estilos de fotos, menos o pixel), selo de data/lugar, corte para o detalhe em cenas longas, grão leve. Preset "Documentário dark". "Frente de Batalha" ganhou regras de edição (o campo estava vazio; o resto não mudou).
+- **Molde com formato padrão:** longo ou Short (15–180 s); a Produção já começa com ele.
+- **Estilo 3D novo** (`mundo3d`, `remotion/toy/`): 12 cabeças de objeto, 15 cenários, luz por horário, 6 enquadramentos, os movimentos capturados e os desenhos da biblioteca em volume.
+- **11 estranhezas** no 2D e no 3D; editor de cenas ganhou "Estranheza" e "Câmera".
+- **Moldes novos:** "Mundo Estranho (Shorts)" e "Mundo 3D (Shorts)", também no `seed/`. Cópia do banco de antes em `data/backups/genio-antes-mundo3d.db`.
+- **Testado:** `test:craft` e `test:3d` (novos), stick, stick-art, scene-edit, quality, pace, templates, setup, typecheck, lint e build. Um Short 3D real de 47 s feito de ponta a ponta (job 13): nota 7,5 na 3ª rodada, com "imagem × narração" em 6,4, abaixo do corte. As correções de altura, objeto na mão e quem age na cena vieram dessa avaliação e o vídeo foi renderizado de novo, sem nova nota. "Mundo Estranho" e o documentário dark foram conferidos por quadros e prévias, sem vídeo real.

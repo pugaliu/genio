@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "exportedAt": "2026-12-12T01:23:08.645Z",
+  "exportedAt": "2026-12-24T01:35:08.000Z",
   "templates": [
     {
       "name": "Espantalho",
@@ -27,7 +27,10 @@
       "caption_style": "{\"style\":{\"preset\":\"minimalista\",\"font\":\"sans\",\"size\":42,\"uppercase\":false,\"textColor\":\"#ffffff\",\"highlightColor\":\"#ffd400\",\"outlineColor\":\"#000000\",\"outlineWidth\":0,\"shadow\":true,\"background\":\"nenhum\",\"backgroundColor\":\"#000000\",\"backgroundOpacity\":0.6,\"position\":\"baixo\",\"wordsPerLine\":9,\"animation\":\"fade\",\"highlight\":\"nenhum\",\"italic\":false,\"glow\":false},\"uploadSrt\":false}",
       "quality_gate": "{\"enabled\":false,\"minScore\":5,\"maxRetries\":2}",
       "product_promo": "{\"onScreen\":false,\"onScreenText\":\"\",\"pinComment\":false,\"commentText\":\"\",\"utm\":false,\"infoproductId\":null}",
-      "title_style": null
+      "title_style": null,
+      "ai_model": "claude-opus-5-6",
+      "format": "long",
+      "short_seconds": 40
     },
     {
       "name": "Frente de Batalha",
@@ -50,11 +53,14 @@
       "notes": "Voz grave e pausada, sem exageros dramáticos; ritmo de documentário clássico. Usar fotografias de domínio público ou licença livre (Wikimedia Commons, arquivos nacionais), sempre creditadas. Evitar imagens chocantes e conteúdo que possa levar à desmonetização: tratar mortes e atrocidades com sobriedade, sem detalhes gráficos. Conferir datas, números e nomes em fontes confiáveis (historiadores, museus e arquivos militares) e sinalizar incertezas. Pronúncia: escrever nomes estrangeiros de forma que a voz leia bem. Não copiar roteiros de outros canais; adotar ângulo e narrativa próprios. Evitar glorificar regimes ou ideologias extremistas.\n\nPesquisa do molde automático:\nSem links fornecidos, o molde parte do padrão conhecido dos documentários de história militar em português: vídeos longos de 30 a 50 minutos, narração grave e contínua, imagens de arquivo com movimento lento e trilha sombria discreta. Escolhi o estilo documentário (Ken Burns) por combinar com fotos históricas de bancos livres e com o tom sério. A voz local grave (Kokoro pm_santa) transmite autoridade; o ritmo levemente mais lento ajuda na compreensão de nomes e datas. A estrutura em capítulos de 5 a 6 minutos com micro-ganchos sustenta retenção em 40 minutos. A thumbnail de impacto com foto forte e poucas palavras é o formato que mais funciona no nicho. O foco em pessoas (soldados e histórias humanas) em vez de só táticas dá originalidade e envolvimento emocional.",
       "reference_links": "[]",
       "mode": "auto",
-      "edit_style": "{\"preset\":\"documentario-classico\",\"pace\":2,\"transition\":\"fade\",\"zoom\":\"suave\",\"textMix\":\"pouco\",\"musicVolume\":0.15,\"rules\":\"\",\"learned\":[\"Em cenas com mais de 12 s, trocar de imagem pelo menos a cada 6–8 s; nunca repetir a mesma foto em cenas seguidas.\",\"Cada cena deve mostrar exatamente o que a narração diz: se não houver foto fiel ao fato, usar mapa animado, cartão ou citação em vez de foto genérica.\",\"Preferir fotos de arquivo e de época do lugar e do evento certos; evitar imagens anacrônicas, de outro país ou de outra pessoa.\",\"Em temas sensíveis (11/9, genocídio, guerra), nunca usar foto aproximada de outro evento, para não quebrar a credibilidade.\",\"Conferir uniformes, exércitos e datas nas fotos: não usar uniforme de um lado para narrar o outro.\",\"Abrir com a lacuna ou o fato mais forte e a promessa concreta em até 15 s; deixar pedido de inscrição e chamada do produto para depois do primeiro bloco.\",\"Não repetir informação já dita (números, toneladas, explicações): cada fato aparece uma vez e só é retomado com um ângulo novo.\",\"Intercalar cartões, mapas animados e linhas do tempo entre fotos para quebrar a monotonia em vídeos longos.\",\"Manter o clima de neve/arquivo e o tom sóbrio de documentário, que foram elogiados.\",\"Subir o ritmo das cenas em trechos longos: cenas de 13–19 s o vídeo todo cansam; variar a duração e encurtar as explicações.\"],\"fps\":30,\"dynamics\":2,\"musicSource\":\"auto\",\"musicMood\":\"auto\",\"soundEffects\":true}",
+      "edit_style": "{\"preset\":\"documentario-classico\",\"pace\":2,\"transition\":\"fade\",\"zoom\":\"suave\",\"textMix\":\"pouco\",\"musicVolume\":0.15,\"rules\":\"Abra dentro da cena mais tensa, com selo (stamp) de data e lugar. Todo lugar novo ou avanço de tropas ganha um map com lat e lon. Monte em sequências: plano geral do lugar, rosto de alguém, objeto ou arma, documento ou mapa. Alterne o grande (mapa, número) e o pequeno (uma pessoa, uma carta). Antes de cada revelação, uma cena de frase curtíssima. Fotos de época primeiro. Mortes com sobriedade: consequência, nunca detalhe gráfico.\",\"learned\":[\"Em cenas com mais de 12 s, trocar de imagem pelo menos a cada 6–8 s; nunca repetir a mesma foto em cenas seguidas.\",\"Cada cena deve mostrar exatamente o que a narração diz: se não houver foto fiel ao fato, usar mapa animado, cartão ou citação em vez de foto genérica.\",\"Preferir fotos de arquivo e de época do lugar e do evento certos; evitar imagens anacrônicas, de outro país ou de outra pessoa.\",\"Em temas sensíveis (11/9, genocídio, guerra), nunca usar foto aproximada de outro evento, para não quebrar a credibilidade.\",\"Conferir uniformes, exércitos e datas nas fotos: não usar uniforme de um lado para narrar o outro.\",\"Abrir com a lacuna ou o fato mais forte e a promessa concreta em até 15 s; deixar pedido de inscrição e chamada do produto para depois do primeiro bloco.\",\"Não repetir informação já dita (números, toneladas, explicações): cada fato aparece uma vez e só é retomado com um ângulo novo.\",\"Intercalar cartões, mapas animados e linhas do tempo entre fotos para quebrar a monotonia em vídeos longos.\",\"Manter o clima de neve/arquivo e o tom sóbrio de documentário, que foram elogiados.\",\"Subir o ritmo das cenas em trechos longos: cenas de 13–19 s o vídeo todo cansam; variar a duração e encurtar as explicações.\"],\"fps\":30,\"dynamics\":2,\"musicSource\":\"auto\",\"musicMood\":\"auto\",\"soundEffects\":true}",
       "caption_style": "{\"style\":{\"preset\":\"estilo\",\"font\":\"sans\",\"size\":54,\"uppercase\":false,\"textColor\":\"#ffffff\",\"highlightColor\":\"#ffd400\",\"outlineColor\":\"#000000\",\"outlineWidth\":0,\"shadow\":true,\"background\":\"caixa\",\"backgroundColor\":\"#000000\",\"backgroundOpacity\":0.6,\"position\":\"baixo\",\"wordsPerLine\":7,\"animation\":\"fade\",\"highlight\":\"nenhum\",\"italic\":false,\"glow\":false},\"uploadSrt\":false}",
       "quality_gate": "{\"enabled\":true,\"minScore\":5,\"maxRetries\":2}",
       "product_promo": "{\"onScreen\":true,\"onScreenText\":\"\",\"pinComment\":true,\"commentText\":\"\",\"utm\":true,\"infoproductId\":null}",
-      "title_style": "{\"maxLength\":70,\"caps\":\"uma-palavra\",\"emojis\":\"nao\"}"
+      "title_style": "{\"maxLength\":70,\"caps\":\"uma-palavra\",\"emojis\":\"nao\"}",
+      "ai_model": "claude-opus-5-6",
+      "format": "long",
+      "short_seconds": 40
     },
     {
       "name": "Mundo Torto",
@@ -81,7 +87,70 @@
       "caption_style": "{\"style\":{\"preset\":\"estilo\",\"font\":\"sans\",\"size\":54,\"uppercase\":false,\"textColor\":\"#ffffff\",\"highlightColor\":\"#ffd400\",\"outlineColor\":\"#000000\",\"outlineWidth\":0,\"shadow\":true,\"background\":\"caixa\",\"backgroundColor\":\"#000000\",\"backgroundOpacity\":0.6,\"position\":\"baixo\",\"wordsPerLine\":7,\"animation\":\"fade\",\"highlight\":\"nenhum\",\"italic\":false,\"glow\":false},\"uploadSrt\":false}",
       "quality_gate": "{\"enabled\":false,\"minScore\":5,\"maxRetries\":2}",
       "product_promo": "{\"onScreen\":false,\"onScreenText\":\"\",\"pinComment\":false,\"commentText\":\"\",\"utm\":false,\"infoproductId\":null}",
-      "title_style": "{\"maxLength\":50,\"caps\":\"livre\",\"emojis\":\"um\"}"
+      "title_style": "{\"maxLength\":50,\"caps\":\"livre\",\"emojis\":\"um\"}",
+      "ai_model": "claude-opus-5-6",
+      "format": "long",
+      "short_seconds": 40
+    },
+    {
+      "name": "Mundo Estranho (Shorts)",
+      "niche": "Shorts animados de situações estranhas de um mundo fictício",
+      "language": "pt-BR",
+      "goal": "Shorts que a pessoa vê até o fim e vê de novo: uma regra absurda por vídeo, contada a sério, com virada na última frase.",
+      "audience": "Brasileiros de 16 a 35 anos que gostam de humor absurdo, mistério leve e 'e se…?'.",
+      "target_minutes": 10,
+      "voice_id": "pt-BR-AntonioNeural",
+      "voice_rate": "+8%",
+      "visual_style": "palitinho",
+      "script_rules": "{\"hook\":\"A primeira frase JÁ é a regra absurda acontecendo, em até 9 palavras, com o elemento estranho na tela. Exemplo: \\\"Em Vila Avessa, as sombras chegam antes.\\\" Sem saudação, sem 'você sabia'.\",\"structure\":\"Uma regra absurda por vídeo. 1) A regra, num lugar banal. 2) Um detalhe burocrático que a torna real (horário, multa, formulário). 3) A primeira consequência, engraçada. 4) A segunda, maior e um pouco inquietante. 5) Virada na última frase, que muda o sentido da primeira e emenda com ela. Sem explicar a origem de nada, sem moral e sem despedida.\",\"subscribeCta\":\"\",\"subscribeCtaMoment\":\"\"}",
+      "thumbnail_style": "{\"preset\":\"impacto\",\"notes\":\"\",\"references\":true}",
+      "product_name": "",
+      "product_url": "",
+      "product_pitch": "",
+      "product_moment": "no final do vídeo",
+      "synthetic_content": 0,
+      "burn_subtitles": 1,
+      "notes": "Tudo se passa em Vila Avessa, cidade 100% fictícia. Moradores que voltam: seu Onofre (porteiro, anota tudo), dona Zilá (vende bolo, nunca se espanta) e o Fiscal (só aparece no fim). Cada vídeo se entende sozinho e traz regra e situação novas. Narração calma, como aviso de condomínio: nunca diga 'estranho', 'bizarro' ou 'maluco'. Sem pessoas, marcas ou obras reais; sem sangue; sem crueldade com crianças ou animais.",
+      "reference_links": "[]",
+      "mode": "manual",
+      "edit_style": "{\"preset\":\"mundo-estranho\",\"pace\":4,\"transition\":\"corte\",\"zoom\":\"suave\",\"textMix\":\"pouco\",\"musicVolume\":0.14,\"rules\":\"Primeira cena já com o elemento estranho visível. Uma estranheza por cena (odd), em escada: comece com uma pequena e deixe olhos_no_ceu, cabeca_para_baixo ou clones para o fim. Intercale uma cena quase parada antes da virada. Nada de zumbis. Última cena no mesmo cenário da primeira, com uma diferença.\",\"learned\":[],\"fps\":30,\"dynamics\":3,\"musicSource\":\"auto\",\"musicMood\":\"auto\",\"soundEffects\":true}",
+      "caption_style": "{\"style\":{\"preset\":\"estilo\",\"font\":\"sans\",\"size\":54,\"uppercase\":false,\"textColor\":\"#ffffff\",\"highlightColor\":\"#ffd400\",\"outlineColor\":\"#000000\",\"outlineWidth\":0,\"shadow\":true,\"background\":\"caixa\",\"backgroundColor\":\"#000000\",\"backgroundOpacity\":0.6,\"position\":\"baixo\",\"wordsPerLine\":7,\"animation\":\"fade\",\"highlight\":\"nenhum\",\"italic\":false,\"glow\":false},\"uploadSrt\":false}",
+      "quality_gate": "{\"enabled\":true,\"minScore\":7,\"maxRetries\":2}",
+      "product_promo": "{\"onScreen\":true,\"onScreenText\":\"\",\"pinComment\":true,\"commentText\":\"\",\"utm\":true,\"infoproductId\":null}",
+      "title_style": "{\"maxLength\":70,\"caps\":\"uma-palavra\",\"emojis\":\"nao\"}",
+      "ai_model": "claude-opus-5-6",
+      "format": "short",
+      "short_seconds": 40
+    },
+    {
+      "name": "Mundo 3D (Shorts)",
+      "niche": "Shorts em animação 3D: moradores com cabeça de objeto num mundo fictício surreal",
+      "language": "pt-BR",
+      "goal": "Série de Shorts 3D com personagens reconhecíveis de longe, uma situação absurda por episódio e final que emenda com o começo.",
+      "audience": "Público de 13 a 35 anos que gosta de animação surreal, humor seco e mistério leve.",
+      "target_minutes": 10,
+      "voice_id": "pt-BR-AntonioNeural",
+      "voice_rate": "+5%",
+      "visual_style": "mundo3d",
+      "script_rules": "{\"hook\":\"Abra no meio de um problema impossível, com o protagonista na tela, em até 9 palavras. Exemplo: \\\"Dênis acordou com um canal a menos.\\\"\",\"structure\":\"Uma situação por episódio: problema impossível → tentativa lógica dentro da regra do mundo → piora visível → o coadjuvante oferece uma solução pior → virada na última frase, que devolve ao começo. Cada cena muda algo que se vê: lugar, tamanho, quantidade de gente ou gravidade.\",\"subscribeCta\":\"\",\"subscribeCtaMoment\":\"\"}",
+      "thumbnail_style": "{\"preset\":\"impacto\",\"notes\":\"\",\"references\":true}",
+      "product_name": "",
+      "product_url": "",
+      "product_pitch": "",
+      "product_moment": "no final do vídeo",
+      "synthetic_content": 0,
+      "burn_subtitles": 1,
+      "notes": "Elenco FIXO (mesma cabeça e mesma cor sempre): Dênis = tv, #e2574c, ansioso, protagonista; Nina = nuvem, #8fb7de, distraída; Seu Cera = vela, #c98a4b, tem pressa porque derrete; Otto = peixe, #ff9f43, dono da mercearia, muito calmo. A cidade se chama Tomada. Ninguém ali acha nada estranho e ninguém explica por que as cabeças são assim. Sem pessoas, marcas ou obras reais; sem sangue.",
+      "reference_links": "[]",
+      "mode": "manual",
+      "edit_style": "{\"preset\":\"mundo-3d\",\"pace\":4,\"transition\":\"corte\",\"zoom\":\"suave\",\"textMix\":\"pouco\",\"musicVolume\":0.14,\"rules\":\"Protagonista sempre em hero (Dênis: tv, #e2574c), com no máximo 2 coadjuvantes em others. Alterne os enquadramentos (shot): abra em medio ou baixo, use close para a reação, geral para revelar o tamanho do problema e orbita só na virada. Uma estranheza por cena (odd) e pelo menos duas cenas sem nenhuma. Mantenha o cenário por 2 cenas quando a ação continua.\",\"learned\":[],\"fps\":30,\"dynamics\":3,\"musicSource\":\"auto\",\"musicMood\":\"auto\",\"soundEffects\":true}",
+      "caption_style": "{\"style\":{\"preset\":\"estilo\",\"font\":\"sans\",\"size\":54,\"uppercase\":false,\"textColor\":\"#ffffff\",\"highlightColor\":\"#ffd400\",\"outlineColor\":\"#000000\",\"outlineWidth\":0,\"shadow\":true,\"background\":\"caixa\",\"backgroundColor\":\"#000000\",\"backgroundOpacity\":0.6,\"position\":\"baixo\",\"wordsPerLine\":7,\"animation\":\"fade\",\"highlight\":\"nenhum\",\"italic\":false,\"glow\":false},\"uploadSrt\":false}",
+      "quality_gate": "{\"enabled\":true,\"minScore\":7,\"maxRetries\":2}",
+      "product_promo": "{\"onScreen\":true,\"onScreenText\":\"\",\"pinComment\":true,\"commentText\":\"\",\"utm\":true,\"infoproductId\":null}",
+      "title_style": "{\"maxLength\":70,\"caps\":\"uma-palavra\",\"emojis\":\"nao\"}",
+      "ai_model": "claude-opus-5-6",
+      "format": "short",
+      "short_seconds": 40
     }
   ],
   "stickPieces": [

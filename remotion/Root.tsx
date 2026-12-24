@@ -14,6 +14,7 @@ import { paceProfile, scenePace } from "./pace";
 import { learnedFontCss } from "./learned";
 import { ChannelAvatar, ChannelBanner, ChannelWatermark, sampleKit } from "./kit/ChannelKit";
 import { ProductCta } from "./cta";
+import { atlasLook, AtlasScene, hasAtlas, Stamp } from "./atlas";
 
 loadBaloo("normal", { weights: ["800"], subsets: ["latin", "latin-ext"] });
 
@@ -34,12 +35,14 @@ export const Video: React.FC<VideoProps> = (props) => {
   const k = toBase(props.fps);
   const real = (n: number) => (k === 1 ? n : Math.round(n / k));
   const scaled = (s: RenderScene): RenderScene => (k === 1 ? s : { ...s, startFrame: s.startFrame * k, durationInFrames: s.durationInFrames * k, speechFrames: s.speechFrames * k });
+  const look = atlasLook(props); // mapa animado e selo de data/lugar dos estilos de fotos
   const dyn = props.edit?.dynamics ?? 0; // movimento (Fase 24); ausente = 0 = como antes
   return (
     <AbsoluteFill style={{ background: props.custom?.palette.background ?? style.background }}>
       {props.scenes.map((s0, i) => {
         const s = scaled(s0);
-        const scene = (
+        const atlas = look && hasAtlas(s.visual) ? <AtlasScene scene={s} look={look} /> : null;
+        const scene = atlas ?? (
           <SceneMotion
             dyn={dyn}
             dur={s.durationInFrames}
@@ -60,7 +63,7 @@ export const Video: React.FC<VideoProps> = (props) => {
             name={`${s0.id} ${s0.visual.type}`}
           >
             <FadeIn frames={i === 0 ? 0 : fadeOf(i)} slide={slide} punch={i === 0 ? 0 : profiles[i].punch}>
-              {framed ? (
+              {framed && !atlas ? (
                 <VerticalFrame scene={s} background={style.background}>
                   {scene}
                 </VerticalFrame>
@@ -68,6 +71,7 @@ export const Video: React.FC<VideoProps> = (props) => {
                 scene
               )}
             </FadeIn>
+            {look && s0.visual.stamp && !atlas && (!s0.isChapterStart || short) && <Stamp text={s0.visual.stamp} look={look} dur={s.durationInFrames} />}
             {/* Fase 13: chamada do produto animada na tela (por cima da cena; sai antes da troca) */}
             {s0.cta && <ProductCta cta={{ ...s0.cta, accent: s0.cta.accent ?? props.custom?.palette.accent ?? style.accent }} durationInFrames={s.durationInFrames} raised={!short && (props.burnSubtitles || !!props.captionStyle)} />}
           </Sequence>

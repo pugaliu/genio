@@ -5,7 +5,7 @@ import path from "node:path";
 import { getDb } from "./db";
 import { JOBS_DIR } from "./paths";
 import { getSetting, setSetting, SETTING_KEYS } from "./settings";
-import { getTemplate, type VisualStyleId } from "./templates";
+import { getTemplate, type Template, type VisualStyleId } from "./templates";
 import { BUILTIN_STYLES, claudeModelLabel, isClaudeModel } from "./templateSchema";
 
 import { STEP_LABELS, STEPS, type StepId } from "./steps";
@@ -153,9 +153,14 @@ export type CreateJobInput = {
   aiModel?: string | null;
 };
 
+/** Duração (min) de um Short sem duração pedida: a do molde de Short, senão 45 s. */
+const shortMinutes = (t: Template | null) => (t?.format === "short" ? t.shortSeconds / 60 : 0.75);
+
 export function createJob(input: CreateJobInput): Job {
-  if (input.templateId != null && !getTemplate(input.templateId)) throw new Error("Molde não encontrado.");
-  const format: VideoFormat = input.format === "short" ? "short" : "long";
+  const tpl = input.templateId != null ? getTemplate(input.templateId) : null;
+  if (input.templateId != null && !tpl) throw new Error("Molde não encontrado.");
+  // sem formato pedido, vale o do molde
+  const format: VideoFormat = input.format ?? tpl?.format ?? "long";
   if (!input.topic?.trim() && !input.ideaId && !input.sourceJobId) throw new Error("Informe um tema ou escolha uma ideia.");
   if (input.sourceJobId) {
     const src = getJob(input.sourceJobId);
@@ -175,7 +180,7 @@ export function createJob(input: CreateJobInput): Job {
       input.ideaId ?? null,
       input.templateId ?? null,
       input.topic?.trim() || null,
-      input.targetMinutes ?? (format === "short" ? 0.75 : null),
+      input.targetMinutes ?? (format === "short" ? shortMinutes(tpl) : null),
       input.visualStyle ?? null,
       format,
       input.sourceJobId ?? null,
@@ -376,7 +381,7 @@ export function setJobModel(id: number, model: string | null): Job {
 export function effectiveSettings(job: Job): { minutes: number; style: VisualStyleId } {
   const t = job.templateId ? getTemplate(job.templateId) : null;
   return {
-    minutes: job.targetMinutes ?? (job.format === "short" ? 0.75 : (t?.targetMinutes ?? 10)),
+    minutes: job.targetMinutes ?? (job.format === "short" ? shortMinutes(t) : (t?.targetMinutes ?? 10)),
     style: job.visualStyle ?? t?.visualStyle ?? "documentario",
   };
 }
@@ -401,7 +406,7 @@ export function configureJob(
     .prepare(
       `UPDATE jobs SET template_id = ?, format = ?, target_minutes = ?, visual_style = ?, status = 'queued', error = NULL, updated_at = datetime('now') WHERE id = ?`,
     )
-    .run(p.templateId, p.format, p.targetMinutes ?? (p.format === "short" ? 0.75 : null), p.visualStyle, id);
+    .run(p.templateId, p.format, p.targetMinutes ?? (p.format === "short" ? shortMinutes(getTemplate(p.templateId)) : null), p.visualStyle, id);
   addJobLog(id, null, "info", `Molde escolhido: ${getTemplate(p.templateId)!.name} · ${p.format === "short" ? "Short vertical" : "vídeo longo"}.`);
   return getJob(id)!;
 }

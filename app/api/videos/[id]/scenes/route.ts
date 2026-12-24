@@ -53,6 +53,8 @@ const Action = z.discriminatedUnion("action", [
     setting: z.string().max(40).optional(),
     stickAction: z.string().max(40).optional(),
     mood: z.string().max(40).optional(),
+    odd: z.string().max(40).optional(),
+    shot: z.string().max(40).optional(),
   }),
   z.object({ action: z.literal("image"), scene: SceneId, query: z.string().max(200), provider: z.string().max(20), imageId: z.string().max(200) }),
   z.object({ action: z.literal("rerender") }),
@@ -89,6 +91,8 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/videos/[id]
           setting: a.setting as StickPatch["setting"],
           action: a.stickAction as StickPatch["action"],
           mood: a.mood as StickPatch["mood"],
+          odd: a.odd as StickPatch["odd"],
+          shot: a.shot as StickPatch["shot"],
         });
         break;
       case "image":

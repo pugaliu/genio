@@ -34,6 +34,7 @@ export const VISUAL_STYLES = [
   { id: "pixel", label: "Pixel art", hint: "Videogame 8-bit: fotos pixeladas, HUD, caixas de diálogo de RPG." },
   { id: "popup", label: "Livro pop-up", hint: "Livro aberto: a página vira e a ilustração levanta como recorte de papel." },
   { id: "palitinho", label: "Animação de palitinho", hint: "Histórias animadas com boneco de palito desenhado em código (cenários, ações, zumbis…). Sem imagens de banco." },
+  { id: "mundo3d", label: "Animação 3D", hint: "Bonecos e cenários 3D de brinquedo, com luz, sombra e câmera de cinema, feitos em código. Ideal para Shorts." },
   { id: "sticker", label: "Sticker", hint: "Tudo vira adesivo: fotos com borda branca recortada, letras gordas, pílulas e estrelas coladas com ‘tapa’." },
   { id: "quadro", label: "Quadro a quadro", hint: "Animação feita à mão a 10 quadros/s: fotos viram desenho a lápis, contornos tremem, texto escrito à mão." },
   { id: "cartoon30", label: "Cartoon anos 30", hint: "Desenho antigo em preto e branco: película com grão e riscos, abertura em íris, cartelas art déco, tudo balançando." },
@@ -48,6 +49,7 @@ export const BUILTIN_STYLES = VISUAL_STYLES.filter((s) => s.id !== "aprendido");
 export function stylePreviewImage(t: { visualStyle: string; learnedStyleId?: number | null; editStyle?: { preset: string } }): string {
   if (t.visualStyle === "aprendido" && t.learnedStyleId) return `/api/learned-styles/${t.learnedStyleId}/preview?file=jpg`;
   if (t.editStyle?.preset === "espantalho-narrador") return "/style-previews/espantalho.jpg";
+  if (t.editStyle?.preset === "mundo-estranho" || t.editStyle?.preset === "documentario-dark") return `/style-previews/${t.editStyle.preset}.jpg`;
   return `/style-previews/${t.visualStyle === "aprendido" ? "documentario" : t.visualStyle}.jpg`;
 }
 
@@ -132,6 +134,9 @@ export const EditStyleSchema = z.object({
 });
 export type EditStyle = z.infer<typeof EditStyleSchema>;
 
+/** Presets feitos para Shorts (não entram nos moldes de vídeo longo sugeridos para um produto). */
+export const SHORT_PRESETS: readonly string[] = ["mundo-estranho", "mundo-3d"];
+
 /** Estilos de edição prontos (cada um define o visual + o jeito de editar). */
 export const EDIT_PRESETS = [
   {
@@ -206,6 +211,32 @@ export const EDIT_PRESETS = [
     visualStyle: "palitinho",
     burnSubtitles: true,
     edit: { pace: 3, transition: "fade", zoom: "suave", textMix: "pouco", musicVolume: 0.15 },
+  },
+  {
+    id: "documentario-dark",
+    label: "Documentário dark",
+    hint: "Começa no momento de tensão, mapas animados, selo de data e lugar, corte para o detalhe da foto. Para guerra, crimes históricos, mistérios.",
+    visualStyle: "documentario",
+    preview: "documentario-dark",
+    burnSubtitles: true,
+    edit: { pace: 3, transition: "corte", zoom: "suave", textMix: "pouco", musicVolume: 0.13 },
+  },
+  {
+    id: "mundo-estranho",
+    label: "Mundo estranho (Short)",
+    hint: "Situações absurdas de um mundo fictício contadas a sério, em palitinho. Feito para Shorts de 30 a 50 s.",
+    visualStyle: "palitinho",
+    preview: "mundo-estranho",
+    burnSubtitles: true,
+    edit: { pace: 4, transition: "corte", zoom: "suave", textMix: "pouco", musicVolume: 0.14 },
+  },
+  {
+    id: "mundo-3d",
+    label: "Mundo 3D (Short)",
+    hint: "Personagens 3D com cabeça de objeto em cenários de brinquedo, com câmera de cinema. Feito para Shorts.",
+    visualStyle: "mundo3d",
+    burnSubtitles: true,
+    edit: { pace: 4, transition: "corte", zoom: "suave", textMix: "pouco", musicVolume: 0.14 },
   },
   {
     id: "adesivos",
@@ -409,6 +440,9 @@ export const TemplateInputSchema = z.object({
   language: z.string().trim().regex(/^[a-z]{2}-[A-Z]{2}$/, "Idioma no formato pt-BR, en-US…"),
   goal: text(1000),
   audience: text(1000),
+  /** formato padrão dos vídeos deste molde: longo (16:9) ou Short (vertical, duração em shortSeconds) */
+  format: z.enum(["long", "short"]).default("long"),
+  shortSeconds: z.number().int().min(15, "Shorts: mínimo 15 s.").max(180, "Shorts: máximo 3 min.").default(40),
   targetMinutes: z.number().int().min(8, "Vídeos longos: mínimo 8 min.").max(60, "Máximo 60 min."),
   voiceId: z.string().trim().min(3, "Escolha uma voz.").max(100),
   voiceRate: rate,
@@ -445,6 +479,8 @@ export function emptyTemplate(): TemplateInput {
     language: "pt-BR",
     goal: "",
     audience: "",
+    format: "long",
+    shortSeconds: 40,
     targetMinutes: 10,
     voiceId: "pt-BR-AntonioNeural",
     voiceRate: "+0%",

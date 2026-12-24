@@ -1,5 +1,6 @@
 // Etapa 5 — render: Remotion desenha o vídeo (sem som) em pedaços de 2 min (retomável, não trava em vídeos longos),
 // o FFmpeg junta os pedaços e mistura narração + música de fundo com ducking (a música abaixa quando a voz fala).
+import { isStoryStyle } from "../../lib/craft";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -188,7 +189,7 @@ export function musicMoodFor(ctx: StepContext): SoundMood {
   } catch {
     /* sem pesquisa */
   }
-  return guessMood(text, ctx.style === "palitinho");
+  return guessMood(text, isStoryStyle(ctx.style));
 }
 
 export type MoodSegment = { mood: SoundMood; startSec: number; endSec: number };

@@ -403,4 +403,8 @@ export const MIGRATIONS: string[] = [
   UPDATE templates SET ai_model = 'claude-opus-5-6';
   ALTER TABLE jobs ADD COLUMN ai_model TEXT;                  -- null = a versão do molde
   `,
+  /* 21 — molde de Short: formato padrão do molde e duração em segundos */ `
+  ALTER TABLE templates ADD COLUMN format TEXT NOT NULL DEFAULT 'long';        -- long | short
+  ALTER TABLE templates ADD COLUMN short_seconds INTEGER NOT NULL DEFAULT 40;
+  `,
 ];

@@ -4,6 +4,9 @@ import { z } from "zod";
 import { runClaude } from "../../lib/claude";
 import { getDb } from "../../lib/db";
 import { LANGUAGES } from "../../lib/templates";
+import { animationCraftLines, isStoryStyle, shortCraftLines, weirdWorldLines } from "../../lib/craft";
+import { STICK_ACTIONS, STICK_ODDS, STICK_SETTINGS } from "../../remotion/types";
+import { isWeird } from "./script";
 import { exists, writeJson, type StepContext } from "../context";
 import { prepareClip } from "./clip";
 
@@ -74,10 +77,14 @@ export async function research(ctx: StepContext) {
   const duration = short ? `${Math.round(ctx.minutes * 60)} segundos (YouTube Short vertical)` : `${ctx.minutes} minutos`;
 
   // Animação de palitinho = HISTÓRIA de ficção (sem web): enredo com começo, meio e fim
-  if (ctx.style === "palitinho") {
+  if (isStoryStyle(ctx.style)) {
+    const in3d = ctx.style === "mundo3d";
+    const weird = isWeird(t);
     const prompt = [
-      "Você vai criar uma HISTÓRIA ORIGINAL (ficção) para uma animação de boneco de palito no YouTube.",
-      "O protagonista é sempre o mesmo: um boneco de palito com uma bandana vermelha (sem nome, a não ser que o pedido traga um).",
+      `Você vai criar uma HISTÓRIA ORIGINAL (ficção) para ${in3d ? "uma animação 3D de brinquedo" : "uma animação de boneco de palito"} no YouTube${short ? " (SHORT vertical: uma situação só, do primeiro ao último segundo)" : ""}.`,
+      in3d
+        ? "Os personagens têm corpo arredondado e cabeça de objeto (tv, lâmpada, peixe, nuvem, olho, vela, relógio, aquário…). Escolha UM protagonista marcante e no máximo 3 coadjuvantes, com nome, cabeça e cor fixos."
+        : "O protagonista é sempre o mesmo: um boneco de palito com uma bandana vermelha (sem nome, a não ser que o pedido ou o molde tragam um).",
       "",
       "## Pedido",
       describeSource(ctx),
@@ -94,12 +101,19 @@ export async function research(ctx: StepContext) {
       "",
       "## O que fazer",
       "0. Se houver vídeo de referência, ADAPTE a história dele (não copie): mantenha o que a fez funcionar (o mistério, as viradas) e recrie no mundo e no tom deste canal.",
-      `1. Enredo com começo, meio e fim em exatamente ${n} partes (capítulos), com tensão crescente, viradas, humor leve e um final que fecha a história.`,
-      "2. O mundo é desenhado em código com estes cenários: quarto, casa, rua, cidade, mercado, telhado, floresta, estrada, abrigo, hospital, escola, praia, fazenda, celeiro, milharal.",
+      short
+        ? `1. Uma situação contada em exatamente ${n} partes: a 1ª já começa com ela acontecendo e piora; a 2ª piora mais e vira na última frase.`
+        : `1. Enredo com começo, meio e fim em exatamente ${n} partes (capítulos), com tensão crescente, viradas, humor leve e um final que fecha a história.`,
+      `2. O mundo é desenhado em código com estes cenários: ${STICK_SETTINGS.join(", ")}.`,
       "   Ameaças possíveis: zumbi, vulto, fantasma, lobo, corvo. Visual do protagonista: bandana, chapéu de fazendeiro, menina, idoso. Pode haver um NARRADOR (o Espantalho) se as regras do molde pedirem.",
-      "   E estas ações do boneco: parado, andar, correr, fugir, esconder, espiar, lutar, pular, comer, dormir, acordar, assustado, comemorar, pensar, falar, procurar, barricar, cair, dirigir, acenar.",
-      "   Planeje a história para caber nisso (zumbis, objetos como taco, mochila, lanterna, comida, carro, rádio, tábuas, mapa, garrafa, chave).",
+      `   E estas ações do boneco: ${STICK_ACTIONS.join(", ")}.`,
+      "   Milhares de objetos, bichos e construções comuns também podem aparecer (na mão, no chão, ao fundo ou no céu).",
+      weird ? `   Estranhezas que a imagem consegue mostrar: ${STICK_ODDS.join(", ")}.` : "",
+      weird ? "" : "   Planeje a história para caber nisso (zumbis, objetos como taco, mochila, lanterna, comida, carro, rádio, tábuas, mapa, garrafa, chave).",
       "3. Se a história se passa num dia, avance o relógio (manhã → tarde → noite) ao longo das partes.",
+      ...(short ? shortCraftLines(true, Math.round(ctx.minutes * 60)) : []),
+      ...animationCraftLines(),
+      ...(weird ? weirdWorldLines() : []),
       "",
       "## Formato",
       `- workingTitle (título chamativo), angle (a premissa em 1–2 frases), summary (a história resumida), chapters (title/goal/points = acontecimentos), em ${t.language}.`,
@@ -136,6 +150,9 @@ export async function research(ctx: StepContext) {
     "3. Defina um ângulo original e interessante para o nosso vídeo (o que vamos prometer e entregar de diferente).",
     `4. Monte um esqueleto com exatamente ${n} capítulos (o 1º abre com um gancho forte; o último fecha o vídeo).`,
     "5. Liste fatos-chave com a fonte (site/livro) de cada um. Nada inventado.",
+    short ? "" : "6. O 1º capítulo começa dentro de um instante concreto (data, lugar, alguém fazendo algo). Guarde a maior virada para perto de dois terços. Cada capítulo muda algo e puxa o próximo.",
+    short ? "" : "7. Vá além de resumir fontes: compare versões, explique o porquê, ache o detalhe humano que os outros vídeos pulam.",
+    ctx.style === "documentario" ? "8. Nos points, anote as datas, os lugares e as pessoas exatas (o roteiro usa em mapas e selos na tela)." : "",
     "",
     "## Formato",
     `- workingTitle, angle, summary, chapters (title/goal/points) no idioma do vídeo (${t.language}).`,

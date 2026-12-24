@@ -182,16 +182,31 @@ export function TemplateForm({ initial, templateId, banner }: Props) {
           <Field label="Público">
             <textarea className={input} rows={2} value={t.audience} onChange={(e) => set("audience", e.target.value)} placeholder="Ex.: adultos curiosos 25–45 anos, iniciantes" />
           </Field>
-          <Field label={`Duração-alvo: ${t.targetMinutes} min`} hint="Vídeos longos: de 8 a 60 minutos.">
-            <input
-              type="range"
-              min={8}
-              max={60}
-              value={t.targetMinutes}
-              onChange={(e) => set("targetMinutes", Number(e.target.value))}
-              className="w-full"
-            />
+          <Field label="Formato dos vídeos" hint="É o padrão deste molde; dá para trocar em cada vídeo, na Produção.">
+            <div className="flex w-fit rounded-lg border border-line p-0.5" role="radiogroup" aria-label="Formato dos vídeos">
+              {(["long", "short"] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  role="radio"
+                  aria-checked={t.format === f}
+                  onClick={() => set("format", f)}
+                  className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${t.format === f ? "bg-accent-soft text-accent-ink" : "text-muted hover:text-foreground"}`}
+                >
+                  {f === "long" ? "▭ Vídeo longo" : "▯ Short vertical"}
+                </button>
+              ))}
+            </div>
           </Field>
+          {t.format === "short" ? (
+            <Field label={`Duração-alvo: ${t.shortSeconds} s`} hint="Histórias curtas costumam render entre 30 e 50 s; um fato só, entre 15 e 25 s.">
+              <input type="range" min={15} max={180} step={5} value={t.shortSeconds} onChange={(e) => set("shortSeconds", Number(e.target.value))} className="w-full" />
+            </Field>
+          ) : (
+            <Field label={`Duração-alvo: ${t.targetMinutes} min`} hint="Vídeos longos: de 8 a 60 minutos.">
+              <input type="range" min={8} max={60} value={t.targetMinutes} onChange={(e) => set("targetMinutes", Number(e.target.value))} className="w-full" />
+            </Field>
+          )}
           <Field
             label="Versão do Claude que faz os vídeos"
             hint={`${CLAUDE_MODELS.find((m) => m.id === t.aiModel)?.hint ?? ""} Dá para trocar só num vídeo, na Produção.`}

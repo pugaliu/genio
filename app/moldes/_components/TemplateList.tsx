@@ -68,7 +68,7 @@ export function TemplateList() {
                 </div>
                 <p className="mt-1 text-sm text-muted">{t.niche || "sem nicho"}</p>
                 <dl className="mt-3 space-y-0.5 text-xs text-muted">
-                  <div>🌐 {LANGUAGES.find((l) => l.code === t.language)?.label ?? t.language} · ⏱️ {t.targetMinutes} min</div>
+                  <div>🌐 {LANGUAGES.find((l) => l.code === t.language)?.label ?? t.language} · ⏱️ {t.format === "short" ? `Short de ${t.shortSeconds} s` : `${t.targetMinutes} min`}</div>
                   <div>
                     🎙️ {t.voiceId.replace(/^[a-z]{2}-[A-Z]{2}-/, "").replace(/Neural$/, "")} ({t.voiceRate}) · 🎬{" "}
                     {t.visualStyle === "aprendido" ? "🎓 estilo aprendido" : VISUAL_STYLES.find((s) => s.id === t.visualStyle)?.label} · ⚡ ritmo {t.editStyle.pace}/5{t.editStyle.fps !== 30 ? ` · ${t.editStyle.fps} qps` : ""}
