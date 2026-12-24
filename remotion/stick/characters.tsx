@@ -1,8 +1,8 @@
 // Biblioteca do palitinho — personagens: o Espantalho narrador, corvo, ameaças (vulto, fantasma, lobo, corvos;
-// o zumbi é o próprio boneco com pose de zumbi) e os looks do protagonista (chapéu, menina, idoso; bandana no boneco).
+// o zumbi é o próprio boneco com pose de zumbi) e os looks das pessoas (homem, mulher, boné, chapéu, menina, idoso).
 import React from "react";
 import { INK, sin } from "./core";
-import type { StickScene } from "../types";
+import { STICK_LOOKS, type StickScene } from "../types";
 
 export type Look = NonNullable<StickScene["look"]>;
 export type Threat = NonNullable<StickScene["threat"]>;
@@ -139,7 +139,10 @@ export const ThreatFigure: React.FC<{ kind: Threat; x: number; ground: number; t
   );
 };
 
-// ───────────────────────── acessórios do protagonista ─────────────────────────
+// ───────────────────────── cabelo e chapéu das pessoas ─────────────────────────
+
+/** Aparência de quem age na cena; roteiros antigos (sem look ou com um que saiu) caem no homem de cabelo curto. */
+export const heroLook = (look?: string): Look => ((STICK_LOOKS as readonly string[]).includes(look ?? "") ? (look as Look) : "homem");
 
 export const HeadAccessory: React.FC<{ hx: number; hy: number; dir: number; look: Look; r: number }> = ({ hx, hy, dir, look, r }) => {
   if (look === "chapeu" || look === "idoso") {
@@ -153,6 +156,29 @@ export const HeadAccessory: React.FC<{ hx: number; hy: number; dir: number; look
       </g>
     );
   }
+  if (look === "homem")
+    return (
+      <path
+        d={`M${hx - r} ${hy - 6} Q ${hx - r - 4} ${hy - r - 14} ${hx} ${hy - r - 13} Q ${hx + r + 4} ${hy - r - 14} ${hx + r} ${hy - 6} Q ${hx + dir * r * 0.3} ${hy - r * 0.95} ${hx - r} ${hy - 6} Z`}
+        fill="#4a3426"
+        stroke={INK}
+        strokeWidth={5}
+      />
+    );
+  if (look === "mulher")
+    return (
+      <g stroke={INK} strokeWidth={5}>
+        <path d={`M${hx - dir * r * 0.35} ${hy - r + 2} Q ${hx - dir * (r + 26)} ${hy - r * 0.6} ${hx - dir * (r + 16)} ${hy + r + 20} Q ${hx - dir * (r - 4)} ${hy + r + 26} ${hx - dir * (r - 8)} ${hy + r * 0.7} Q ${hx - dir * (r + 2)} ${hy} ${hx - dir * r * 0.35} ${hy - r + 2} Z`} fill="#8c3f2b" />
+        <path d={`M${hx - r} ${hy - 4} Q ${hx - r - 2} ${hy - r - 12} ${hx} ${hy - r - 11} Q ${hx + r + 2} ${hy - r - 12} ${hx + r} ${hy - 4} Q ${hx + dir * r * 0.5} ${hy - r * 0.9} ${hx - dir * r * 0.2} ${hy - r * 0.75} Q ${hx - dir * r * 0.7} ${hy - r * 0.6} ${hx - dir * r} ${hy - 4} Z`} fill="#8c3f2b" />
+      </g>
+    );
+  if (look === "bone")
+    return (
+      <g stroke={INK} strokeWidth={5}>
+        <path d={`M${hx - r - 1} ${hy - 12} Q ${hx - r} ${hy - r - 18} ${hx} ${hy - r - 17} Q ${hx + r} ${hy - r - 18} ${hx + r + 1} ${hy - 12} Z`} fill="#3f7fd9" />
+        <path d={`M${hx + dir * (r - 12)} ${hy - 20} q ${dir * 34} -2 ${dir * 42} 10 l ${-dir * 44} 0 Z`} fill="#2f62ad" />
+      </g>
+    );
   if (look === "menina")
     return (
       <g stroke={INK} strokeWidth={5}>

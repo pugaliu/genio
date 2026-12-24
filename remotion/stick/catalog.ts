@@ -103,8 +103,10 @@ const THREAT_LABEL: Record<(typeof STICK_THREATS)[number], string> = {
 };
 
 const LOOK_LABEL: Record<(typeof STICK_LOOKS)[number], string> = {
-  bandana: "protagonista com bandana vermelha",
-  chapeu: "protagonista com chapéu de palha",
+  homem: "homem de cabelo curto",
+  mulher: "mulher de cabelo comprido",
+  bone: "jovem de boné azul",
+  chapeu: "pessoa com chapéu de palha",
   menina: "menina com maria-chiquinha e laço",
   idoso: "idoso de chapéu cinza e bigode",
 };

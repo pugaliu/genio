@@ -288,3 +288,11 @@ FASE V2-30 CONCLUIDA — títulos inteligentes: o Claude vê os outliers do nich
 - **Skill do projeto** `.claude/skills/voz-narracao`: como escolher, corrigir e criar vozes. As skills públicas dependiam de chave paga; entraram as regras, não elas.
 - **Seis itens que faltavam da pesquisa de animação:** objeto, item de lista e número entram na palavra dita (`lib/wordCues.ts`); cortes na batida (`lib/beat.ts`); silêncio antes da revelação (`lib/reveal.ts`); emendas entre cenas (`remotion/link.tsx`); preparação e impacto do corpo (`remotion/stick/cartoon.ts`); curvas num lugar só (`remotion/ease.ts`). Linha da tabela de `docs/PESQUISA-ANIMACAO.md` corrigida.
 - **Testado:** `test:motion`, `test:motion-sheet`, `test:speech` e `test:narration` (novos). O último fez um vídeo real de 47 s com roteiro escrito à mão, sem Claude: 4 de 5 cortes na batida, objetos 0,08 s antes da palavra, −120 dB no silêncio. **Falta:** o dono ouvir as vozes, e um vídeo com roteiro do Claude usando os campos novos (`reveal`, `word`).
+
+## Sem o boneco de bandana + molde Stickerman Noir (24/12/2026)
+
+- **Bandana removida** (pedido do dono: era sempre o principal e nunca ficava bom). Causa: `research.ts` mandava usar "sempre o mesmo boneco com bandana vermelha" e o desenho punha a bandana em todo personagem sem visual. Agora o roteiro escolhe o protagonista de cada história e preenche `look` com quem age na cena: homem, mulher, boné, chapéu, menina, idoso. Prévias do palitinho e do Mundo Estranho refeitas.
+- **Estilo `noir` e molde "Stickerman Noir"** (universal, 2D): ver `docs/PESQUISA-NOIR.md` e a seção de estilos do CLAUDE.md. Voz `studio:gael`; no `seed/` vai com voz do edge (as do Estúdio pedem placa NVIDIA).
+- Nos Shorts de palitinho/noir, os objetos do chão agora cabem na tela vertical.
+- Cópia do banco antes de criar o molde: `data/genio-antes-noir-*.db`.
+- Testes: typecheck, lint, build, craft, templates, pace, setup, stick, stick-art, motion, scene-edit, captions e um vídeo de verdade sem Claude (`npm run test:narration -- --voice studio:gael --style noir`). **Não testado:** roteiro escrito pelo Claude neste molde.

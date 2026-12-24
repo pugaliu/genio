@@ -1,6 +1,6 @@
 // Biblioteca do palitinho — o boneco: traço, cabeça, rosto (expressões) e acessório da cabeça.
 import React from "react";
-import { HEAD_R, INK, sin, type Action, type Body } from "./core";
+import { HEAD_R, INK, type Action, type Body } from "./core";
 import { HeadAccessory, type Look } from "./characters";
 import type { StickScene } from "../types";
 
@@ -14,14 +14,13 @@ export const Figure: React.FC<{
   color?: string;
   headFill?: string;
   face: Face;
-  bandana?: boolean;
   look?: Look;
   t: number;
   width?: number;
   opacity?: number;
   /** luar em volta do corpo: à noite o traço preto sumia no fundo escuro */
   halo?: boolean;
-}> = ({ b, dir, look2, color = INK, headFill = "#ffffff", face, bandana, look, t, width = 9, opacity = 1, halo }) => {
+}> = ({ b, dir, look2, color = INK, headFill = "#ffffff", face, look, t, width = 9, opacity = 1, halo }) => {
   const line = (pts: [number, number][]) => pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(" ");
   const [hx, hy] = b.head;
   const ex = hx + (look2 ?? dir) * 12;
@@ -40,15 +39,7 @@ export const Figure: React.FC<{
       <path d={line([b.hip, b.neck])} />
       <path d={line([b.sh, b.re, b.rh])} />
       <circle cx={hx} cy={hy} r={HEAD_R} fill={headFill} strokeWidth={width * 0.8} />
-      {look && look !== "bandana" && <HeadAccessory hx={b.head[0]} hy={b.head[1]} dir={dir} look={look} r={HEAD_R} />}
-      {bandana && (!look || look === "bandana") && (
-        <g stroke="none" fill="#e0352b">
-          <path d={`M${hx - HEAD_R + 2} ${hy - 10} Q ${hx} ${hy - 26} ${hx + HEAD_R - 2} ${hy - 10} L ${hx + HEAD_R - 4} ${hy - 1} Q ${hx} ${hy - 15} ${hx - HEAD_R + 4} ${hy - 1} Z`} />
-          <path
-            d={`M${hx - dir * (HEAD_R - 6)} ${hy - 6} q ${-dir * 26} ${4 + sin(t * 9) * 6} ${-dir * 46} ${12 + sin(t * 7) * 8} l ${dir * 6} 9 q ${dir * 18} -6 ${dir * 40} -12 Z`}
-          />
-        </g>
-      )}
+      {look && <HeadAccessory hx={b.head[0]} hy={b.head[1]} dir={dir} look={look} r={HEAD_R} />}
       {/* rosto */}
       {face === "dormindo" ? (
         <path d={`M${ex - 14} ${hy - 4} q 6 5 12 0 M${ex + 4} ${hy - 4} q 6 5 12 0`} strokeWidth={4} />

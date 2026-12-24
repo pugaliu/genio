@@ -3,6 +3,7 @@
 // pelo buscador do próprio Gênio) ficam em cache em data/cache/style-preview-src/.
 import fs from "node:fs";
 import { drawingsFor, findDrawing } from "./stickIcons";
+import { isStoryStyle } from "./craft";
 import path from "node:path";
 import { download, searchImages } from "./images";
 import { DATA_DIR } from "./paths";
@@ -87,7 +88,7 @@ function finish(style: StyleId, scenes: RenderScene[], frames: number, extra: Pa
 /** Prévia curta (4 cenas de ~2,2 s) de um estilo da aba Moldes. `name` pode ser "espantalho" (palitinho com narrador). */
 export function demoProps(name: string, base: string, frames = 66): VideoProps {
   const style: StyleId = name === "espantalho" || name === "mundo-estranho" ? "palitinho" : name === "documentario-dark" ? "documentario" : (name as StyleId);
-  if (style === "palitinho" || style === "mundo3d") {
+  if (isStoryStyle(style)) {
     const st: [StickScene, string][] =
       name === "mundo3d"
         ? [
@@ -95,6 +96,13 @@ export function demoProps(name: string, base: string, frames = 66): VideoProps {
             [{ setting: "casa", action: "falar", time: "tarde", zombies: 0, props: [], mood: "engracado", say: "Cadê o teto?", hero: { head: "tv", color: "#e2574c" }, others: [{ head: "nuvem", color: "#8fb7de", action: "pensar" }, { head: "vela", color: "#c98a4b", action: "rir" }] }, "E ninguém acha isso estranho."],
             [{ setting: "floresta", action: "assustado", time: "noite", zombies: 0, props: [], mood: "tenso", shot: "geral", odd: ["olhos_no_ceu"], hero: { head: "tv", color: "#e2574c" } }, "Até o céu abrir os olhos."],
             [{ setting: "cidade", action: "andar", time: "entardecer", zombies: 0, props: [], mood: "calmo", odd: ["gigante"], hero: { head: "peixe", color: "#ff9f43" } }, "O peixe cresceu demais."],
+          ]
+        : name === "noir"
+        ? [
+            [{ setting: "cidade", action: "andar", time: "noite", zombies: 0, props: [], mood: "tenso", look: "homem", label: "1987", clock: "23:40" }, "Ninguém devia estar na rua."],
+            [{ setting: "casa", action: "telefonar", time: "noite", zombies: 0, props: [], mood: "tenso", look: "mulher", items: [{ name: "envelope", place: "chao", size: "g" }] }, "Aí chegou uma carta sem nome."],
+            [{ setting: "estrada", action: "fugir", time: "noite", zombies: 1, threat: "vulto", props: [], mood: "panico", look: "bone" }, "E alguém começou a segui-lo."],
+            [{ setting: "escola", action: "investigar", time: "tarde", zombies: 0, props: [], mood: "calmo", look: "idoso", items: [{ name: "key", place: "chao", size: "g" }] }, "A resposta estava na chave."],
           ]
         : name === "mundo-estranho"
         ? [

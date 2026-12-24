@@ -8,7 +8,7 @@ import { ROOT_DIR } from "../lib/paths";
 import { getBundle, serveDir } from "../lib/remotion";
 import { demoProps, ensurePreviewImages, PREVIEW_SRC } from "../lib/stylePreview";
 
-const ALL: string[] = ["documentario", "keynote", "terminal", "colagem", "pixel", "popup", "palitinho", "espantalho", "sticker", "quadro", "cartoon30", "aurora", "mundo3d", "mundo-estranho", "documentario-dark"];
+const ALL: string[] = ["documentario", "keynote", "terminal", "colagem", "pixel", "popup", "palitinho", "espantalho", "sticker", "quadro", "cartoon30", "aurora", "mundo3d", "noir", "mundo-estranho", "documentario-dark"];
 const OUT = path.join(ROOT_DIR, "public", "style-previews");
 
 const arg = (n: string) => {

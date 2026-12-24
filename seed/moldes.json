@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "exportedAt": "2026-12-24T01:35:08.000Z",
+  "exportedAt": "2026-12-24T10:42:57.167Z",
   "templates": [
     {
       "name": "Espantalho",
@@ -151,6 +151,36 @@
       "ai_model": "claude-opus-5-6",
       "format": "short",
       "short_seconds": 40
+    },
+    {
+      "name": "Stickerman Noir",
+      "niche": "Universal: qualquer assunto contado em animação 2D noir (histórias reais, mistérios, psicologia, dinheiro, curiosidades, ficção)",
+      "language": "pt-BR",
+      "goal": "Explicar ou contar qualquer tema de um jeito visual e com clima de investigação, que prenda até o fim.",
+      "audience": "Adultos curiosos de 18 a 45 anos.",
+      "target_minutes": 8,
+      "voice_id": "pt-BR-AntonioNeural",
+      "voice_rate": "+0%",
+      "visual_style": "noir",
+      "script_rules": "{\"hook\":\"Abra no meio de uma cena concreta, com alguém fazendo algo e um detalhe que não encaixa, em até 2 frases curtas. Só depois diga do que se trata. Exemplo: \\\"Às 23h40, um homem comum abriu um envelope sem remetente. Dentro, havia o extrato da própria conta.\\\"\",\"structure\":\"Trate o tema como um caso: 1) a cena estranha; 2) a pergunta que ela abre; 3) as pistas, uma por capítulo, cada uma mudando o que se pensava; 4) a virada, perto de dois terços; 5) a resposta clara, com o que ela muda na vida de quem assiste; 6) uma última frase que conversa com a primeira cena. Em assunto real, só fatos da pesquisa; em ficção, enredo original.\",\"subscribeCta\":\"Se você também gosta de olhar o que ninguém olha, se inscreve. Tem outro caso esperando.\",\"subscribeCtaMoment\":\"após o 1º capítulo\"}",
+      "thumbnail_style": "{\"preset\":\"impacto\",\"notes\":\"Preto e branco de alto contraste com UM elemento vermelho. Personagem recortado com borda branca, num cone de luz, e bastante escuro em volta. Texto de 2 a 4 palavras, branco, com no máximo uma palavra em vermelho.\",\"references\":true}",
+      "product_name": "",
+      "product_url": "",
+      "product_pitch": "",
+      "product_moment": "no final do vídeo",
+      "synthetic_content": 0,
+      "burn_subtitles": 1,
+      "notes": "Molde UNIVERSAL de animação 2D: serve para vídeo longo e para Short, para tema real e para ficção. Sem fotos. Narrador sóbrio, de quem investiga, com ironia seca de vez em quando; em tema leve, a graça é tratar o banal como um caso. Escolha os personagens que o tema pede: não existe herói fixo. Sem violência gráfica e sem inventar falas de pessoas reais.",
+      "reference_links": "[]",
+      "mode": "manual",
+      "edit_style": "{\"preset\":\"stickerman-noir\",\"pace\":3,\"transition\":\"corte\",\"zoom\":\"suave\",\"textMix\":\"pouco\",\"musicVolume\":0.14,\"rules\":\"Um objeto vermelho por cena, no máximo. Alterne rua à noite, interior com persiana e uma cartela (número, lista, frase ou mapa) a cada 6 a 8 cenas. Personagens com aparência fixa do começo ao fim.\",\"learned\":[],\"fps\":30,\"dynamics\":2,\"musicSource\":\"auto\",\"musicMood\":\"auto\",\"visualLink\":true,\"beatCuts\":true,\"soundEffects\":true}",
+      "caption_style": "{\"style\":{\"preset\":\"estilo\",\"font\":\"sans\",\"size\":54,\"uppercase\":false,\"textColor\":\"#ffffff\",\"highlightColor\":\"#ffd400\",\"outlineColor\":\"#000000\",\"outlineWidth\":0,\"shadow\":true,\"background\":\"caixa\",\"backgroundColor\":\"#000000\",\"backgroundOpacity\":0.6,\"position\":\"baixo\",\"wordsPerLine\":7,\"animation\":\"fade\",\"highlight\":\"nenhum\",\"italic\":false,\"glow\":false},\"uploadSrt\":false}",
+      "quality_gate": "{\"enabled\":true,\"minScore\":7,\"maxRetries\":2}",
+      "product_promo": "{\"onScreen\":true,\"onScreenText\":\"\",\"pinComment\":true,\"commentText\":\"\",\"utm\":true,\"infoproductId\":null}",
+      "title_style": "{\"maxLength\":70,\"caps\":\"uma-palavra\",\"emojis\":\"nao\"}",
+      "ai_model": "claude-opus-5-6",
+      "format": "long",
+      "short_seconds": 40
     }
   ],
   "stickPieces": [
@@ -233,6 +263,13 @@
       "mood": "misterio",
       "description": "Use quando um rádio velho liga sozinho ou uma voz estranha surge na estática.",
       "spec": "{\"duration\":5,\"layers\":[{\"wave\":\"noise\",\"start\":0,\"dur\":0.02,\"attack\":0.005,\"decay\":0.008,\"release\":0.02,\"gain\":0.8,\"filter\":{\"type\":\"bandpass\",\"freq\":3000,\"q\":1}},{\"wave\":\"sine\",\"start\":0,\"dur\":0.2,\"attack\":0.005,\"decay\":0.06,\"release\":0.02,\"gain\":0.5,\"freq\":90,\"freqEnd\":50},{\"wave\":\"sine\",\"start\":0.05,\"dur\":4.8,\"attack\":0.3,\"decay\":0,\"release\":0.6,\"gain\":0.12,\"freq\":60,\"tremolo\":{\"rate\":8,\"depth\":0.3}},{\"wave\":\"noise\",\"start\":0.1,\"dur\":4.7,\"attack\":0.2,\"decay\":0,\"release\":0.6,\"gain\":0.3,\"filter\":{\"type\":\"bandpass\",\"freq\":2500,\"q\":0.8,\"freqEnd\":1800},\"tremolo\":{\"rate\":11,\"depth\":0.5}},{\"wave\":\"pink\",\"start\":0.1,\"dur\":4.7,\"attack\":0.2,\"decay\":0,\"release\":0.6,\"gain\":0.25,\"filter\":{\"type\":\"lowpass\",\"freq\":3500,\"q\":0.5}},{\"wave\":\"saw\",\"start\":1.2,\"dur\":3,\"attack\":0.3,\"decay\":0,\"release\":0.5,\"gain\":0.2,\"freq\":110,\"freqEnd\":95,\"filter\":{\"type\":\"bandpass\",\"freq\":700,\"q\":2},\"tremolo\":{\"rate\":4,\"depth\":0.6},\"vibrato\":{\"rate\":3,\"depth\":0.6},\"drive\":0.7},{\"wave\":\"square\",\"start\":1.5,\"dur\":2.5,\"attack\":0.3,\"decay\":0,\"release\":0.4,\"gain\":0.08,\"freq\":220,\"freqEnd\":180,\"filter\":{\"type\":\"bandpass\",\"freq\":1200,\"q\":3},\"vibrato\":{\"rate\":5,\"depth\":0.8},\"drive\":0.8},{\"wave\":\"noise\",\"start\":2.5,\"dur\":0.015,\"attack\":0.005,\"decay\":0.006,\"release\":0.015,\"gain\":0.5,\"filter\":{\"type\":\"bandpass\",\"freq\":4000,\"q\":1},\"repeat\":{\"count\":4,\"every\":0.7,\"fade\":0.8}}],\"echo\":{\"delay\":0.18,\"feedback\":0.3,\"mix\":0.25},\"reverb\":0.3}"
+    },
+    {
+      "id": "sino-torre",
+      "name": "Sino da torre",
+      "mood": "misterio",
+      "description": "Quatro badaladas graves e distantes de uma torre de cidade pequena; use quando o relógio marca a hora ou algo estranho começa ou termina.",
+      "spec": "{\"duration\":10,\"layers\":[{\"wave\":\"sine\",\"start\":0,\"dur\":3.8,\"attack\":0.008,\"decay\":1.5,\"release\":0.6,\"gain\":0.4,\"freq\":110,\"repeat\":{\"count\":4,\"every\":1.9,\"fade\":0.95}},{\"wave\":\"sine\",\"start\":0,\"dur\":3.6,\"attack\":0.005,\"decay\":1.2,\"release\":0.6,\"gain\":0.5,\"freq\":220,\"tremolo\":{\"rate\":1.6,\"depth\":0.15},\"repeat\":{\"count\":4,\"every\":1.9,\"fade\":0.95}},{\"wave\":\"sine\",\"start\":0,\"dur\":3,\"attack\":0.005,\"decay\":0.9,\"release\":0.5,\"gain\":0.3,\"freq\":262,\"pan\":-0.1,\"repeat\":{\"count\":4,\"every\":1.9,\"fade\":0.95}},{\"wave\":\"sine\",\"start\":0,\"dur\":2.4,\"attack\":0.004,\"decay\":0.6,\"release\":0.4,\"gain\":0.18,\"freq\":330,\"pan\":0.1,\"repeat\":{\"count\":4,\"every\":1.9,\"fade\":0.95}},{\"wave\":\"sine\",\"start\":0,\"dur\":2.4,\"attack\":0.003,\"decay\":0.6,\"release\":0.4,\"gain\":0.28,\"freq\":441,\"repeat\":{\"count\":4,\"every\":1.9,\"fade\":0.95}},{\"wave\":\"sine\",\"start\":0,\"dur\":1.6,\"attack\":0.003,\"decay\":0.35,\"release\":0.3,\"gain\":0.16,\"freq\":607,\"repeat\":{\"count\":4,\"every\":1.9,\"fade\":0.95}},{\"wave\":\"sine\",\"start\":0,\"dur\":0.8,\"attack\":0.002,\"decay\":0.14,\"release\":0.2,\"gain\":0.08,\"freq\":1188,\"repeat\":{\"count\":4,\"every\":1.9,\"fade\":0.95}},{\"wave\":\"noise\",\"start\":0,\"dur\":0.08,\"attack\":0.001,\"decay\":0.015,\"release\":0.02,\"gain\":0.1,\"filter\":{\"type\":\"bandpass\",\"freq\":1800,\"q\":1.2},\"repeat\":{\"count\":4,\"every\":1.9,\"fade\":0.95}}],\"echo\":{\"delay\":0.38,\"feedback\":0.25,\"mix\":0.18},\"reverb\":0.55}"
     },
     {
       "id": "sussurro-nome",

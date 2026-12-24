@@ -5,14 +5,16 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
-import { documentaryCraftLines, isStoryStyle, longCraftLines, shortCraftLines, styleGuide, weirdWorldLines } from "../lib/craft";
+import { documentaryCraftLines, isStoryStyle, isUniversalStory, longCraftLines, noirCraftLines, shortCraftLines, styleGuide, weirdWorldLines } from "../lib/craft";
 import { applyStick } from "../lib/sceneEdit";
 import { findDrawing } from "../lib/stickIcons";
 import { draftToTemplate } from "../lib/templateAuto";
 import { BUILTIN_STYLES, defaultEditStyle, EDIT_PRESETS, emptyTemplate, SHORT_PRESETS, TemplateInputSchema } from "../lib/templateSchema";
 import { ROOT_DIR } from "../lib/paths";
-import { CAST_HEADS, SHOTS, STICK_ODDS, type ScenesFile } from "../remotion/types";
+import { CAST_HEADS, SHOTS, STICK_LOOKS, STICK_ODDS, type ScenesFile } from "../remotion/types";
 import { atlasLook } from "../remotion/atlas";
+import { NOIR, noirDrawings } from "../remotion/stick/noir";
+import { heroLook } from "../remotion/stick/characters";
 import { STYLES } from "../remotion/styles";
 import { blockSchema, isWeird, styleGuidance } from "../worker/steps/script";
 
@@ -53,7 +55,21 @@ for (const w of [...CAST_HEADS, ...SHOTS, ...STICK_ODDS]) assert.ok(g3.includes(
 assert.ok(styleGuidance("palitinho").includes("olhos_no_ceu") && styleGuidance("documentario").includes("lat"));
 assert.ok(isWeird({ ...base, editStyle: { ...defaultEditStyle(), preset: "mundo-3d" } }) && isWeird({ ...base, niche: "um mundo fictício" }) && !isWeird(base));
 assert.ok(shortCraftLines(true, 40).join().includes("40 s") && longCraftLines(false).length > longCraftLines(true).length && documentaryCraftLines().length > 3 && weirdWorldLines().length > 5);
-console.log("✓ orientações do roteiro");
+// ninguém é herói fixo: a bandana saiu, e roteiro antigo (sem look ou com ela) cai no homem comum
+assert.ok(!STICK_LOOKS.includes("bandana" as never) && !/bandana vermelha|protagonista com bandana/i.test(styleGuidance("palitinho")));
+assert.ok(heroLook(undefined) === "homem" && heroLook("bandana") === "homem" && heroLook("menina") === "menina");
+for (const l of STICK_LOOKS) assert.ok(styleGuidance("palitinho").includes(l), `roteiro conhece o look ${l}`);
+// Stickerman Noir: animado, mas para qualquer assunto; um vermelho só por cena
+const noir = styleGuidance("noir");
+assert.ok(isStoryStyle("noir") && isUniversalStory("noir") && !isUniversalStory("palitinho") && !isUniversalStory("mundo3d"));
+for (const w of ["text_card", "stat", "quote", "map", "vulto", "Nunca duas cartelas"]) assert.ok(noir.includes(w), `noir fala de ${w}`);
+assert.ok(!noir.includes("cena do NARRADOR") && styleGuidance("palitinho").includes("cena do NARRADOR"));
+assert.ok(noirCraftLines().join().includes("VERMELHO"));
+const d = (name: string, word?: string) => ({ id: name, name, place: "chao" as const, body: "", box: 24, line: false, word });
+assert.deepEqual(noirDrawings([d("a"), d("b", "chave")]).map((x) => x.color === NOIR.red), [false, true], "vermelho no objeto da palavra");
+assert.deepEqual(noirDrawings([d("a"), d("b")]).map((x) => x.color === NOIR.red), [true, false], "sem palavra, no primeiro");
+assert.ok(atlasLook({ style: "noir" }));
+console.log("✓ orientações do roteiro, looks e noir");
 
 // 4) cenas: campos novos aceitos; valor errado some sem derrubar o roteiro
 const scene = (visual: unknown) => ({ narration: "Uma frase de teste para a cena.", visual });

@@ -23,6 +23,7 @@ const LOOKS: Partial<Record<StyleId, AtlasLook>> = {
   sticker: { sea: "#7fd6f5", land: "#ffffff", border: "#c9d6e2", hot: "#ffd23f", accent: "#ff4f79", text: "#ffffff", label: "#ff4f79", font: '"Baloo 2", "Segoe UI Black", sans-serif' },
   quadro: { sea: "#fbf8f0", land: "#efe7d4", border: "#3a3a3a", hot: "#ffd98a", accent: "#d9412f", text: "#222222", label: "#ffffff", font: '"Caveat", "Segoe Print", cursive', dash: true },
   cartoon30: { sea: "#d9d9d9", land: "#8f8f8f", border: "#2b2b2b", hot: "#f2f2f2", accent: "#111111", text: "#f5f5f5", label: "#111111", font: SERIF, filter: "grayscale(1) contrast(1.08)", upper: true },
+  noir: { sea: "#0a0a0c", land: "#2c2c30", border: "#77767a", hot: "#d9d6ce", accent: "#ff2436", text: "#f1eee6", label: "rgba(0,0,0,0.78)", font: '"Oswald", "Arial Narrow", sans-serif', upper: true },
   aurora: { sea: "#0a1030", land: "#1c2c5e", border: "#4b6fc0", hot: "#2f8f9b", accent: "#7df9d0", text: "#ffffff", label: "rgba(255,255,255,0.14)", font: SANS },
 };
 

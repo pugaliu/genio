@@ -10,6 +10,7 @@ import { colagem } from "./colagem";
 import { documentario } from "./documentario";
 import { keynote } from "./keynote";
 import { mundo3d } from "./mundo3d";
+import { noir } from "./noir";
 import { palitinho } from "./palitinho";
 import { pixel } from "./pixel";
 import { popup } from "./popup";
@@ -38,4 +39,4 @@ export type StyleDef = {
   ownCamera?: boolean;
 };
 
-export const STYLES: Record<StyleId, StyleDef> = { documentario, keynote, terminal, colagem, pixel, popup, palitinho, sticker, quadro, cartoon30, aurora, mundo3d, aprendido };
+export const STYLES: Record<StyleId, StyleDef> = { documentario, keynote, terminal, colagem, pixel, popup, palitinho, sticker, quadro, cartoon30, aurora, mundo3d, noir, aprendido };

@@ -1,6 +1,6 @@
 // Vídeo curto de verdade SEM Claude: roteiro escrito à mão → voz → imagens (palitinho) → render, e mede no arquivo pronto o silêncio da
 // revelação, os cortes na batida e a palavra em que cada coisa entra.
-// Uso: npx tsx scripts/test-narration.ts [--voice studio:heitor] [--only-voice] → data/cache/test-narracao/<voz>/
+// Uso: npx tsx scripts/test-narration.ts [--voice studio:heitor] [--style noir] [--only-voice] → data/cache/test-narracao/<voz>/
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -15,6 +15,7 @@ import { voice, type Timeline } from "../worker/steps/voice";
 
 const arg = (n: string, d: string) => (process.argv.includes(`--${n}`) ? process.argv[process.argv.indexOf(`--${n}`) + 1] : d);
 const voiceId = arg("voice", "studio:heitor");
+const style = arg("style", "palitinho") as "palitinho" | "noir";
 const it = (name: string, place: StickItem["place"], color: string, word: string): StickItem => ({ name, place, color, size: "g", word });
 const st = (setting: StickScene["setting"], action: StickScene["action"], time: StickScene["time"], more: Partial<StickScene> = {}): StickScene => ({ setting, action, time, zombies: 0, props: [], mood: "calmo", ...more });
 const LINES: [string, StickScene, { reveal?: string }?][] = [
@@ -27,17 +28,19 @@ const LINES: [string, StickScene, { reveal?: string }?][] = [
 ];
 
 async function main() {
-  const dir = path.join(DATA_DIR, "cache", "test-narracao", voiceId.replace(/\W+/g, "-"));
+  const dir = path.join(DATA_DIR, "cache", "test-narracao", voiceId.replace(/\W+/g, "-") + (style === "noir" ? "-noir" : ""));
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
   const scenes: ScenesFile["scenes"] = LINES.map(([narration, stick, more], i) => ({ id: `s${String(i + 1).padStart(3, "0")}`, chapterIndex: 0, chapterTitle: "Teste", narration, visual: { type: "stick", searchTerms: [], stick } as never, ...more }));
+  // o noir mistura cartelas com as cenas animadas
+  if (style === "noir") scenes[5].visual = { type: "stat", searchTerms: [], statValue: "97%", statLabel: "da cidade jura que é mentira" };
   writeJson(path.join(dir, "scenes.json"), { title: "A chave do celeiro", language: "pt-BR", chapters: [{ title: "Teste", musicMood: "suspense" }], scenes, musicMood: "suspense" });
-  const items = scenes.flatMap((s) => (s.visual.stick as StickScene).items ?? []);
+  const items = scenes.flatMap((s) => s.visual.stick?.items ?? []);
   assert.equal(resolveJobDrawings(dir, scenes).found.length, items.length, "desenhos achados");
   writeJson(path.join(dir, "visuals.json"), {});
-  const t = { ...emptyTemplate(), id: 0, name: "Teste", voiceId, visualStyle: "palitinho" } as never as StepContext["template"];
+  const t = { ...emptyTemplate(), id: 0, name: "Teste", voiceId, visualStyle: style } as never as StepContext["template"];
   t.editStyle = { ...t.editStyle, musicSource: "gerada" };
-  const ctx: StepContext = { job: { id: 7 } as never, template: t, dir, minutes: 1, style: "palitinho", format: "long", step: "voice", log: (m) => console.log("  ", m), progress: () => {}, checkCancelled: () => {}, signal: new AbortController().signal };
+  const ctx: StepContext = { job: { id: 7 } as never, template: t, dir, minutes: 1, style, format: "long", step: "voice", log: (m) => console.log("  ", m), progress: () => {}, checkCancelled: () => {}, signal: new AbortController().signal };
   const t0 = Date.now();
   await voice(ctx);
   const tl = readJson<Timeline>(path.join(dir, "timeline.json"));

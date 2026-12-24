@@ -12,6 +12,8 @@ const db = getDb();
 const templates = (db.prepare("SELECT * FROM templates ORDER BY id").all() as Record<string, unknown>[]).map((t) => {
   const rest = { ...t };
   for (const k of ["id", "channel_id", "learned_style_id", "created_at", "updated_at"]) delete rest[k];
+  // vozes do Estúdio pedem placa NVIDIA e instalação própria: quem baixa começa com uma que funciona em qualquer PC
+  if (String(rest.voice_id).startsWith("studio:")) rest.voice_id = "pt-BR-AntonioNeural";
   rest.product_url = "";
   if (typeof rest.product_promo === "string") {
     try {

@@ -26,7 +26,7 @@ import {
 } from "../../remotion/types";
 import type { EditStyle } from "../../lib/templateSchema";
 import { applyRate, clampPace, paceProfile } from "../../remotion/pace";
-import { animationCraftLines, documentaryCraftLines, isStoryStyle, longCraftLines, revealLines, shortCraftLines, styleGuide, voiceCraftLines, weirdWorldLines } from "../../lib/craft";
+import { animationCraftLines, documentaryCraftLines, isStoryStyle, isUniversalStory, longCraftLines, noirCraftLines, revealLines, shortCraftLines, styleGuide, voiceCraftLines, weirdWorldLines } from "../../lib/craft";
 import { exists, readJson, writeJson, type StepContext } from "../context";
 import { languageLabel, type Research } from "./research";
 import { getPiece, libraryPromptLines, MAX_NEW_PIECES, PIECE_ID_RE } from "../../lib/stickLibrary";
@@ -230,10 +230,13 @@ export function styleGuidance(style: string, ctx?: StepContext): string {
   }
   if (isStoryStyle(style)) {
     const in3d = style === "mundo3d";
+    const universal = isUniversalStory(style);
     return [
       in3d
         ? "Estilo visual: ANIMAÇÃO 3D de brinquedo, montada em código (personagens de corpo arredondado com cabeça de objeto, cenários simples, luz e sombra). TODAS as cenas são type \"stick\" e têm o campo stick:"
-        : "Estilo visual: ANIMAÇÃO DE PALITINHO desenhada em código. TODAS as cenas são type \"stick\" e têm o campo stick:",
+        : universal
+          ? "Estilo visual: STICKERMAN NOIR, animação 2D desenhada em código em preto e branco com UM vermelho. De 75% a 90% das cenas são type \"stick\" (com o campo stick). As outras são cartelas, quando a informação pede: text_card (frase-chave → heading), list (2 a 5 itens → heading + items), stat (número → statValue + statLabel), quote (citação real → quoteText + quoteAuthor) e map (lugar real → place, heading, lat, lon). Nunca duas cartelas seguidas, nunca stock_image. Campo stick:"
+          : "Estilo visual: ANIMAÇÃO DE PALITINHO desenhada em código. TODAS as cenas são type \"stick\" e têm o campo stick:",
       ...(in3d
         ? [
             `- hero: o protagonista { head, color }. head = ${CAST_HEADS.join(", ")}; color = #rrggbb vivo do corpo. O MESMO hero em todas as cenas, a não ser que a história troque de personagem.`,
@@ -246,6 +249,7 @@ export function styleGuidance(style: string, ctx?: StepContext): string {
       `- setting (cenário): ${STICK_SETTINGS.join(", ")}.`,
       `- action (o que o boneco faz NESSA cena): ${STICK_ACTIONS.join(", ")}.`,
       `- time (luz do dia): ${STICK_TIMES.join(", ")} — avance conforme a história; clock "HH:MM" coerente (ex.: 07:30) para o relógio na tela.`,
+      universal ? "- zombies: quase sempre 0. Quando a frase fala de ameaça, medo ou perseguição, 1 ou 2 com threat vulto (uma sombra); zumbi só se o assunto for esse. A regra:" : "",
       "- zombies: 0 a 6 zumbis na cena (eles andam devagar até o boneco; em 'fugir' eles perseguem; em 'lutar' um está colado nele).",
       `- props: até 4 objetos (${STICK_PROPS.join(", ")}); ex.: taco aparece na mão, mochila nas costas, lanterna com feixe de luz à noite, carro no cenário ou dirigindo.`,
       `- mood (clima da cena): ${STICK_MOODS.join(", ")} (pânico treme a câmera, triste tem chuva, triunfo tem confete).`,
@@ -253,10 +257,12 @@ export function styleGuidance(style: string, ctx?: StepContext): string {
       "- Varie as ações e cenários: a animação fica viva quando cada cena mostra algo diferente acontecendo, coerente com a narração.",
       "- searchTerms: use ['stick figure'] (não há fotos neste estilo).",
       `- threat: o que aparece no lugar dos zumbis (${STICK_THREATS.join(", ")}); a quantidade vem de 'zombies'. Em suspense rural prefira vulto, fantasma, lobo ou corvo.`,
-      `- look: aparência do protagonista da cena (${STICK_LOOKS.join(", ")}); mantenha o mesmo personagem com o mesmo look ao longo da história.`,
+      `- look: SEMPRE preencha com a aparência de quem AGE na cena (${STICK_LOOKS.join(", ")}). Se a frase fala da vizinha, quem aparece é ela, não o protagonista. Cada personagem mantém o mesmo look na história toda, e personagens importantes têm looks diferentes.`,
       "- label: etiqueta curta opcional antes do relógio (ex.: '1987', 'DIA 2', 'A LENDA').",
+      ...(universal ? ["- narrator e flashback: não use neste estilo. clock e label: só quando a data ou a hora importam."] : [
       "- narrator: true = cena do NARRADOR (o Espantalho no milharal falando com o público; não mostra a ação). flashback: true = cena de lembrança contada pelo narrador (sépia, filme antigo).",
       "  Use narrator/flashback SOMENTE se as regras do molde pedirem um narrador; nesse caso, toda cena da história é flashback e o narrador aparece na abertura, nas viradas e no fim.",
+      ]),
       "- Prefira a ação que MOSTRA o que a narração diz (cavar, rastelar, chorar, telefonar, empurrar…); a ferramenta de cada ação já aparece sozinha (pá, rastelo, telefone, violino). Evite repetir 'parado' e 'falar' em cenas seguidas.",
       "- items: até 3 DESENHOS PRONTOS por cena, de uma biblioteca com milhares de objetos, bichos e construções. Use em ~2 de cada 3 cenas, com o que a narração cita.",
       "  Cada um: name = substantivo concreto EM INGLÊS, 1 ou 2 palavras (ex.: 'tractor', 'oil lantern', 'cow', 'tombstone'; nunca ideias abstratas nem marcas);",
@@ -266,7 +272,7 @@ export function styleGuidance(style: string, ctx?: StepContext): string {
       "  Se a frase gira em torno de um objeto que ele segura, place = 'mao' com action carregar, andar ou parado: ele precisa aparecer.",
       "  Tente items ANTES de pedir uma peça nova: newPieces só para o que não é um objeto/bicho comum.",
       ...(in3d ? ["- Neste estilo não use extra nem newPieces (não existem em 3D)."] : libraryPromptLines()),
-    ].join("\n");
+    ].filter(Boolean).join("\n");
   }
   return styleGuide(style);
 }
@@ -290,6 +296,8 @@ export async function script(ctx: StepContext) {
   fs.mkdirSync(partsDir, { recursive: true });
 
   const story = isStoryStyle(ctx.style);
+  const universal = isUniversalStory(ctx.style); // animado, mas o assunto pode ser real
+  const fiction = story && !universal;
   const short = ctx.format === "short";
   const seconds = Math.round(ctx.minutes * 60);
   const cta = !short && t.scriptRules.subscribeCta ? momentPlacement(t.scriptRules.subscribeCtaMoment || "após o 1º capítulo", n) : null;
@@ -320,14 +328,17 @@ export async function script(ctx: StepContext) {
     }
 
     const prompt = [
-      story
+      fiction
         ? `Escreva a narração de uma HISTÓRIA ANIMADA (${ctx.style === "mundo3d" ? "3D de brinquedo" : "boneco de palito"}) para ${short ? `um YouTube SHORT vertical de ~${seconds} segundos` : "o YouTube"}, em ${languageLabel(t.language)} (${t.language}).`
         : short
           ? `Escreva o roteiro de um YouTube SHORT vertical de ~${seconds} segundos, em ${languageLabel(t.language)} (${t.language}).`
           : `Escreva o roteiro de narração de um vídeo do YouTube, em ${languageLabel(t.language)} (${t.language}).`,
       blocks.length > 1 ? `Este é o BLOCO ${b + 1} de ${blocks.length}: escreva SOMENTE os capítulos ${chapters.map((c) => c + 1).join(", ")} (de ${n}).` : "",
       "",
-      story ? "## História (siga este enredo; pode criar detalhes, diálogos e piadas)" : "## Pesquisa (use estes fatos; não invente números)",
+      universal
+        ? "O vídeo é uma ANIMAÇÃO 2D (sem fotos): cada frase precisa virar algo que se VÊ."
+        : "",
+      fiction ? "## História (siga este enredo; pode criar detalhes, diálogos e piadas)" : universal ? "## Pesquisa (assunto real: use só estes fatos, sem inventar números, falas ou nomes; ficção: siga o enredo)" : "## Pesquisa (use estes fatos; não invente números)",
       `Título provisório: ${research.workingTitle}`,
       `Ângulo: ${research.angle}`,
       `Resumo: ${research.summary}`,
@@ -349,11 +360,12 @@ export async function script(ctx: StepContext) {
       t.scriptRules.structure ? `Estrutura/ritmo: ${t.scriptRules.structure}` : "",
       t.notes ? `Observações do dono: ${t.notes}` : "",
       ...specials,
-      ...(short ? shortCraftLines(story, seconds) : longCraftLines(story)),
+      ...(short ? shortCraftLines(fiction, seconds) : longCraftLines(fiction)),
       ...(ctx.style === "documentario" && !short ? documentaryCraftLines() : []),
       ...(story ? animationCraftLines() : []),
+      ...(universal ? noirCraftLines() : []),
       ...(story && isWeird(t) ? weirdWorldLines() : []),
-      ...editStyleLines(t.editStyle, story),
+      ...editStyleLines(t.editStyle, fiction),
       chapters.includes(n - 1) ? "- O último capítulo fecha o vídeo com uma conclusão forte (sem 'é isso, pessoal')." : "",
       prevScenes.length ? `\nO bloco anterior terminou assim (continue naturalmente, sem repetir):\n${prevScenes.map((s) => `“${s.narration}”`).join("\n")}` : "",
       "",
@@ -372,7 +384,7 @@ export async function script(ctx: StepContext) {
       "## Narração (vai para uma voz sintética)",
       "- Texto corrido e falado. Sem emojis, sem markdown, sem rubricas como [música] ou (pausa).",
       "- Não leia URLs. Números escritos de forma natural.",
-      story
+      fiction
         ? "- Narrador contando a história com a voz e o tom pedidos no molde (sem indicação: 3ª pessoa, humor e tensão); cada cena é um acontecimento visível."
         : "- Não copie roteiros de outros canais. Tom humano, curioso, com transições entre as ideias.",
       "",

@@ -35,6 +35,7 @@ export const VISUAL_STYLES = [
   { id: "popup", label: "Livro pop-up", hint: "Livro aberto: a página vira e a ilustração levanta como recorte de papel." },
   { id: "palitinho", label: "Animação de palitinho", hint: "Histórias animadas com boneco de palito desenhado em código (cenários, ações, zumbis…). Sem imagens de banco." },
   { id: "mundo3d", label: "Animação 3D", hint: "Bonecos e cenários 3D de brinquedo, com luz, sombra e câmera de cinema, feitos em código. Ideal para Shorts." },
+  { id: "noir", label: "Stickerman Noir", hint: "Animação 2D universal em preto, branco e um vermelho só: boneco com borda de adesivo, luz de persiana e poste, chuva, cartelas de texto e mapas. Serve para qualquer assunto, sem fotos." },
   { id: "sticker", label: "Sticker", hint: "Tudo vira adesivo: fotos com borda branca recortada, letras gordas, pílulas e estrelas coladas com ‘tapa’." },
   { id: "quadro", label: "Quadro a quadro", hint: "Animação feita à mão a 10 quadros/s: fotos viram desenho a lápis, contornos tremem, texto escrito à mão." },
   { id: "cartoon30", label: "Cartoon anos 30", hint: "Desenho antigo em preto e branco: película com grão e riscos, abertura em íris, cartelas art déco, tudo balançando." },
@@ -213,6 +214,14 @@ export const EDIT_PRESETS = [
     visualStyle: "palitinho",
     burnSubtitles: true,
     edit: { pace: 3, transition: "fade", zoom: "suave", textMix: "pouco", musicVolume: 0.15 },
+  },
+  {
+    id: "stickerman-noir",
+    label: "Stickerman Noir (2D universal)",
+    hint: "Boneco recortado em cenas noir de alto contraste, com uma cor só no que importa. Para história, mistério, psicologia, finanças, curiosidades.",
+    visualStyle: "noir",
+    burnSubtitles: true,
+    edit: { pace: 3, transition: "corte", zoom: "suave", textMix: "pouco", musicVolume: 0.14 },
   },
   {
     id: "documentario-dark",

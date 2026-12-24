@@ -4,7 +4,7 @@ import { z } from "zod";
 import { runClaude } from "../../lib/claude";
 import { getDb } from "../../lib/db";
 import { LANGUAGES } from "../../lib/templates";
-import { animationCraftLines, isStoryStyle, shortCraftLines, weirdWorldLines } from "../../lib/craft";
+import { animationCraftLines, isStoryStyle, isUniversalStory, shortCraftLines, weirdWorldLines } from "../../lib/craft";
 import { STICK_ACTIONS, STICK_ODDS, STICK_SETTINGS } from "../../remotion/types";
 import { isWeird } from "./script";
 import { exists, writeJson, type StepContext } from "../context";
@@ -77,14 +77,14 @@ export async function research(ctx: StepContext) {
   const duration = short ? `${Math.round(ctx.minutes * 60)} segundos (YouTube Short vertical)` : `${ctx.minutes} minutos`;
 
   // Animação de palitinho = HISTÓRIA de ficção (sem web): enredo com começo, meio e fim
-  if (isStoryStyle(ctx.style)) {
+  if (isStoryStyle(ctx.style) && !isUniversalStory(ctx.style)) {
     const in3d = ctx.style === "mundo3d";
     const weird = isWeird(t);
     const prompt = [
       `Você vai criar uma HISTÓRIA ORIGINAL (ficção) para ${in3d ? "uma animação 3D de brinquedo" : "uma animação de boneco de palito"} no YouTube${short ? " (SHORT vertical: uma situação só, do primeiro ao último segundo)" : ""}.`,
       in3d
         ? "Os personagens têm corpo arredondado e cabeça de objeto (tv, lâmpada, peixe, nuvem, olho, vela, relógio, aquário…). Escolha UM protagonista marcante e no máximo 3 coadjuvantes, com nome, cabeça e cor fixos."
-        : "O protagonista é sempre o mesmo: um boneco de palito com uma bandana vermelha (sem nome, a não ser que o pedido ou o molde tragam um).",
+        : "Os personagens são bonecos de palito. Escolha o protagonista que ESTA história pede (idade, jeito e profissão; com nome se ajudar) e uma aparência fixa para ele: homem, mulher, jovem de boné, pessoa de chapéu de palha, menina ou idoso. Não existe herói fixo do canal: varie de um vídeo para outro, a não ser que o pedido ou o molde tragam personagens próprios.",
       "",
       "## Pedido",
       describeSource(ctx),
@@ -105,7 +105,7 @@ export async function research(ctx: StepContext) {
         ? `1. Uma situação contada em exatamente ${n} partes: a 1ª já começa com ela acontecendo e piora; a 2ª piora mais e vira na última frase.`
         : `1. Enredo com começo, meio e fim em exatamente ${n} partes (capítulos), com tensão crescente, viradas, humor leve e um final que fecha a história.`,
       `2. O mundo é desenhado em código com estes cenários: ${STICK_SETTINGS.join(", ")}.`,
-      "   Ameaças possíveis: zumbi, vulto, fantasma, lobo, corvo. Visual do protagonista: bandana, chapéu de fazendeiro, menina, idoso. Pode haver um NARRADOR (o Espantalho) se as regras do molde pedirem.",
+      "   Ameaças possíveis: zumbi, vulto, fantasma, lobo, corvo. Aparências das pessoas: homem, mulher, jovem de boné, chapéu de palha, menina, idoso. Pode haver um NARRADOR (o Espantalho) se as regras do molde pedirem.",
       `   E estas ações do boneco: ${STICK_ACTIONS.join(", ")}.`,
       "   Milhares de objetos, bichos e construções comuns também podem aparecer (na mão, no chão, ao fundo ou no céu).",
       weird ? `   Estranhezas que a imagem consegue mostrar: ${STICK_ODDS.join(", ")}.` : "",
@@ -145,6 +145,9 @@ export async function research(ctx: StepContext) {
     t.notes ? `Observações do dono: ${t.notes}` : "",
     "",
     "## O que fazer",
+    isUniversalStory(ctx.style)
+      ? "0. Este molde é de ANIMAÇÃO 2D para qualquer assunto (sem fotos). Se o pedido for sobre algo REAL, siga os passos abaixo com fatos verificados. Se for claramente uma história de FICÇÃO, crie um enredo original (começo, viradas e fim), dispense a busca, use os acontecimentos como points e, em keyFacts, as regras e momentos-chave com source \"roteiro original\". Nunca apresente invenção como fato. Nos points, prefira gente fazendo coisas: é o que se anima."
+      : "",
     "1. Use a busca na web para entender o tema: fatos verificáveis, números, histórias, curiosidades, contexto.",
     "2. Se houver vídeo de referência, entenda POR QUE ele fez sucesso (promessa do título, curiosidade), mas NÃO copie o roteiro nem a estrutura dele.",
     "3. Defina um ângulo original e interessante para o nosso vídeo (o que vamos prometer e entregar de diferente).",

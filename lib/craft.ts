@@ -4,7 +4,9 @@
 import type { VisualStyleId } from "./templateSchema";
 
 /** Estilos que contam uma HISTÓRIA animada em código (cenas "stick"), sem fotos. */
-export const isStoryStyle = (style: string): boolean => style === "palitinho" || style === "mundo3d";
+export const isStoryStyle = (style: string): boolean => style === "palitinho" || style === "mundo3d" || style === "noir";
+/** Estilo animado que serve para QUALQUER assunto: o tema real é pesquisado na web; só o pedido de ficção vira história inventada. */
+export const isUniversalStory = (style: string): boolean => style === "noir";
 
 /** Guia de cada estilo com fotos/textos: o que mostrar, em que ordem e o que evitar. */
 const STYLE_GUIDES: Partial<Record<VisualStyleId, string[]>> = {
@@ -92,6 +94,19 @@ export function documentaryCraftLines(): string[] {
     "- Alterne o grande e o pequeno: mapa ou número → uma pessoa ou objeto. Alterne também a tensão: depois de um trecho pesado, um respiro (pace menor).",
     "- Antes da revelação, uma frase curtíssima sozinha numa cena. O silêncio em volta dela faz o trabalho; não adjetive ('chocante', 'incrível', 'inacreditável').",
     "- Onde as versões divergem, diga. Sobriedade com mortes e violência: consequência, não detalhe gráfico.",
+  ];
+}
+
+/** Stickerman Noir: animação 2D para qualquer assunto, com pouca luz e uma cor só (referências em docs/PESQUISA-NOIR.md). */
+export function noirCraftLines(): string[] {
+  return [
+    "",
+    "## Direção noir (preto, branco e um vermelho só)",
+    "- O 1º item de cada cena (o que tem word) aparece em VERMELHO e é a única cor da tela: escolha o objeto que carrega a frase (a prova, o dinheiro, a chave, o remédio). Cena sem objeto importante fica sem items, toda em preto e branco: é isso que dá força ao vermelho.",
+    "- Pense em silhueta: a cena se entende só pela forma. Um personagem, uma ação, um objeto. O resto é escuro.",
+    "- Transforme o abstrato em algo que se vê: ansiedade = ele anda sozinho na rua à noite e um vulto o segue; dívida = empurra um peso; mentira = esconde algo; decisão = para na estrada com um mapa. Nunca um boneco parado explicando.",
+    "- Varie a luz e o lugar: noite na rua (chuva), casa ou quarto (persiana), telhado, estrada. Não passe de 3 cenas no mesmo cenário.",
+    "- Tom de quem investiga: sóbrio, frases curtas, um detalhe concreto por cena, ironia seca de vez em quando. O clima vem da imagem, não de adjetivos. Combina também com assunto leve: aí a graça é tratar o banal como um caso a resolver.",
   ];
 }
 

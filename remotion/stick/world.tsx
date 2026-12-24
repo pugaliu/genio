@@ -15,17 +15,18 @@ import { Backpack, Bat, Bush, Car, Crate, Flashlight, HandItem } from "./objects
 import { Backdrop, isIndoor } from "./settings";
 import { FallingThings, SecondMoon, SkyEyes } from "./odd";
 import { SKY } from "./sky";
-import { Scarecrow, ThreatFigure } from "./characters";
+import { HeadAccessory, Scarecrow, ThreatFigure, heroLook } from "./characters";
 import { Ambient, Bubble, Burst, Confetti, DustKick, FlashbackOverlay, Rain } from "./effects";
 import { ActionEffect, CustomCharacter, CustomObject, customPose, pieceOf } from "./custom";
 import type { ObjetoPiece } from "./pieces";
 import { solve } from "./core";
 import { cartoonAmount, squashAt, squashBody } from "./cartoon";
 import { EASE, spring } from "../ease";
+import { NoirDefs, noirDrawings, NoirLight, NoirRain, NoirVignette } from "./noir";
 
 export const DEFAULT_STICK: StickScene = { setting: "rua", action: "parado", time: "manha", zombies: 0, props: [], mood: "calmo" };
 
-export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: number }> = ({ scene, s: s0, dyn = 0 }) => {
+export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: number; noir?: boolean }> = ({ scene, s: s0, dyn = 0, noir = false }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const { vertical } = useLayout();
@@ -103,7 +104,7 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
   const floatY = odd.has("nas_alturas") && !isIndoor(s.setting, customSetting) ? -90 + sin(t * 1.3) * 22 : odd.has("flutuando") ? -(120 * Math.min(1, t / 1.6) + sin(t * 1.4) * 16) : 0;
   if (odd.has("cabeca_solta") && !rot) body = { ...body, head: [body.head[0] + sin(t * 1.3) * 10, body.head[1] - 78 * oddIn - sin(t * 2.1) * 10] };
   const flip = odd.has("cabeca_para_baixo") ? 180 * interpolate(t, [0.35, 1.25], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: EASE.travel }) : 0;
-  const hue = odd.has("cores_trocadas") ? interpolate(t, [0.2, 1.2], [0, 165], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) + sin(t) * 12 : 0;
+  const hue = odd.has("cores_trocadas") && !noir ? interpolate(t, [0.2, 1.2], [0, 165], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) + sin(t) * 12 : 0;
   // nas alturas: o cenário desce e ele paira
   const high = odd.has("nas_alturas") && outdoor ? interpolate(t, [0, 0.9], [330, 560], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: EASE.enter }) : 0;
   const inHero = (p: [number, number]): [number, number] => [placeX + (p[0] - placeX) * heroScale, GROUND + (p[1] - GROUND) * heroScale + floatY];
@@ -140,7 +141,9 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
 
   const cover = s.action === "esconder" || s.action === "espiar";
   const coverX = heroX + 150;
-  const drawings = s0.drawings ?? [];
+  const drawings = noir ? noirDrawings(s0.drawings ?? []) : (s0.drawings ?? []);
+  const back = noir ? "url(#noir-back)" : undefined; // visual noir: cenário em cinza chapado…
+  const cut = noir ? "url(#noir-cut)" : undefined; // …e personagens recortados com borda branca
   const busy = !customAction && HANDS_BUSY.includes(s.action);
   const handDrawing = !busy && !rot && drawings.some((d) => d.place === "mao");
   const lookBack = s.action === "fugir" && sin(t * 1.7) > 0.45;
@@ -166,12 +169,14 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
 
   return (
     <svg width="100%" height="100%" viewBox={viewBox} preserveAspectRatio="xMidYMid slice" style={{ position: "absolute", inset: 0, filter: [s.mood === "triste" ? "saturate(0.6)" : "", hue ? `hue-rotate(${hue.toFixed(1)}deg)` : ""].join(" ").trim() || undefined }}>
+      {noir && <NoirDefs time={s.time} />}
       {drawings.length > 0 && (
         <defs>
           <BoilFilter t={t} />
         </defs>
       )}
       <g transform={flip ? `rotate(${flip.toFixed(2)} ${vertical ? camX : W / 2} ${vertical ? H + 70 - VH / 2 : H / 2}) ${camera}` : camera}>
+        <g filter={back}>
         {high > 0 && <rect x={-W} y={-1400} width={W * 3} height={2400} fill={SKY[s.time][0]} />}
         <g transform={high ? `translate(${W / 2} ${GROUND + high * 0.35}) scale(0.62) translate(${-W / 2} ${-GROUND})` : undefined}>
           <Backdrop setting={s.setting} time={s.time} f={frame} scroll={scroll} custom={customSetting} />
@@ -181,12 +186,16 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
         {customProps
           .filter((p) => p.place === "fundo" || p.place === "ceu")
           .map((p, i) => (p.place === "ceu" ? <CustomObject key={p.id} piece={p} x={1400 - i * 420} y={300} t={t} night={night} /> : <CustomObject key={p.id} piece={p} x={1560 - i * 320} y={GROUND - 50} s={0.75} t={t} night={night} />))}
+        </g>
+        {noir && <NoirLight x={rot ? heroX : body.hip[0]} outdoor={outdoor} t={t} body={rot || driving || floatY ? null : body} dir={dir} />}
+        <g filter={drawings.some((d) => d.place === "ceu" || d.place === "fundo") ? cut : undefined}>
         <Drawings list={drawings} place="ceu" t={t} baseX={0} scroll={scroll} morning={s.time === "manha" || s.time === "amanhecer"} />
         <Drawings list={drawings} place="fundo" t={t} baseX={0} scroll={scroll} />
-        {k > 0 && <Ambient setting={s.setting} outdoor={outdoor} night={night} f={frame} amount={k} layer="back" />}
+        </g>
+        {k > 0 && !(noir && outdoor) && <Ambient setting={s.setting} outdoor={outdoor} night={night} f={frame} amount={k} layer="back" />}
         {/* zumbis lá fora, vistos pela janela */}
         {nzWindow > 0 && (
-          <g>
+          <g filter={back}>
             <defs>
               <clipPath id="winclip">
                 <rect x={1245} y={175} width={450} height={330} />
@@ -209,6 +218,7 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
             {s.action === "barricar" && <Burst x={1470} y={150} text="BAM!" k={interpolate((t % 1.1) / 1.1, [0.1, 0.2, 0.45], [0, 0.55, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })} color="#c8ffa8" />}
           </g>
         )}
+        <g filter={cut}>
         {/* carro (cenário ou dirigindo) */}
         {has("carro") && !driving && outdoor && <Car x={running ? 1500 - (scroll % 2600) : 1450} wreck={s.mood !== "triunfo"} color="#c0504d" />}
         {/* zumbis atrás */}
@@ -230,7 +240,7 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
             <CustomObject key={p.id} piece={p} x={heroX + (heroX > 1300 ? -260 - i * 170 : 260 + i * 170)} y={GROUND} t={t} night={night} />
           ))}
         <g transform={floatY ? `translate(0 ${(floatY * 0.7 + sin(t * 1.9) * 14).toFixed(1)})` : undefined}>
-        <Drawings list={drawings} place="chao" t={t} baseX={step ? 1330 : placeX + (busy ? 420 : 190)} scroll={running || (step && scroll) ? scroll : 0} />
+        <Drawings list={drawings} place="chao" t={t} baseX={vertical && !running && !scroll ? (busy ? body.hip[0] - 370 : step ? viewMax - 330 : placeX + 150) : step ? 1330 : placeX + (busy ? 420 : 190)} scroll={running || (step && scroll) ? scroll : 0} />
         </g>
         {odd.has("clones") && !driving && !rot &&
           [-330, 300, -190, 170, -480, 460].map((dx, i) => {
@@ -238,7 +248,7 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
             const cs = 0.9 - Math.floor(i / 2) * 0.06;
             return pop > 0 && (
               <g key={`cl${i}`} transform={`translate(${placeX + dx} ${GROUND - 26 - (i % 3) * 14}) scale(${cs * pop}) translate(${-placeX} ${-GROUND})`}>
-                <Figure b={body} dir={dir} face={faceFor(s.action, s.mood)} bandana look={s.look} t={t + i * 0.7} halo={night && outdoor} />
+                <Figure b={body} dir={dir} face={faceFor(s.action, s.mood)} look={heroLook(s.look)} t={t + i * 0.7} halo={night && outdoor && !noir} />
               </g>
             );
           })}
@@ -251,7 +261,7 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
           <g>
             <Car x={900} color="#3f7fd9" wheelSpin={frame * 25} />
             <circle cx={930} cy={GROUND - 245} r={HEAD_R} fill="#fff" stroke={INK} strokeWidth={7} />
-            <path d={`M${930 - HEAD_R + 2} ${GROUND - 255} Q ${930} ${GROUND - 271} ${930 + HEAD_R - 2} ${GROUND - 255} L ${930 + HEAD_R - 4} ${GROUND - 246} Q ${930} ${GROUND - 260} ${930 - HEAD_R + 4} ${GROUND - 246} Z`} fill="#e0352b" />
+            <HeadAccessory hx={930} hy={GROUND - 245} dir={1} look={heroLook(s.look)} r={HEAD_R} />
             <circle cx={942} cy={GROUND - 250} r={4.5} fill={INK} />
             <circle cx={962} cy={GROUND - 250} r={4.5} fill={INK} />
           </g>
@@ -262,7 +272,7 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
             }
           >
             {has("mochila") && <Backpack b={body} dir={dir} />}
-            <Figure b={body} dir={dir} look2={lookBack ? -1 : undefined} face={customAction ? customAction.face : faceFor(s.action, s.mood)} bandana look={s.look} t={t} halo={night && outdoor} />
+            <Figure b={body} dir={dir} look2={lookBack ? -1 : undefined} face={customAction ? customAction.face : faceFor(s.action, s.mood)} look={heroLook(s.look)} t={t} halo={night && outdoor && !noir} />
             {showBat && <Bat b={body} />}
             {showLight && <Flashlight b={body} dir={dir} night={night || s.setting === "abrigo"} />}
             {holding && <HandItem b={body} kind={holding} />}
@@ -296,7 +306,7 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
           ))}
         {/* efeitos */}
         {pow > 0 && <Burst x={heroX + 220} y={GROUND - (s.action === "chutar" ? 190 : 330)} text="POW!" k={pow} />}
-        {s.action === "assustado" && <Burst x={body.head[0] - 120} y={body.head[1] - 40} text="!" k={interpolate(frame, [4, 12], [0, 0.7], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })} color="#ff6b6b" />}
+        {s.action === "assustado" && <Burst x={body.head[0] - 120} y={body.head[1] - 40} text="!" k={interpolate(frame, [4, 12], [0, 0.7], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })} color={noir ? "#f1eee6" : "#ff6b6b"} />}
         {s.action === "barricar" && <Burst x={heroX + 120} y={GROUND - 420} text="TOC!" k={interpolate((t % 0.5) / 0.5, [0.55, 0.65, 0.95], [0, 0.6, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })} color="#fff3b0" />}
         {s.action === "pensar" && (
           <g>
@@ -325,18 +335,20 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
         )}
         {customAction && !rot && <ActionEffect kind={customAction.effect} x={body.head[0]} y={body.head[1]} t={t} />}
         {say && !rot && !driving && !flip && <Bubble x={inHero(body.head)[0]} y={inHero([body.head[0], body.head[1] - HEAD_R])[1]} text={say} appear={sayAppear} minX={viewMin} maxX={viewMax} />}
+        </g>
       </g>
-      {k > 0 && <Ambient setting={s.setting} outdoor={outdoor} night={night} f={frame} amount={k} layer="front" />}
-      {s.mood === "triste" && <Rain f={frame} />}
-      {(s.mood === "triunfo" || s.action === "comemorar") && <Confetti f={frame} />}
+      {k > 0 && !noir && <Ambient setting={s.setting} outdoor={outdoor} night={night} f={frame} amount={k} layer="front" />}
+      {noir ? outdoor && (s.time === "noite" || s.mood === "triste" || s.mood === "tenso") && <NoirRain f={frame} tall={vertical} /> : s.mood === "triste" && <Rain f={frame} />}
+      {!noir && (s.mood === "triunfo" || s.action === "comemorar") && <Confetti f={frame} />}
       {/* vinheta */}
       <defs>
         <radialGradient id="vig" cx="0.5" cy="0.5" r="0.75">
           <stop offset="0.6" stopColor="rgba(0,0,0,0)" />
-          <stop offset="1" stopColor={s.mood === "panico" ? `rgba(140,0,0,${0.45 + sin(frame / 4) * 0.12})` : s.mood === "tenso" ? "rgba(0,0,0,0.5)" : "rgba(0,0,0,0.28)"} />
+          <stop offset="1" stopColor={noir ? "rgba(0,0,0,0)" : s.mood === "panico" ? `rgba(140,0,0,${0.45 + sin(frame / 4) * 0.12})` : s.mood === "tenso" ? "rgba(0,0,0,0.5)" : "rgba(0,0,0,0.28)"} />
         </radialGradient>
       </defs>
       <rect x={-W} y={-1400} width={W * 3} height={H + 2000} fill="url(#vig)" />
+      {noir && <NoirVignette x={rot ? heroX : body.hip[0]} panic={s.mood === "panico" || s.mood === "tenso"} />}
     </svg>
   );
 };

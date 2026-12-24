@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { download, isGoodShape, normalizeImage, relevance, searchImages, type ImageCandidate } from "../../lib/images";
 import { ClaudeLimitError, getClaudePause } from "../../lib/claude";
+import { isStoryStyle } from "../../lib/craft";
 import { markReviewPending, reviewImages, reviewNeeded } from "../../lib/imageReview";
 import { resolveJobPieces } from "../../lib/stickLibrary";
 import { GAME_ICONS_CREDIT, resolveJobDrawings } from "../../lib/stickIcons";
@@ -61,7 +62,7 @@ export async function visuals(ctx: StepContext) {
   for (let i = 0; i < scenes.length; i++) {
     ctx.checkCancelled();
     const s = scenes[i];
-    if (s.visual.type === "stick") {
+    if (s.visual.type === "stick" || isStoryStyle(ctx.style)) {
       result[s.id] = null; // animação desenhada em código: sem foto
       continue;
     }
