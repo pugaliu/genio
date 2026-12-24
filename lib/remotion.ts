@@ -56,9 +56,12 @@ function remotionStamp(): number {
       else max = Math.max(max, fs.statSync(p).mtimeMs);
     }
   };
-  try {
-    walk(path.join(ROOT_DIR, "remotion"));
-  } catch {}
+  // public/scenery entra na cópia do bundle (peças dos cenários)
+  for (const dir of [path.join(ROOT_DIR, "remotion"), path.join(ROOT_DIR, "public", "scenery")]) {
+    try {
+      walk(dir);
+    } catch {}
+  }
   return Math.round(max);
 }
 

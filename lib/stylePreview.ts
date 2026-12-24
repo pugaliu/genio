@@ -1,6 +1,7 @@
 // Cenas de demonstração dos estilos (só Node): usadas pelas prévias da aba Moldes (scripts/make-style-previews.ts)
 // e pela prévia de 20 s de um estilo aprendido (lib/learnedStyles.ts). Duas imagens livres (Wikimedia/Openverse,
 // pelo buscador do próprio Gênio) ficam em cache em data/cache/style-preview-src/.
+import { planBackdrops } from "./backdrops";
 import fs from "node:fs";
 import { drawingsFor, findDrawing } from "./stickIcons";
 import { isStoryStyle } from "./craft";
@@ -128,7 +129,13 @@ export function demoProps(name: string, base: string, frames = 66): VideoProps {
       const map = Object.fromEntries((stick.items ?? []).map((it) => [it.name, findDrawing(it.name)]));
       return [{ ...stick, drawings: drawingsFor(stick.items, map) }, n];
     });
-    return finish(style, full.map(([stick, n], i) => scene(i, frames, { type: "stick", searchTerms: [], stick }, n, null, base)), frames, { edit: { transition: "fade", zoom: "suave", dynamics: 2 } });
+    // nos estilos 2D a prévia mostra os cenários variados, como nos vídeos (semente fixa: a prévia não muda sozinha)
+    const scenes = full.map(([stick, n], i) => scene(i, frames, { type: "stick", searchTerms: [], stick }, n, null, base));
+    if (style !== "mundo3d") {
+      const plan = planBackdrops(scenes, `previa-${name}`, []).scenes;
+      for (const s of scenes) if (s.visual.stick && plan[s.id]) s.visual.stick.backdrop = plan[s.id].backdrop;
+    }
+    return finish(style, scenes, frames, { edit: { transition: "fade", zoom: "suave", dynamics: 2 } });
   }
   if (name === "documentario-dark") {
     const F = 78;

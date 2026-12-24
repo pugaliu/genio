@@ -8,6 +8,7 @@ import {
   deleteScene,
   editNarration,
   editStick,
+  rerollScene,
   getSceneEditor,
   requestRerender,
   SceneEditError,
@@ -47,6 +48,7 @@ const SceneId = z.string().regex(/^s\d{3,4}$/);
 const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("narration"), scene: SceneId, text: z.string().max(5000) }),
   z.object({ action: z.literal("delete"), scene: SceneId }),
+  z.object({ action: z.literal("backdrop"), scene: SceneId }),
   z.object({
     action: z.literal("stick"),
     scene: SceneId,
@@ -88,12 +90,15 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/videos/[id]
       case "stick":
         // valores conferidos contra as listas do palitinho dentro de editStick
         editStick(jobId, a.scene, {
-          setting: a.setting as StickPatch["setting"],
+          setting: a.setting,
           action: a.stickAction as StickPatch["action"],
           mood: a.mood as StickPatch["mood"],
           odd: a.odd as StickPatch["odd"],
           shot: a.shot as StickPatch["shot"],
         });
+        break;
+      case "backdrop":
+        rerollScene(jobId, a.scene);
         break;
       case "image":
         await setSceneImageFromSearch(jobId, a.scene, a.query, a.provider, a.imageId);

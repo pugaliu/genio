@@ -24,6 +24,8 @@ import {
   type Scene,
   type ScenesFile,
 } from "../../remotion/types";
+import { PLACE_IDS, WEATHERS } from "../../remotion/stick/places/catalog";
+import { placeLines, placePatch } from "../../lib/backdrops";
 import type { EditStyle } from "../../lib/templateSchema";
 import { applyRate, clampPace, paceProfile } from "../../remotion/pace";
 import { animationCraftLines, documentaryCraftLines, isStoryStyle, isUniversalStory, longCraftLines, noirCraftLines, revealLines, shortCraftLines, styleGuide, voiceCraftLines, weirdWorldLines } from "../../lib/craft";
@@ -69,7 +71,9 @@ const SceneOutSchema = z.object({
     stamp: opt(60),
     stick: z
       .object({
-        setting: z.enum(STICK_SETTINGS),
+        setting: z.enum(PLACE_IDS), // lugar do catálogo (vira place + cenário simples na montagem)
+        spot: opt(40),
+        weather: z.enum(WEATHERS).optional().catch(undefined),
         action: z.enum(STICK_ACTIONS),
         time: z.enum(STICK_TIMES),
         zombies: z.number().int().min(0).max(6),
@@ -246,7 +250,14 @@ export function styleGuidance(style: string, ctx?: StepContext): string {
           ]
         : []),
       `- odd: OPCIONAL, 1 estranheza visual (${STICK_ODDS.join(", ")}). Só em mundos absurdos ou sonhos, quando a narração pedir: gigante/minusculo = tamanho do protagonista; clones = cópias dele; flutuando; cabeca_para_baixo = o mundo vira; chuva_de_coisas = o 1º desenho de items chove do céu; olhos_no_ceu; duas_luas; cabeca_solta; cores_trocadas; nas_alturas = ele paira no céu com o chão lá embaixo (use em TODA cena ao ar livre em que a voz diz que ele está no alto, voando ou subindo; nunca pés no chão).`,
-      `- setting (cenário): ${STICK_SETTINGS.join(", ")}.`,
+      ...(in3d
+        ? [`- setting (cenário): ${STICK_SETTINGS.join(", ")}.`]
+        : [
+            "- setting (o lugar que aparece atrás): escolha pelo que a FRASE diz, o mais exato possível (cozinha em vez de casa, laboratorio em vez de hospital). Se a frase é uma ideia sem lugar, use um lugar ligado ao assunto, não 'rua' nem 'casa' por hábito.",
+            ...placeLines(),
+            "- spot: nome curto e fixo de um lugar que VOLTA na história (ex.: 'casa da Marta', 'escritório do chefe'). Mesmo spot = mesmo lugar desenhado; casas de pessoas diferentes = spots diferentes. O Gênio já varia a decoração de um vídeo para o outro.",
+            `- weather: OPCIONAL (${WEATHERS.join(", ")}), só quando o tempo importa na história.`,
+          ]),
       `- action (o que o boneco faz NESSA cena): ${STICK_ACTIONS.join(", ")}.`,
       `- time (luz do dia): ${STICK_TIMES.join(", ")} — avance conforme a história; clock "HH:MM" coerente (ex.: 07:30) para o relógio na tela.`,
       universal ? "- zombies: quase sempre 0. Quando a frase fala de ameaça, medo ou perseguição, 1 ou 2 com threat vulto (uma sombra); zumbi só se o assunto for esse. A regra:" : "",
@@ -275,6 +286,13 @@ export function styleGuidance(style: string, ctx?: StepContext): string {
     ].filter(Boolean).join("\n");
   }
   return styleGuide(style);
+}
+
+type RawVisual = z.infer<ReturnType<typeof blockSchema>>["chapters"][number]["scenes"][number]["visual"];
+/** O roteiro escolhe o lugar no catálogo; a cena guarda o lugar exato e o cenário simples equivalente (3D, vídeos antigos). */
+function withPlace({ stick, ...visual }: RawVisual, story: boolean): Scene["visual"] {
+  if (!stick) return visual;
+  return { ...visual, ...(story ? { type: "stick" as const } : {}), stick: { ...stick, ...placePatch(stick.setting)! } };
 }
 
 export async function script(ctx: StepContext) {
@@ -451,7 +469,7 @@ export async function script(ctx: StepContext) {
           ...(s.productCta && product ? { productCta: true } : {}),
           ...(t.editStyle.soundEffects && s.sfx?.length ? { sfx: cleanSfx(s.sfx) } : {}),
           // história animada: a cena com "stick" é sempre do tipo stick
-          visual: story && s.visual.stick ? { ...s.visual, type: "stick" } : s.visual,
+          visual: withPlace(s.visual, story),
         });
       }
     }

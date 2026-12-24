@@ -18,6 +18,7 @@ import { applyStick, isStickValue, RENDER_DERIVED, replaceImage, setNarrationInD
 import { readThumbs, thumbsFile } from "./thumbnailStore";
 import { makeContactSheet, SHEET_SIZE } from "./vision";
 import { QUALITY_CRITERIA, type QualityCriterion, type QualityGate, type Template } from "./templateSchema";
+import { PLACE_IDS } from "../remotion/stick/places/catalog";
 import { STICK_ACTIONS, STICK_MOODS, STICK_SETTINGS, type ScenesFile, type VideoFormat } from "../remotion/types";
 
 export { QUALITY_CRITERIA, type QualityCriterion };
@@ -182,6 +183,7 @@ export type EvalMaterial = {
   titles: string[];
   thumbTexts: string[];
   isStick: boolean;
+  hasPlaces: boolean; // os cenários vêm do catálogo de lugares
   sceneIds: Set<string>;
 };
 
@@ -274,7 +276,7 @@ export async function buildMaterial(dir: string, t: Template, format: VideoForma
     const tm = timing.get(s.id);
     const start = tm?.start ?? 0;
     const vis = s.visual.stick
-      ? `palitinho: ${s.visual.stick.setting}/${s.visual.stick.action}/${s.visual.stick.mood}`
+      ? `palitinho: ${s.visual.stick.place ?? s.visual.stick.setting}/${s.visual.stick.action}/${s.visual.stick.mood}`
       : visuals[s.id]
         ? `foto: ${clip(creditTitle.get(s.id) ?? s.visual.searchTerms.join(", "), 50)}`
         : s.visual.type;
@@ -293,6 +295,7 @@ export async function buildMaterial(dir: string, t: Template, format: VideoForma
     titles: meta?.titles ?? [],
     thumbTexts: thumbs?.options.map((o) => o.text) ?? [],
     isStick,
+    hasPlaces: scenes.some((s) => s.visual.stick?.place),
     sceneIds: new Set(picked.map((i) => scenes[i].id)),
   };
 }
@@ -358,7 +361,7 @@ export function buildPrompt(opts: {
           "  ritmo fraco → encurte/aperte as cenas que enrolam (pace 4–5 nos trechos que devem acelerar, 2 nos de respiro; null = mantém);",
           "  voz fraca → reescreva frases longas/difíceis de falar (frases curtas, naturais, sem siglas confusas). Máximo 14 cenas.",
           m.isStick
-            ? `- stickChanges (imagem × narração ou dinamismo fracos): cenas de palitinho com outro cenário/ação/humor que combine mais e dê movimento. Valores válidos — setting: ${STICK_SETTINGS.join(", ")}; action: ${STICK_ACTIONS.join(", ")}; mood: ${STICK_MOODS.join(", ")} ("" = mantém). imageSwaps = [].`
+            ? `- stickChanges (imagem × narração ou dinamismo fracos): cenas de palitinho com outro cenário/ação/humor que combine mais e dê movimento. Valores válidos — setting: ${(m.hasPlaces ? PLACE_IDS : STICK_SETTINGS).join(", ")}; action: ${STICK_ACTIONS.join(", ")}; mood: ${STICK_MOODS.join(", ")} ("" = mantém). imageSwaps = [].`
             : "- imageSwaps (imagem × narração ou dinamismo fracos): cenas cuja foto não combina ou que repetem a mesma foto tempo demais, com uma busca NOVA e concreta em inglês para bancos de imagem (ex.: 'medieval castle siege painting'). Máximo 10. stickChanges = [].",
           hasThumb ? "- thumbnailAdvice: se a thumbnail estiver abaixo do corte, o que a próxima deve fazer diferente (texto, imagem, contraste); senão \"\"." : "- thumbnailAdvice: \"\".",
           "- titleAdvice: se o título estiver abaixo do corte, o que os próximos títulos devem fazer diferente; senão \"\".",
@@ -497,7 +500,7 @@ export async function applyFixes(dir: string, plan: FixPlan, deps: FixDeps = {})
       const i = file ? file.scenes.findIndex((s) => s.id === k.scene) : -1;
       if (!file || i < 0) continue;
       const patch: StickPatch = {};
-      if (k.setting && isStickValue.setting(k.setting)) patch.setting = k.setting as StickPatch["setting"];
+      if (k.setting && isStickValue.setting(k.setting)) patch.setting = k.setting;
       if (k.action && isStickValue.action(k.action)) patch.action = k.action as StickPatch["action"];
       if (k.mood && isStickValue.mood(k.mood)) patch.mood = k.mood as StickPatch["mood"];
       const what = applyStick(dir, file, i, patch);

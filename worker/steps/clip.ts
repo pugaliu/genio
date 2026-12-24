@@ -1,6 +1,7 @@
 // Short a partir de um vídeo longo: o Claude escolhe um trecho CONTÍNUO de cenas (20–58 s) que funcione sozinho
 // (começa com gancho, tem começo/meio/fim) e o Gênio copia o roteiro, o áudio e as imagens dessas cenas.
 // As etapas seguintes reaproveitam tudo: o roteiro já existe, a voz já existe (só refaz os tempos), as imagens também.
+import { copyBackdrops } from "../../lib/backdrops";
 import fs from "node:fs";
 import { readReview, reviewFile, type ImageReviewFile } from "../../lib/imageReview";
 import path from "node:path";
@@ -107,6 +108,7 @@ export async function prepareClip(ctx: StepContext) {
   writeJson(path.join(ctx.dir, "scenes.json"), out);
   // efeitos sonoros (Fase 25): os sons criados para o vídeo de origem vêm junto (sem nova chamada ao Claude)
   if (exists(path.join(srcDir, "sounds.json"))) fs.copyFileSync(path.join(srcDir, "sounds.json"), path.join(ctx.dir, "sounds.json"));
+  copyBackdrops(srcDir, ctx.dir, new Map(picked.map((s, i) => [s.id, scenes[i].id])));
   writeJson(path.join(ctx.dir, "visuals.json"), visuals);
   writeJson(path.join(ctx.dir, "credits.json"), credits);
   // as imagens já foram revisadas pelo Claude no vídeo de origem: não gasta o limite de novo

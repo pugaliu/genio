@@ -134,7 +134,7 @@ export function candidates(ctx: StepContext): Candidate[] {
   for (const c of credits) for (const s of c.scenes) titleOf.set(s, c.title);
   for (const s of scenes)
     if (!titleOf.has(s.id) && s.visual.stick)
-      titleOf.set(s.id, `quadro da animação: ${s.visual.stick.action} em ${s.visual.stick.setting}${s.visual.stick.zombies ? `, ${s.visual.stick.zombies} zumbi(s)` : ""}`);
+      titleOf.set(s.id, `quadro da animação: ${s.visual.stick.action} em ${s.visual.stick.place ?? s.visual.stick.setting}${s.visual.stick.zombies ? `, ${s.visual.stick.zombies} zumbi(s)` : ""}`);
   const withImg = scenes.filter((s) => visuals[s.id] || exists(path.join(ctx.dir, "images", `${s.id}.jpg`)));
   const step = Math.max(1, withImg.length / 40);
   const out: Candidate[] = [];

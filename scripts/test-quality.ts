@@ -363,7 +363,7 @@ async function main() {
     ...base({ dynamism: 5 }),
     stickChanges: [
       { scene: "s002", setting: "praia", action: "correr", mood: "tenso", why: "mais movimento" },
-      { scene: "s003", setting: "lua", action: "voar", mood: "", why: "valores inválidos" },
+      { scene: "s003", setting: "xyz", action: "voar", mood: "", why: "valores inválidos" },
     ],
     imageSwaps: [{ scene: "s004", query: "x", why: "palitinho não usa fotos" }],
   };

@@ -218,7 +218,7 @@ function SceneThumb({ videoId, s, className }: { videoId: number; s: SceneView; 
         <img src={src} alt={`cena ${s.index + 1}`} loading="lazy" className="h-full w-full object-cover" onError={() => setFailed(true)} />
       ) : (
         <div className="flex h-full items-center justify-center p-1 text-center text-[10px] text-muted">
-          {s.stick ? `${s.stick.setting} · ${s.stick.action}` : TYPE_LABEL[s.visualType]}
+          {s.stick ? `${(s.stick.place ?? s.stick.setting).replaceAll("_", " ")} · ${s.stick.action}` : TYPE_LABEL[s.visualType]}
         </div>
       )}
     </div>
@@ -372,12 +372,33 @@ function StickControls({ scene, data, busy, act }: { scene: SceneView; data: Dat
   return (
     <div className="space-y-1">
       <div className="grid gap-2 sm:grid-cols-3">
-        {sel("Cenário", "setting", st.setting, data.stickOptions.settings)}
+        <label className="space-y-1 text-sm">
+          <span className="block font-medium">Cenário</span>
+          <select className={input} value={data.stickOptions.varied ? (st.place ?? st.setting) : st.setting} disabled={!data.editable || busy} onChange={(e) => change("setting", e.target.value)}>
+            {[...new Set(data.stickOptions.settings.map((o) => o.group))].map((g) => (
+              <optgroup key={g} label={g}>
+                {data.stickOptions.settings.filter((o) => o.group === g).map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.label}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </label>
         {sel("Ação", "stickAction", st.action, data.stickOptions.actions)}
         {sel("Humor", "mood", st.mood, data.stickOptions.moods)}
         {sel("Estranheza", "odd", st.odd?.[0] ?? "", data.stickOptions.odds, "nenhuma")}
         {data.stickOptions.shots && sel("Câmera", "shot", st.shot ?? "", data.stickOptions.shots, "automática")}
       </div>
+      {scene.backdrop && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-muted">Variação: {scene.backdrop}</span>
+          <button type="button" className="underline disabled:opacity-50" disabled={!data.editable || busy} onClick={() => act({ action: "backdrop", scene: scene.id }, `✔ Cena ${scene.index + 1}: outro cenário sorteado.`)}>
+            🎲 Outro cenário
+          </button>
+        </div>
+      )}
       <p className="text-xs text-muted">A animação é desenhada em código: a mudança aparece quando renderizar de novo.</p>
     </div>
   );

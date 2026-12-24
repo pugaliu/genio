@@ -5,6 +5,7 @@ import { runClaude } from "../../lib/claude";
 import { getDb } from "../../lib/db";
 import { LANGUAGES } from "../../lib/templates";
 import { animationCraftLines, isStoryStyle, isUniversalStory, shortCraftLines, weirdWorldLines } from "../../lib/craft";
+import { PLACE_IDS } from "../../remotion/stick/places/catalog";
 import { STICK_ACTIONS, STICK_ODDS, STICK_SETTINGS } from "../../remotion/types";
 import { isWeird } from "./script";
 import { exists, writeJson, type StepContext } from "../context";
@@ -104,7 +105,7 @@ export async function research(ctx: StepContext) {
       short
         ? `1. Uma situação contada em exatamente ${n} partes: a 1ª já começa com ela acontecendo e piora; a 2ª piora mais e vira na última frase.`
         : `1. Enredo com começo, meio e fim em exatamente ${n} partes (capítulos), com tensão crescente, viradas, humor leve e um final que fecha a história.`,
-      `2. O mundo é desenhado em código com estes cenários: ${STICK_SETTINGS.join(", ")}.`,
+      `2. O mundo é desenhado em código com estes lugares: ${(ctx.style === "mundo3d" ? STICK_SETTINGS : PLACE_IDS).join(", ")}.`,
       "   Ameaças possíveis: zumbi, vulto, fantasma, lobo, corvo. Aparências das pessoas: homem, mulher, jovem de boné, chapéu de palha, menina, idoso. Pode haver um NARRADOR (o Espantalho) se as regras do molde pedirem.",
       `   E estas ações do boneco: ${STICK_ACTIONS.join(", ")}.`,
       "   Milhares de objetos, bichos e construções comuns também podem aparecer (na mão, no chão, ao fundo ou no céu).",

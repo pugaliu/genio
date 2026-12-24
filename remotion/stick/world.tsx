@@ -13,6 +13,7 @@ import { HANDS_BUSY, ToolBack, ToolFront } from "./tools";
 import { Figure, faceFor } from "./figure";
 import { Backpack, Bat, Bush, Car, Crate, Flashlight, HandItem } from "./objects";
 import { Backdrop, isIndoor } from "./settings";
+import { PlaceBackdrop, placeDark, PlaceFront, placeAir, placeHasCars, placeIndoor } from "./places";
 import { FallingThings, SecondMoon, SkyEyes } from "./odd";
 import { SKY } from "./sky";
 import { HeadAccessory, Scarecrow, ThreatFigure, heroLook } from "./characters";
@@ -40,7 +41,11 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
   const customProps = (s0.extra?.props ?? []).map((id) => pieceOf(s0.pieces, id, "objeto")).filter((p): p is ObjetoPiece => !!p);
   // a ação nova usa o deslocamento de uma ação pronta (parado/andar/correr) e as próprias poses
   const s: StickScene = customAction ? { ...s0, action: customAction.move === "correr" ? "correr" : customAction.move === "andar" ? "andar" : "parado" } : s0;
-  const outdoor = !isIndoor(s.setting, customSetting);
+  // lugar com variação (remotion/stick/places); a peça de cenário criada pelo Claude tem preferência
+  const place = customSetting ? null : (s.backdrop ?? null);
+  const air = place ? placeAir(place, s.setting) : s.setting;
+  const outdoor = place ? !placeIndoor(place) : !isIndoor(s.setting, customSetting);
+  const darkPlace = !!place && placeDark(place);
   const threat = s.threat ?? "zumbi";
   const running = s.action === "correr" || s.action === "fugir";
   const driving = s.action === "dirigir";
@@ -83,7 +88,7 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
   // preparação e impacto de desenho animado (agacha antes de pular, estica no ar, amassa ao pousar)
   if (dyn > 0 && !step && !driving) body = squashBody(body, squashAt(s.action, t, (q) => (customAction ? solve(customPose(customAction, Math.max(0, q)), heroX, dir) : heroBody(s.action, Math.max(0, q), heroX, dir)), cartoonAmount(dyn, s.mood)), heroX);
   // deitado: na cama (quarto/hospital) ou no chão; "acordar" levanta da cama até ficar em pé ao lado
-  const bed = s.setting === "quarto" ? { x: 450, y: GROUND - 170 } : s.setting === "hospital" ? { x: 470, y: GROUND - 150 } : null;
+  const bed = place && !["quarto", "hospital"].includes(place.place) ? null : s.setting === "quarto" ? { x: 450, y: GROUND - 170 } : s.setting === "hospital" ? { x: 470, y: GROUND - 150 } : null;
   let rot = 0;
   let lieDx = 0;
   let lieDy = 0;
@@ -101,7 +106,7 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
   const odd = new Set((s.odd ?? []).slice(0, 2));
   const oddIn = spring(t - 0.35);
   const heroScale = odd.has("gigante") ? 1 + 0.95 * oddIn : odd.has("minusculo") ? 1 - 0.62 * Math.min(1, oddIn) : 1;
-  const floatY = odd.has("nas_alturas") && !isIndoor(s.setting, customSetting) ? -90 + sin(t * 1.3) * 22 : odd.has("flutuando") ? -(120 * Math.min(1, t / 1.6) + sin(t * 1.4) * 16) : 0;
+  const floatY = odd.has("nas_alturas") && outdoor ? -90 + sin(t * 1.3) * 22 : odd.has("flutuando") ? -(120 * Math.min(1, t / 1.6) + sin(t * 1.4) * 16) : 0;
   if (odd.has("cabeca_solta") && !rot) body = { ...body, head: [body.head[0] + sin(t * 1.3) * 10, body.head[1] - 78 * oddIn - sin(t * 2.1) * 10] };
   const flip = odd.has("cabeca_para_baixo") ? 180 * interpolate(t, [0.35, 1.25], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: EASE.travel }) : 0;
   const hue = odd.has("cores_trocadas") && !noir ? interpolate(t, [0.2, 1.2], [0, 165], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) + sin(t) * 12 : 0;
@@ -179,7 +184,7 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
         <g filter={back}>
         {high > 0 && <rect x={-W} y={-1400} width={W * 3} height={2400} fill={SKY[s.time][0]} />}
         <g transform={high ? `translate(${W / 2} ${GROUND + high * 0.35}) scale(0.62) translate(${-W / 2} ${-GROUND})` : undefined}>
-          <Backdrop setting={s.setting} time={s.time} f={frame} scroll={scroll} custom={customSetting} />
+          {place ? <PlaceBackdrop b={place} time={s.time} f={frame} scroll={scroll} needWindow={!outdoor && (nzWindow > 0 || s.action === "barricar")} bed={!!bed} /> : <Backdrop setting={s.setting} time={s.time} f={frame} scroll={scroll} custom={customSetting} />}
         </g>
         {odd.has("duas_luas") && outdoor && <SecondMoon x={(viewMin + viewMax) / 2 - (viewMax - viewMin) * 0.22} y={vertical ? 40 : 230} t={t} />}
         {odd.has("olhos_no_ceu") && <SkyEyes min={viewMin} max={viewMax} top={vertical ? -330 : 60} vertical={vertical} t={t} hx={inHero(body.head)[0]} />}
@@ -192,7 +197,7 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
         <Drawings list={drawings} place="ceu" t={t} baseX={0} scroll={scroll} morning={s.time === "manha" || s.time === "amanhecer"} />
         <Drawings list={drawings} place="fundo" t={t} baseX={0} scroll={scroll} />
         </g>
-        {k > 0 && !(noir && outdoor) && <Ambient setting={s.setting} outdoor={outdoor} night={night} f={frame} amount={k} layer="back" />}
+        {k > 0 && air && !(noir && outdoor) && <Ambient setting={air} outdoor={outdoor} night={night} f={frame} amount={k} layer="back" />}
         {/* zumbis lá fora, vistos pela janela */}
         {nzWindow > 0 && (
           <g filter={back}>
@@ -248,7 +253,7 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
             const cs = 0.9 - Math.floor(i / 2) * 0.06;
             return pop > 0 && (
               <g key={`cl${i}`} transform={`translate(${placeX + dx} ${GROUND - 26 - (i % 3) * 14}) scale(${cs * pop}) translate(${-placeX} ${-GROUND})`}>
-                <Figure b={body} dir={dir} face={faceFor(s.action, s.mood)} look={heroLook(s.look)} t={t + i * 0.7} halo={night && outdoor && !noir} />
+                <Figure b={body} dir={dir} face={faceFor(s.action, s.mood)} look={heroLook(s.look)} t={t + i * 0.7} halo={((night && outdoor) || darkPlace) && !noir} />
               </g>
             );
           })}
@@ -272,7 +277,7 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
             }
           >
             {has("mochila") && <Backpack b={body} dir={dir} />}
-            <Figure b={body} dir={dir} look2={lookBack ? -1 : undefined} face={customAction ? customAction.face : faceFor(s.action, s.mood)} look={heroLook(s.look)} t={t} halo={night && outdoor && !noir} />
+            <Figure b={body} dir={dir} look2={lookBack ? -1 : undefined} face={customAction ? customAction.face : faceFor(s.action, s.mood)} look={heroLook(s.look)} t={t} halo={((night && outdoor) || darkPlace) && !noir} />
             {showBat && <Bat b={body} />}
             {showLight && <Flashlight b={body} dir={dir} night={night || s.setting === "abrigo"} />}
             {holding && <HandItem b={body} kind={holding} />}
@@ -293,7 +298,7 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
             })}
           </g>
         )}
-        {cover && (["floresta", "praia", "milharal", "fazenda"].includes(s.setting) ? <Bush x={coverX} /> : outdoor ? <Car x={coverX + 60} wreck color="#8a8f99" /> : <Crate x={coverX} />)}
+        {cover && (["floresta", "praia", "milharal", "fazenda"].includes(s.setting) ? <Bush x={coverX} /> : outdoor && (!place || placeHasCars(place)) ? <Car x={coverX + 60} wreck color="#8a8f99" /> : <Crate x={coverX} />)}
         {/* zumbis na frente */}
         {zombies
           .filter((z) => z.depth === 1)
@@ -337,8 +342,13 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
         {say && !rot && !driving && !flip && <Bubble x={inHero(body.head)[0]} y={inHero([body.head[0], body.head[1] - HEAD_R])[1]} text={say} appear={sayAppear} minX={viewMin} maxX={viewMax} />}
         </g>
       </g>
-      {k > 0 && !noir && <Ambient setting={s.setting} outdoor={outdoor} night={night} f={frame} amount={k} layer="front" />}
-      {noir ? outdoor && (s.time === "noite" || s.mood === "triste" || s.mood === "tenso") && <NoirRain f={frame} tall={vertical} /> : s.mood === "triste" && <Rain f={frame} />}
+      {place && (
+        <g filter={back}>
+          <PlaceFront b={place} f={frame} scroll={scroll} weather={!(noir && (place.weather === "chuva" || place.weather === "tempestade"))} />
+        </g>
+      )}
+      {k > 0 && air && !noir && <Ambient setting={air} outdoor={outdoor} night={night} f={frame} amount={k} layer="front" />}
+      {noir ? outdoor && (place?.weather === "chuva" || place?.weather === "tempestade" || s.time === "noite" || s.mood === "triste" || s.mood === "tenso") && <NoirRain f={frame} tall={vertical} /> : s.mood === "triste" && (!place || (outdoor && !place.weather)) && <Rain f={frame} />}
       {!noir && (s.mood === "triunfo" || s.action === "comemorar") && <Confetti f={frame} />}
       {/* vinheta */}
       <defs>
@@ -419,7 +429,7 @@ const NarratorScene: React.FC<{ scene: RenderScene; s: StickScene; dyn?: number 
   return (
     <svg width="100%" height="100%" viewBox={vertical ? `520 ${H + 70 - 1564} 880 1564` : `0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice" style={{ position: "absolute", inset: 0 }}>
       <g transform={`translate(960 ${GROUND - 300}) scale(${zoom}) translate(-960 ${-(GROUND - 300)})`}>
-        <Backdrop setting="milharal" time={time} f={frame} scroll={0} />
+        {s.backdrop ? <PlaceBackdrop b={s.backdrop} time={time} f={frame} scroll={0} /> : <Backdrop setting="milharal" time={time} f={frame} scroll={0} />}
         <Scarecrow x={960} ground={GROUND - 20} scale={1.05} t={t} talking={talking} crows={2} />
         {Array.from({ length: 3 }, (_, i) => (
           <g key={i} transform={`translate(${((frame * (2 + i) + i * 600) % 2400) - 200} ${160 + i * 70})`}>
@@ -453,7 +463,7 @@ export const Scene: React.FC<{ scene: RenderScene; video: VideoProps }> = ({ sce
   return (
     <AbsoluteFill style={{ background: "#9fd3ff" }}>
       <AbsoluteFill style={s?.flashback ? { filter: "sepia(0.8) contrast(1.08) brightness(0.92) saturate(0.8)" } : undefined}>
-        <StickWorld scene={scene} s={s ?? DEFAULT_STICK} dyn={dyn} />
+        <StickWorld scene={scene} s={s ?? { ...DEFAULT_STICK, ...scene.visual.behind }} dyn={dyn} />
       </AbsoluteFill>
       {s?.flashback && <FlashbackOverlay narratorTalking={frame < scene.speechFrames} vertical={vertical} />}
       {s ? !(s.odd?.length && !s.clock && !s.label) && <Hud s={s} dyn={dyn} /> : <Sign scene={scene} dyn={dyn} />}

@@ -9,6 +9,8 @@ import { getDb } from "../../lib/db";
 import { getBundle, serveDir } from "../../lib/remotion";
 import { listMusic, moodFolderTracks } from "../../lib/music";
 import { ffmpeg, mediaDuration } from "../../lib/proc";
+import { backdropsForRender } from "../../lib/backdrops";
+import type { Backdrop } from "../../remotion/stick/places/catalog";
 import { getSetting, SETTING_KEYS } from "../../lib/settings";
 import { updateJob } from "../../lib/jobs";
 import { composeDescription } from "../../lib/metadataCompose";
@@ -42,6 +44,8 @@ const cutsOf = (dir: string): Record<string, number> => {
   return exists(f) ? readJson<CutsFile>(f).shifts : {};
 };
 
+const samePlace = (a: Backdrop | undefined, b: Backdrop | undefined) => a?.place === b?.place && a?.seed === b?.seed;
+
 export function buildProps(ctx: StepContext, baseUrl: string): VideoProps {
   const scenesFile = readJson<ScenesFile>(path.join(ctx.dir, "scenes.json"));
   const timeline = readJson<Timeline>(path.join(ctx.dir, "timeline.json"));
@@ -60,9 +64,17 @@ export function buildProps(ctx: StepContext, baseUrl: string): VideoProps {
   const jobPieces = readJobPieces(ctx.dir);
   const jobDrawings = readJobDrawings(ctx.dir);
   // palitinho: receitas das peças, desenhos prontos e a ação da cena anterior (mesmo cenário) para emendar o movimento
+  // cenários variados (lib/backdrops.ts); vídeo antigo não tem o arquivo e continua com os cenários simples
+  const backdrops = isStoryStyle(ctx.style) && ctx.style !== "mundo3d" ? backdropsForRender(ctx.dir, scenesFile.scenes, `job${ctx.job.id}`) : null;
   const stickVisual = (i: number) => {
     const visual = scenesFile.scenes[i].visual;
-    if (!visual.stick) return visual;
+    if (!visual.stick) {
+      // cartela no meio da história: o lugar da cena anterior (ou da próxima) continua atrás
+      const near = backdrops && (scenesFile.scenes.slice(0, i).reverse().find((s) => backdrops[s.id]) ?? scenesFile.scenes.slice(i).find((s) => backdrops[s.id]));
+      const st = near ? near.visual.stick : undefined;
+      return near && st ? { ...visual, behind: { setting: st.setting, time: st.time, backdrop: backdrops![near.id] } } : visual;
+    }
+    const backdrop = backdrops?.[scenesFile.scenes[i].id];
     const pieces = stickPiecesFor(visual.stick, jobPieces);
     // cada desenho entra na palavra marcada; o que já estava na cena anterior continua na tela
     const start = shown(i) / timeline.fps;
@@ -75,8 +87,8 @@ export function buildProps(ctx: StepContext, baseUrl: string): VideoProps {
       return w ? { ...d, at: Math.max(0.05, Math.round((w.s - start - 0.08) * 1000) / 1000) } : d;
     });
     const before = i > 0 ? scenesFile.scenes[i - 1].visual.stick : undefined;
-    const joins = before && !before.narrator && !before.extra?.action && before.setting === visual.stick.setting && before.extra?.setting === visual.stick.extra?.setting && before.action !== visual.stick.action;
-    return { ...visual, stick: { ...visual.stick, ...(pieces.length ? { pieces } : {}), ...(drawings.length ? { drawings } : {}), ...(joins ? { from: before.action } : {}) } };
+    const joins = before && !before.narrator && !before.extra?.action && before.setting === visual.stick.setting && samePlace(backdrops?.[scenesFile.scenes[i - 1].id], backdrop) && before.extra?.setting === visual.stick.extra?.setting && before.action !== visual.stick.action;
+    return { ...visual, stick: { ...visual.stick, ...(backdrop ? { backdrop } : {}), ...(pieces.length ? { pieces } : {}), ...(drawings.length ? { drawings } : {}), ...(joins ? { from: before.action } : {}) } };
   };
   // Fase 13: cartão animado da chamada do produto na cena da chamada (vídeos longos, se o molde pedir)
   const tp = ctx.template;

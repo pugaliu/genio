@@ -296,3 +296,12 @@ FASE V2-30 CONCLUIDA — títulos inteligentes: o Claude vê os outliers do nich
 - Nos Shorts de palitinho/noir, os objetos do chão agora cabem na tela vertical.
 - Cópia do banco antes de criar o molde: `data/genio-antes-noir-*.db`.
 - Testes: typecheck, lint, build, craft, templates, pace, setup, stick, stick-art, motion, scene-edit, captions e um vídeo de verdade sem Claude (`npm run test:narration -- --voice studio:gael --style noir`). **Não testado:** roteiro escrito pelo Claude neste molde.
+
+## Cenários variados e inteligentes nas animações 2D (24/12/2026)
+
+- **Problema:** eram 15 cenários, cada um sempre com o mesmo desenho. **Agora:** 85 lugares em 187 variações, e cada variação ainda sorteia cores, peças e arrumação.
+- **Fontes:** 231 peças de repositórios CC0 (Glitch, Kenney, zuujis), 2,7 MB em `public/scenery/`; cidades e cômodos desenhados em código no traço do palitinho. Ver `docs/PESQUISA-CENARIOS.md`.
+- **Inteligência** (`lib/backdrops.ts`, sem gastar Claude): escolhe pelo que a cena diz, mantém o mesmo lugar dentro da história mudando o ângulo, e nunca repete a variação do vídeo anterior quando o lugar tem mais de uma. Entende chuva, neve, neblina e tempestade.
+- **Editor de cenas:** lista com todos os lugares e "🎲 Outro cenário". Shorts recortados levam os cenários do vídeo longo.
+- **Vídeos antigos não mudam:** 91 de 91 quadros idênticos aos da versão anterior.
+- **Testado:** `test:places` (novo, com vídeo real de 6 cenas), craft, motion, pace, captions, stick-art, scene-edit, quality, narration, templates, sounds, typecheck, lint e build. **Não testado:** roteiro escrito pelo Claude usando os lugares novos.

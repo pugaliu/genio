@@ -1,10 +1,11 @@
 // Etapa 4 — visuals: baixa uma imagem livre para cada cena (autor e licença em credits.json),
 // normaliza com o FFmpeg (JPG até 2400 px) e cria uma versão desfocada para fundos de texto.
+import { isStoryStyle } from "../../lib/craft";
+import { chooseBackdrops } from "../../lib/backdrops";
 import fs from "node:fs";
 import path from "node:path";
 import { download, isGoodShape, normalizeImage, relevance, searchImages, type ImageCandidate } from "../../lib/images";
 import { ClaudeLimitError, getClaudePause } from "../../lib/claude";
-import { isStoryStyle } from "../../lib/craft";
 import { markReviewPending, reviewImages, reviewNeeded } from "../../lib/imageReview";
 import { resolveJobPieces } from "../../lib/stickLibrary";
 import { GAME_ICONS_CREDIT, resolveJobDrawings } from "../../lib/stickIcons";
@@ -33,6 +34,7 @@ export async function visuals(ctx: StepContext) {
   if (exists(outFile)) {
     ctx.log("Imagens já prontas (retomando).");
     findStickDrawings(ctx);
+    pickBackdrops(ctx);
     await runStickPieces(ctx, "visuals");
     await runJobSounds(ctx);
     await runImageReview(ctx, "visuals");
@@ -136,9 +138,18 @@ export async function visuals(ctx: StepContext) {
   fs.rmSync(partialFile, { force: true });
   ctx.log(`Imagens: ${found} cenas com imagem própria, ${missing} sem (créditos de ${credits.length} imagens em credits.json).`);
   findStickDrawings(ctx);
+  pickBackdrops(ctx);
   await runStickPieces(ctx, "visuals");
   await runJobSounds(ctx);
   await runImageReview(ctx, "visuals");
+}
+
+/** Cenários das animações 2D: entende o lugar de cada cena e sorteia uma variação que não saiu nos últimos vídeos (sem Claude). */
+export function pickBackdrops(ctx: StepContext): void {
+  if (!isStoryStyle(ctx.style) || ctx.style === "mundo3d") return;
+  const { scenes } = readJson<ScenesFile>(path.join(ctx.dir, "scenes.json"));
+  const r = chooseBackdrops(ctx.dir, scenes, `job${ctx.job.id}`);
+  if (r.places) ctx.log(`Cenários: ${r.places} — ${r.summary}.`);
 }
 
 /** Desenhos prontos que o roteiro pediu por nome (palitinho): acha nos pacotes, sem Claude, e registra o crédito. */

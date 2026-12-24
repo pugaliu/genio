@@ -5,6 +5,8 @@
 //   • qualquer mudança → o Render refaz só os pedaços de 2 min que mudaram (hash por pedaço em render/parts.json);
 //   • thumbnail e títulos ficam; a descrição é remontada sem Claude (capítulos e créditos novos).
 // Nada aqui chama o Claude.
+import { placePatch, readBackdrops, rerollBackdrop } from "./backdrops";
+import { PLACES } from "../remotion/stick/places/catalog";
 import fs from "node:fs";
 import path from "node:path";
 import { getDb } from "./db";
@@ -129,6 +131,7 @@ export type SceneView = {
   imageVersion: number; // mtime (para a tela não mostrar a imagem antiga do cache)
   credit: { title: string; author: string; license: string; provider: string; sourceUrl: string } | null;
   stick: StickScene | null;
+  backdrop: string | null; // variação do cenário escolhida (nome)
   edited: boolean;
   audio: string | null; // relativo ao job (para ouvir a fala atual)
   review: string | null; // o que a revisão do Claude (Fase 11) disse/fez com a imagem desta cena
@@ -140,7 +143,7 @@ export type SceneEditorData = {
   jobStatus: Job["status"];
   style: string | null;
   format: Job["format"];
-  stickOptions: { settings: readonly string[]; actions: readonly string[]; moods: readonly string[]; odds: readonly string[]; shots: readonly string[] | null };
+  stickOptions: { settings: { id: string; label: string; group: string }[]; varied: boolean; actions: readonly string[]; moods: readonly string[]; odds: readonly string[]; shots: readonly string[] | null };
   imageReview: "done" | "pending" | null; // o Claude já olhou as imagens?
 };
 
@@ -168,6 +171,8 @@ export function getSceneEditor(jobId: number): SceneEditorData {
     if (it.action === "removed") return `Claude reprovou a imagem desta cena (${why}) e não achou outra.`;
     return it.ok ? "Imagem aprovada pelo Claude." : null;
   };
+  const backdrops = effectiveSettings(job).style === "mundo3d" ? null : readBackdrops(dir);
+  const backdropName = (t: string) => t.replaceAll("_", " ");
   const scenes = file.scenes.map((s, index): SceneView => {
     const v = visuals[s.id] ?? null;
     let imageVersion = 0;
@@ -196,6 +201,7 @@ export function getSceneEditor(jobId: number): SceneEditorData {
       imageVersion,
       credit: c ? { title: c.title, author: c.author, license: c.license, provider: c.provider, sourceUrl: c.sourceUrl } : null,
       stick: s.visual.type === "stick" ? (s.visual.stick ?? null) : null,
+      backdrop: backdrops?.scenes[s.id] ? backdropName(backdrops.scenes[s.id].backdrop.theme) : null,
       edited: state.editedScenes.includes(s.id),
       audio,
       review: state.editedScenes.includes(s.id) ? null : reviewText(reviewOf.get(s.id)),
@@ -207,7 +213,7 @@ export function getSceneEditor(jobId: number): SceneEditorData {
     jobStatus: job.status,
     style: effectiveSettings(job).style,
     format: job.format,
-    stickOptions: { settings: STICK_SETTINGS, actions: STICK_ACTIONS, moods: STICK_MOODS, odds: STICK_ODDS, shots: effectiveSettings(job).style === "mundo3d" ? SHOTS : null },
+    stickOptions: { settings: PLACES.filter((p) => backdrops || (STICK_SETTINGS as readonly string[]).includes(p.id)).map(({ id, label, group }) => ({ id, label, group })), varied: !!backdrops, actions: STICK_ACTIONS, moods: STICK_MOODS, odds: STICK_ODDS, shots: effectiveSettings(job).style === "mundo3d" ? SHOTS : null },
     imageReview: review?.status ?? null,
   };
 }
@@ -274,7 +280,8 @@ export function deleteScene(jobId: number, sceneId: string) {
 
 // ───────────────────────── palitinho ─────────────────────────
 
-export type StickPatch = Partial<Pick<StickScene, "setting" | "action" | "mood">> & {
+export type StickPatch = Partial<Pick<StickScene, "action" | "mood">> & {
+  setting?: string; // cenário simples ou lugar do catálogo (remotion/stick/places/catalog.ts)
   odd?: StickOdd | ""; // estranheza da cena ("" = nenhuma)
   shot?: Shot | ""; // 3D: enquadramento ("" = automático)
 };
@@ -284,7 +291,7 @@ export function editStick(jobId: number, sceneId: string, patch: StickPatch) {
   const { dir } = editableJob(jobId);
   const { file, scene, index } = loadScene(dir, sceneId);
   if (scene.visual.type !== "stick" || !scene.visual.stick) throw new SceneEditError("Esta cena não é de palitinho.");
-  if (patch.setting && !(STICK_SETTINGS as readonly string[]).includes(patch.setting)) throw new SceneEditError("Cenário inválido.");
+  if (patch.setting && !isStickValue.setting(patch.setting)) throw new SceneEditError("Cenário inválido.");
   if (patch.action && !(STICK_ACTIONS as readonly string[]).includes(patch.action)) throw new SceneEditError("Ação inválida.");
   if (patch.mood && !(STICK_MOODS as readonly string[]).includes(patch.mood)) throw new SceneEditError("Humor inválido.");
   if (patch.odd && !(STICK_ODDS as readonly string[]).includes(patch.odd)) throw new SceneEditError("Estranheza inválida.");
@@ -294,33 +301,49 @@ export function editStick(jobId: number, sceneId: string, patch: StickPatch) {
   markEdited(dir, sceneId, `Cena ${index + 1}: ${changed}`, {});
 }
 
+/** "Outro cenário": mesmo lugar, outra variação, só nesta cena. */
+export function rerollScene(jobId: number, sceneId: string) {
+  const { dir } = editableJob(jobId);
+  const { scene, index } = loadScene(dir, sceneId);
+  const b = rerollBackdrop(dir, scene);
+  if (!b) throw new SceneEditError("Esta cena não tem cenário variável (vídeo feito antes desta função).");
+  markEdited(dir, sceneId, `Cena ${index + 1}: outro cenário (${b.theme.replaceAll("_", " ")})`, {});
+}
+
 /** Aplica cenário/ação/humor (já validados) e grava; devolve o resumo da mudança ou null. Também usado pela Fase 27. */
 export function applyStick(dir: string, file: ScenesFile, index: number, patch: StickPatch): string | null {
   const scene = file.scenes[index];
   if (scene.visual.type !== "stick" || !scene.visual.stick) return null;
   const before = scene.visual.stick;
+  // o lugar escolhido vira cenário simples + lugar exato; o nome do lugar e o tempo eram do cenário antigo
+  const place = patch.setting ? placePatch(patch.setting) : null;
+  const moved = !!place && (place.place !== (before.place ?? before.setting) || place.setting !== before.setting);
   const after: StickScene = {
     ...before,
-    setting: patch.setting ?? before.setting,
+    ...(moved ? place : {}),
     action: patch.action ?? before.action,
     mood: patch.mood ?? before.mood,
   };
+  if (moved) {
+    delete after.spot;
+    delete after.weather;
+  }
   if (patch.odd !== undefined) after.odd = patch.odd ? [patch.odd] : undefined;
   if (patch.shot !== undefined) after.shot = patch.shot || undefined;
   const oddChanged = patch.odd !== undefined && (after.odd ?? []).join() !== (before.odd ?? []).join();
   const shotChanged = after.shot !== before.shot;
-  if (after.setting === before.setting && after.action === before.action && after.mood === before.mood && !oddChanged && !shotChanged) return null;
+  if (!moved && after.action === before.action && after.mood === before.mood && !oddChanged && !shotChanged) return null;
   // peça nova da biblioteca (Fase 24) no lugar do cenário/ação: escolher um pronto no editor tira a peça
   if (before.extra) {
     const extra = { ...before.extra };
-    if (after.setting !== before.setting) delete extra.setting;
+    if (moved) delete extra.setting;
     if (after.action !== before.action) delete extra.action;
     after.extra = extra;
   }
   file.scenes[index] = { ...scene, visual: { ...scene.visual, stick: after } };
   writeJson(path.join(dir, "scenes.json"), file);
   return [
-    after.setting !== before.setting ? `cenário ${after.setting}` : "",
+    moved ? `cenário ${after.place}` : "",
     after.action !== before.action ? `ação ${after.action}` : "",
     after.mood !== before.mood ? `humor ${after.mood}` : "",
     oddChanged ? `estranheza ${after.odd?.[0] ?? "nenhuma"}` : "",
@@ -331,7 +354,7 @@ export function applyStick(dir: string, file: ScenesFile, index: number, patch: 
 }
 
 export const isStickValue = {
-  setting: (v: string) => (STICK_SETTINGS as readonly string[]).includes(v),
+  setting: (v: string) => !!placePatch(v),
   action: (v: string) => (STICK_ACTIONS as readonly string[]).includes(v),
   mood: (v: string) => (STICK_MOODS as readonly string[]).includes(v),
 };

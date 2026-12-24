@@ -21,6 +21,8 @@ export type SceneVisual = {
   lon?: number;
   stamp?: string; // selo de data/lugar sobre a imagem (documentário), ex.: "6 JUN 1944 · NORMANDIA"
   stick?: StickScene; // stick: cena de animação de palitinho (estilo "palitinho")
+  /** cartela no meio da história animada: o lugar da cena anterior continua atrás (posto pelo render) */
+  behind?: Pick<StickScene, "setting" | "time" | "backdrop">;
 };
 
 // ───────────────────────── animação de palitinho ─────────────────────────
@@ -69,6 +71,13 @@ export type StickScene = {
   hero?: CastActor;
   others?: CastActor[];
   setting: (typeof STICK_SETTINGS)[number];
+  /** lugar exato (remotion/stick/places/catalog.ts); `setting` é o cenário simples equivalente */
+  place?: string;
+  /** nome fixo do lugar na história (ex.: "casa da Ana"): o mesmo nome é sempre o mesmo lugar */
+  spot?: string;
+  weather?: import("./stick/places/catalog").Weather;
+  /** variação sorteada para esta cena (lib/backdrops.ts, posta pelo render); sem ela, o cenário simples de antes */
+  backdrop?: import("./stick/places/catalog").Backdrop;
   action: (typeof STICK_ACTIONS)[number];
   time: (typeof STICK_TIMES)[number];
   zombies: number; // 0 a 6 zumbis na cena
