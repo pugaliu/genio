@@ -198,7 +198,7 @@ async function video() {
   saveDocLook(dir, autoDocLook({ name: "Frente de Batalha", niche: "Documentário de guerra", goal: "" }));
   const t = { ...emptyTemplate(), id: 0, name: "Teste", voiceId: "pt-BR-AntonioNeural", visualStyle: "documentario" };
   t.editStyle = { ...t.editStyle, musicSource: "gerada" };
-  const ctx = { job: { id: 7 }, template: t, dir, minutes: 1, style: "documentario", format: "long", step: "voice", log: () => {}, progress: () => {}, checkCancelled: () => {}, signal: new AbortController().signal } as unknown as Parameters<typeof voice>[0];
+  const ctx = { job: { id: 0 }, template: t, dir, minutes: 1, style: "documentario", format: "long", step: "voice", log: () => {}, progress: () => {}, checkCancelled: () => {}, signal: new AbortController().signal } as unknown as Parameters<typeof voice>[0];
   await voice(ctx);
   const first = read<{ words?: { s: number }[] }[]>("subtitles.json")[0].words![0].s;
   assert.ok(first >= 0.85, `a voz entra depois da pergunta (${first} s)`);

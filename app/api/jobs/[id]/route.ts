@@ -81,5 +81,7 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/jobs/[id]">
 export async function DELETE(_req: NextRequest, ctx: RouteContext<"/api/jobs/[id]">) {
   const id = await idOf(ctx);
   if (!id) return notFound();
-  return deleteJob(id) ? Response.json({ ok: true }) : Response.json({ error: "Não dá para apagar um job rodando." }, { status: 409 });
+  if (!getJob(id)) return notFound();
+  const problem = deleteJob(id);
+  return problem ? Response.json({ error: problem }, { status: 409 }) : Response.json({ ok: true });
 }

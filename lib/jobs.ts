@@ -290,16 +290,43 @@ export function cancelJob(id: number): Job | null {
   return getJob(id);
 }
 
-export function deleteJob(id: number): boolean {
+const nap = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+/** Exclui o vídeo de vez: registro, textos da aba Upload e a pasta data/jobs/<id>/. Devolve o motivo quando não dá (null = excluído). */
+export function deleteJob(id: number): string | null {
   const job = getJob(id);
-  if (!job || job.status === "running") return false;
+  if (!job) return "Vídeo não encontrado.";
+  const w = getWorkerInfo();
+  if (job.status === "running" || (w.alive && w.currentJobId === id)) return "Este vídeo está sendo produzido agora. Cancele e espere parar antes de excluir.";
   const db = getDb();
-  db.prepare("DELETE FROM jobs WHERE id = ?").run(id);
-  // a ideia volta a ficar disponível na aba Ideias se nenhum outro job usa ela
-  if (job.ideaId)
-    db.prepare("UPDATE ideas SET status = 'new' WHERE id = ? AND status = 'queued' AND NOT EXISTS (SELECT 1 FROM jobs WHERE idea_id = ?)").run(job.ideaId, job.ideaId);
-  fs.rmSync(jobDir(id), { recursive: true, force: true });
-  return true;
+  const video = db.prepare("SELECT id, status FROM videos WHERE job_id = ?").get(id) as { id: number; status: string } | undefined;
+  if (video?.status === "uploading" || video?.status === "awaiting_review") return "Este vídeo está sendo enviado ao YouTube. Espere terminar para excluir.";
+  if (db.prepare("SELECT 1 FROM jobs WHERE source_job_id = ? AND status IN ('queued','running','paused')").get(id)) return "Um Short está sendo feito a partir deste vídeo. Espere ele ficar pronto.";
+  // tira a pasta do lugar primeiro: se um arquivo estiver aberto (player), nada é apagado
+  const dir = jobDir(id);
+  const trash = path.join(JOBS_DIR, `.excluindo-${id}`);
+  if (fs.existsSync(dir)) {
+    fs.rmSync(trash, { recursive: true, force: true });
+    for (let n = 0; ; n++) {
+      try {
+        fs.renameSync(dir, trash);
+        break;
+      } catch {
+        if (n >= 5) return "O arquivo do vídeo está aberto em algum programa. Feche o player e tente de novo.";
+        nap(200);
+      }
+    }
+  }
+  db.transaction(() => {
+    // o que já foi para o YouTube continua no histórico do Painel
+    if (video && video.status !== "scheduled" && video.status !== "published") db.prepare("DELETE FROM videos WHERE id = ?").run(video.id);
+    db.prepare("DELETE FROM jobs WHERE id = ?").run(id);
+    // a ideia volta a ficar disponível na aba Ideias se nenhum outro job usa ela
+    if (job.ideaId)
+      db.prepare("UPDATE ideas SET status = 'new' WHERE id = ? AND status = 'queued' AND NOT EXISTS (SELECT 1 FROM jobs WHERE idea_id = ?)").run(job.ideaId, job.ideaId);
+  })();
+  fs.rmSync(trash, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  return null;
 }
 
 // ───────────────────────── fila / worker ─────────────────────────

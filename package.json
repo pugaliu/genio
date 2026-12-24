@@ -28,6 +28,7 @@
     "test:stick-art": "tsx scripts/test-stick-art.ts",
     "test:3d": "tsx scripts/test-3d.ts",
     "test:places": "tsx scripts/test-places.ts",
+    "test:delete": "tsx scripts/test-delete.ts",
     "test:cine": "tsx scripts/test-cine.ts",
     "test:documentary": "tsx scripts/test-documentary.ts",
     "test:craft": "tsx scripts/test-craft.ts",

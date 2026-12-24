@@ -331,3 +331,11 @@ FASE V2-30 CONCLUIDA — títulos inteligentes: o Claude vê os outliers do nich
 - **Ainda fraco, segundo a avaliação:** número parado na tela por 11 s, mesmo cenário em 3 cenas, polícia mostrada como vulto.
 - **Memória:** `next build` lia todos os vídeos de `data/` e chegava a 11,1 GB (12,5 GB reservados num processo), deixando o PC sem memória. Com `scripts/hide-node-fs.cjs`: 1,6 GB, e a etapa de compilar caiu de 75 s para 16 s. O render de um vídeo curto usa 1,9 GB.
 - **Testado:** cine, documentary, craft, captions, titles, templates, pace, motion, sounds, scene-edit, quality, thumb-refs, infoproduct, setup, places, stick-library, stick-art, typecheck, lint e build; 91 de 91 quadros do palitinho clássico idênticos. **Não testado:** Short inteiro no Stickerman Noir.
+
+## Botão "Excluir vídeo" e fila refeita (24/12/2026)
+
+- **🗑 Excluir vídeo** na Produção e no Upload (`components/deleteVideo.ts`, `deleteJob` em `lib/jobs.ts`): confirma, apaga registro, textos e pasta. Recusa o que está sendo produzido, enviado ao YouTube, ou usado por um Short em andamento; com arquivo aberto, nada é apagado.
+- **Atalho:** se o servidor aberto é de uma versão antiga, o `Genio.ps1` reinicia e recompila. Antes, fechar a janela não bastava. O worker não é interrompido.
+- **Erro corrigido:** os testes de cinema, documentário e narração usavam os ids 7 e 8 e gravavam por cima do registro desses vídeos no banco real. Agora usam id 0.
+- **Fila:** vídeos 1–3 (Frente de Batalha, 40 min) e 4–10 (Mundo Torto, 15 min) refeitos do zero; os antigos estão em `Documentos/genio-para-postar`. Banco de antes: `data/genio-antes-refazer-*.db`.
+- **Testado:** `test:delete` (novo, em pasta temporária), typecheck, lint, build e os dois botões na tela. **Não testado:** a atualização automática do atalho com o Gênio aberto.

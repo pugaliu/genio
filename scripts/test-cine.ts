@@ -190,7 +190,7 @@ async function video() {
   saveCine(dir, "noir");
   const t = { ...emptyTemplate(), id: 0, name: "Teste", voiceId: "pt-BR-AntonioNeural", visualStyle: "noir" };
   t.editStyle = { ...t.editStyle, musicSource: "gerada" };
-  const ctx = { job: { id: 8 }, template: t, dir, minutes: 1, style: "noir", format: "long", step: "voice", log: () => {}, progress: () => {}, checkCancelled: () => {}, signal: new AbortController().signal } as unknown as Parameters<typeof voice>[0];
+  const ctx = { job: { id: 0 }, template: t, dir, minutes: 1, style: "noir", format: "long", step: "voice", log: () => {}, progress: () => {}, checkCancelled: () => {}, signal: new AbortController().signal } as unknown as Parameters<typeof voice>[0];
   await voice(ctx);
   const t0 = Date.now();
   await render(ctx).catch((e) => { if (!fs.existsSync(path.join(dir, "video.mp4"))) throw e; }); // o fim grava no banco; este vídeo não existe lá

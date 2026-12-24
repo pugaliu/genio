@@ -45,18 +45,31 @@ function Show-Wait {
   return Start-Process mshta.exe -ArgumentList "`"$html`"" -PassThru
 }
 
+# recompila só se o código mudou desde o último build
+$head = ""
+try { $head = (git -C $root rev-parse HEAD 2>$null) } catch {}
+$dirty = ""
+try { $dirty = (git -C $root status --porcelain -- app lib remotion worker components 2>$null | Out-String).Trim() } catch {}
+$stampFile = Join-Path $root ".next\genio-build.txt"
+$want = "$head|$($dirty.GetHashCode())"
+$have = if (Test-Path $stampFile) { (Get-Content $stampFile -Raw).Trim() } else { "" }
+
+# fechar a janela não desliga o servidor: se ele ainda roda uma versão antiga, desliga para atualizar.
+# O worker (produção dos vídeos) é outro processo e continua trabalhando.
+if ($head -and $have -ne $want -and (Test-Up)) {
+  $conn = Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
+  $srv = if ($conn) { Get-CimInstance Win32_Process -Filter "ProcessId=$($conn.OwningProcess)" } else { $null }
+  if ($srv -and $srv.Name -eq "node.exe" -and $srv.CommandLine -like "*$root*next*") {
+    Write-Log "Versão nova do código: reiniciando o servidor."
+    Stop-Process -Id $srv.ProcessId -Force -ErrorAction SilentlyContinue
+    for ($i = 0; $i -lt 10 -and (Test-Up); $i++) { Start-Sleep -Milliseconds 500 }
+  }
+}
+
 $wait = $null
 if (-not (Test-Up)) {
   $wait = Show-Wait
   Set-Location $root
-  # recompila só se o código mudou desde o último build
-  $head = ""
-  try { $head = (git -C $root rev-parse HEAD 2>$null) } catch {}
-  $dirty = ""
-  try { $dirty = (git -C $root status --porcelain -- app lib remotion worker components 2>$null | Out-String).Trim() } catch {}
-  $stampFile = Join-Path $root ".next\genio-build.txt"
-  $want = "$head|$($dirty.GetHashCode())"
-  $have = if (Test-Path $stampFile) { (Get-Content $stampFile -Raw).Trim() } else { "" }
   if (-not (Test-Path (Join-Path $root ".next\BUILD_ID")) -or $have -ne $want) {
     Write-Log "Compilando a versão de produção…"
     & npm.cmd run build *> (Join-Path $logDir "build.log")

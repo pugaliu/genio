@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { deleteVideo } from "@/components/deleteVideo";
 import { btn, btnGhost, input } from "@/app/moldes/_components/ui";
 import type { Job, JobLog, WorkerInfo } from "@/lib/jobs";
 import { STEP_LABELS, STEPS, type StepId } from "@/lib/steps";
@@ -320,11 +321,7 @@ function JobCard({ job, templates, open, onToggle, onChange }: { job: Job; templ
     }
   };
   const remove = async () => {
-    if (!confirm("Apagar este job e os arquivos dele?")) return;
-    setBusy(true);
-    await fetch(`/api/jobs/${job.id}`, { method: "DELETE" });
-    setBusy(false);
-    onChange();
+    await deleteVideo(job.id, job.title ?? job.topic ?? job.ideaTitle, setBusy, onChange);
   };
 
   const st = STATUS[job.status];
@@ -397,6 +394,11 @@ function JobCard({ job, templates, open, onToggle, onChange }: { job: Job; templ
           <button className={btnGhost} onClick={onToggle}>
             {open ? "Fechar" : "Detalhes"}
           </button>
+          {job.status !== "running" && (
+            <button className={`${btnGhost} text-red-600 dark:text-red-400`} disabled={busy} onClick={remove}>
+              🗑 Excluir vídeo
+            </button>
+          )}
         </div>
       </div>
 
@@ -452,9 +454,6 @@ function JobCard({ job, templates, open, onToggle, onChange }: { job: Job; templ
                 onClick={() => confirm(`Apagar o que foi feito a partir de “${STEP_LABELS[redoStep]}” e refazer?`) && act({ action: "redo", step: redoStep })}
               >
                 ↻ Refazer
-              </button>
-              <button className={`${btnGhost} ml-auto text-red-600`} disabled={busy} onClick={remove}>
-                Apagar job
               </button>
             </div>
           )}

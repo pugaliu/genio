@@ -40,7 +40,7 @@ async function main() {
   writeJson(path.join(dir, "visuals.json"), {});
   const t = { ...emptyTemplate(), id: 0, name: "Teste", voiceId, visualStyle: style } as never as StepContext["template"];
   t.editStyle = { ...t.editStyle, musicSource: "gerada" };
-  const ctx: StepContext = { job: { id: 7 } as never, template: t, dir, minutes: 1, style, format: "long", step: "voice", log: (m) => console.log("  ", m), progress: () => {}, checkCancelled: () => {}, signal: new AbortController().signal };
+  const ctx: StepContext = { job: { id: 0 } as never, template: t, dir, minutes: 1, style, format: "long", step: "voice", log: (m) => console.log("  ", m), progress: () => {}, checkCancelled: () => {}, signal: new AbortController().signal };
   const t0 = Date.now();
   await voice(ctx);
   const tl = readJson<Timeline>(path.join(dir, "timeline.json"));

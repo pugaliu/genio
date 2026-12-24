@@ -12,6 +12,7 @@ import type { Channel } from "@/lib/channels";
 import type { StudioTask } from "@/lib/studio/runner";
 import type { Upload } from "@/lib/studio/uploads";
 import { QueueBar, ScheduledList, UploadPanel } from "./UploadPanel";
+import { deleteVideo } from "@/components/deleteVideo";
 import { SceneEditor } from "./SceneEditor";
 import { QualityCard } from "./QualityCard";
 import { PinComment } from "./PinComment";
@@ -184,9 +185,16 @@ function VideoCard({
           )}
           {children}
         </div>
-        <button className={btnGhost} onClick={onToggle}>
-          {open ? "Fechar" : "Revisar e editar"}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button className={btnGhost} onClick={onToggle}>
+            {open ? "Fechar" : "Revisar e editar"}
+          </button>
+          {video.jobId != null && video.status !== "uploading" && video.status !== "awaiting_review" && (
+            <button className={`${btnGhost} text-red-600 dark:text-red-400`} disabled={busy} onClick={() => deleteVideo(video.jobId!, video.title ?? video.jobTitle, setBusy, onChange)}>
+              🗑 Excluir vídeo
+            </button>
+          )}
+        </div>
       </div>
       {open && <VideoEditor videoId={video.id} worker={worker} onChange={onChange} />}
     </li>
