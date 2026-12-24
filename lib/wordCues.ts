@@ -59,9 +59,10 @@ export function statTime(value: string, words: CaptionWord[], start: number, lan
 
 /** Tempos da cena para o Remotion (segundos desde que a cena aparece). */
 export function sceneCues(visual: SceneVisual, words: CaptionWord[], start: number, language: string): RenderScene["on"] {
-  const items = visual.type === "list" ? itemTimes(visual.items ?? [], words, start) : null;
+  const items = itemTimes(visual.type === "list" ? (visual.items ?? []) : visual.type === "compare" ? (visual.compare ?? []).map((c) => c.name) : visual.type === "section" ? (visual.layers ?? []).map((l) => l.name) : [], words, start);
+  const hit = visual.punchWord ? findWord(words, visual.punchWord) : null;
   const stat = visual.type === "stat" ? statTime(visual.statValue ?? "", words, start, language) : null;
   const r = (x: number) => Math.round(x * 1000) / 1000;
-  if (!items && stat === null) return undefined;
-  return { ...(items ? { items: items.map(r) } : {}), ...(stat !== null ? { stat: r(stat) } : {}) };
+  if (!items && stat === null && !hit) return undefined;
+  return { ...(items ? { items: items.map(r) } : {}), ...(stat !== null ? { stat: r(stat) } : {}), ...(hit ? { punch: r(Math.max(0, hit.s - start)) } : {}) };
 }

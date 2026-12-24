@@ -6,6 +6,8 @@
 import path from "node:path";
 import { z } from "zod";
 import { runClaude } from "../../lib/claude";
+import { documentaryTitleLines } from "../../lib/craft";
+import { readDocLook } from "../../lib/docLook";
 import { cleanTags, LIMITS, type Chapter } from "../../lib/metadata";
 import { chaptersOf, composeDescription } from "../../lib/metadataCompose";
 import { readThumbs } from "../../lib/thumbnails";
@@ -119,6 +121,7 @@ export function buildMetadataPrompt(inp: MetaInput): { prompt: string; recent: s
     "- A palavra que faz a pessoa reconhecer o assunto nas primeiras 4–5 palavras. Concreto e específico deste vídeo (lugar, objeto, hora, número, personagem), nunca genérico.",
     "- O vídeo PRECISA cumprir o título: nada de prometer o que não acontece, nada de clickbait enganoso nem de “você não vai acreditar”.",
     "- Não comece com o nome do canal, do narrador ou com fórmulas gastas; não use a mesma abertura dos meus últimos títulos.",
+    ...(readDocLook(inp.dir) ? documentaryTitleLines() : []),
     "",
     "## Como responder",
     "- brainstorm: 10 títulos bem diferentes entre si, cobrindo pelo menos 5 ângulos (campo angle com o id do padrão).",

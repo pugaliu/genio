@@ -305,3 +305,12 @@ FASE V2-30 CONCLUIDA — títulos inteligentes: o Claude vê os outliers do nich
 - **Editor de cenas:** lista com todos os lugares e "🎲 Outro cenário". Shorts recortados levam os cenários do vídeo longo.
 - **Vídeos antigos não mudam:** 91 de 91 quadros idênticos aos da versão anterior.
 - **Testado:** `test:places` (novo, com vídeo real de 6 cenas), craft, motion, pace, captions, stick-art, scene-edit, quality, narration, templates, sounds, typecheck, lint e build. **Não testado:** roteiro escrito pelo Claude usando os lugares novos.
+
+## Documentário com identidade por canal (24/12/2026)
+
+- **Origem:** vídeo indicado pelo dono; o que entrou e o que ficou de fora está em `docs/PESQUISA-DOCUMENTARIO.md`.
+- **Vale para todo molde do estilo Documentário**, os que existem (Frente de Batalha) e os novos: cor, letra e linha próprias, escolhidas pelo nicho; dá para trocar em Moldes → Estilo de edição → Identidade do canal.
+- **Cenas novas:** globo iluminado que voa de um lugar ao outro, comparação na mesma escala, corte em camadas, palavras grossas que acendem quando são ditas, pergunta na tela antes da voz.
+- **Roteiro, pesquisa e títulos** seguem a estrutura do vídeo (escalada, dois fatos que não combinam, dúvidas encadeadas). A miniatura usa a cor do canal.
+- **Vídeos antigos** ficam com o visual dourado de antes (sem `doc-look.json`).
+- **Testado:** `test:documentary` (novo, com folhas 16:9 e vertical e um vídeo real de 22 s), craft, captions, titles, templates, pace, motion, scene-edit, quality, places, sounds, thumb-refs, infoproduct, typecheck, lint e build. **Não testado:** roteiro escrito pelo Claude com as cenas novas.

@@ -156,7 +156,7 @@ export async function research(ctx: StepContext) {
     "5. Liste fatos-chave com a fonte (site/livro) de cada um. Nada inventado.",
     short ? "" : "6. O 1º capítulo começa dentro de um instante concreto (data, lugar, alguém fazendo algo). Guarde a maior virada para perto de dois terços. Cada capítulo muda algo e puxa o próximo.",
     short ? "" : "7. Vá além de resumir fontes: compare versões, explique o porquê, ache o detalhe humano que os outros vídeos pulam.",
-    ctx.style === "documentario" ? "8. Nos points, anote as datas, os lugares e as pessoas exatas (o roteiro usa em mapas e selos na tela)." : "",
+    ctx.style === "documentario" ? "8. Documentário: nos points e keyFacts, anote datas, lugares, pessoas e MEDIDAS exatas (o roteiro usa em globo, selos, comparações de tamanho e cortes em camadas). Procure: (a) dois fatos confirmados que parecem não combinar entre si, para a pergunta do vídeo; (b) pelo menos uma cena real por capítulo, com ano, lugar e quantas pessoas; (c) algo do dia a dia que qualquer um reconhece, para abrir. Cada fato com o link da fonte." : "",
     "",
     "## Formato",
     `- workingTitle, angle, summary, chapters (title/goal/points) no idioma do vídeo (${t.language}).`,

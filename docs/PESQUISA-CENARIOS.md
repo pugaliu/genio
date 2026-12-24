@@ -7,7 +7,7 @@ Pedido do dono: um repositório de fundos de animação, porque saíam sempre os
 | Fonte | O que entrou | Link |
 |---|---|---|
 | Glitch, de Tiny Speck | árvores, montanhas, cavernas, pântano, neve, ruínas, mundo mágico | https://opengameart.org/content/glitch-background-assets |
-| Kenney, Background Elements Redux | castelos, pirâmides, palmeiras, cactos, árvores de outono | https://kenney.nl/assets/background-elements-redux |
+| Kenney, Background Elements Redux | castelos, pirâmides, palmeiras, cactos, árvores de outono | https://opengameart.org/content/background-elements-redux |
 | zuujis-cc0 | panoramas em camadas (campo, cânion, neve, outro planeta) | https://github.com/zuujis-cc0/free-game-assets-backgrounds |
 
 Cidades, ruas e cômodos são desenhados em código: os pacotes grátis de interiores e cidades eram fotos ou tinham traço diferente do boneco.

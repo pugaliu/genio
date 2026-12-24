@@ -10,6 +10,7 @@ import {
   DEFAULT_CAPTION_STYLE,
   type CaptionStyle,
 } from "../remotion/captions/style";
+import { DOC_FONT_IDS, DOC_LINE_IDS, DOC_PALETTE_IDS } from "../remotion/doc/look";
 import { migratePace, PACE_LEVELS, PACE_PROFILES, type PaceLevel } from "../remotion/pace";
 
 // ───────────────────────── opções fixas ─────────────────────────
@@ -27,7 +28,7 @@ export const LANGUAGES = [
 ] as const;
 
 export const VISUAL_STYLES = [
-  { id: "documentario", label: "Documentário", hint: "Imagens com zoom/pan lento (Ken Burns), transições suaves, legenda embaixo." },
+  { id: "documentario", label: "Documentário", hint: "Fotos em movimento, globo iluminado, texto curto e grosso, comparações na mesma escala. Cada canal ganha cor, letra e linha próprias." },
   { id: "keynote", label: "Keynote", hint: "Slides limpos animados: títulos, listas, números grandes, ícones." },
   { id: "terminal", label: "Terminal", hint: "Texto sendo digitado estilo terminal/ASCII." },
   { id: "colagem", label: "Colagem", hint: "Scrapbook: fotos polaroide com fita, títulos em recortes de revista, post-its." },
@@ -116,6 +117,9 @@ export function nearestFps(v: unknown): FpsOption {
 
 const enumOf = <T extends readonly { id: string }[]>(arr: T) => z.enum(arr.map((x) => x.id) as [T[number]["id"], ...T[number]["id"][]]);
 
+/** Identidade do canal de documentário (remotion/doc/look.ts). */
+export const DocLookSchema = z.object({ palette: z.enum(DOC_PALETTE_IDS), font: z.enum(DOC_FONT_IDS), line: z.enum(DOC_LINE_IDS) });
+
 export const EditStyleSchema = z.object({
   preset: z.string().trim().max(40),
   pace: z.preprocess((v) => migratePace(v), z.number().int().min(1).max(5)) as unknown as z.ZodType<PaceLevel>,
@@ -133,6 +137,7 @@ export const EditStyleSchema = z.object({
   musicMood: z.string().trim().max(30).default("auto"), // "auto" ou um clima de SOUND_MOODS
   visualLink: z.boolean().default(true), // emenda visual: o fim de uma cena vira o começo da outra (remotion/link.tsx)
   beatCuts: z.boolean().default(true), // cortes no ritmo da música (lib/beat.ts)
+  docLook: DocLookSchema.nullable().default(null).catch(null), // documentário: cor, letra e linha do canal; null = o Gênio escolhe
   soundEffects: z.boolean().default(true), // efeitos sonoros (do ritmo + marcados pelo roteiro)
 });
 export type EditStyle = z.infer<typeof EditStyleSchema>;
@@ -145,7 +150,7 @@ export const EDIT_PRESETS = [
   {
     id: "documentario-classico",
     label: "Documentário clássico",
-    hint: "Fotos com zoom lento, dissolve suave, pouco texto. Para história, ciência, mistérios.",
+    hint: "Fotos, globo 3D, mapas, comparações e cortes do chão, com cor e letra próprias do canal. Para história, ciência, mistérios.",
     visualStyle: "documentario",
     burnSubtitles: false,
     edit: { pace: 2, transition: "fade", zoom: "suave", textMix: "pouco", musicVolume: 0.15 },
@@ -285,7 +290,7 @@ export const EDIT_PRESETS = [
 export type EditPresetId = (typeof EDIT_PRESETS)[number]["id"];
 
 export function defaultEditStyle(): EditStyle {
-  return { preset: "documentario-classico", pace: 3, transition: "fade", zoom: "suave", textMix: "medio", musicVolume: null, rules: "", learned: [], fps: 30, dynamics: 2, musicSource: "auto", musicMood: "auto", visualLink: true, beatCuts: true, soundEffects: true };
+  return { preset: "documentario-classico", pace: 3, transition: "fade", zoom: "suave", textMix: "medio", musicVolume: null, rules: "", learned: [], docLook: null, fps: 30, dynamics: 2, musicSource: "auto", musicMood: "auto", visualLink: true, beatCuts: true, soundEffects: true };
 }
 
 // ───────────────────────── estilo de legenda (Fase 29) ─────────────────────────

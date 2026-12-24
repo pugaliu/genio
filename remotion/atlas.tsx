@@ -12,6 +12,7 @@ import { fitFont, MONO, SANS, SERIF, useLayout } from "./common";
 import type { RenderScene, StyleId, VideoProps } from "./types";
 import { learnedFontCss } from "./learned";
 import { EASE } from "./ease";
+import { docTheme, rgba } from "./doc/look";
 
 export type AtlasLook = { sea: string; land: string; border: string; hot: string; accent: string; text: string; label: string; font: string; upper?: boolean; filter?: string; dash?: boolean };
 const LOOKS: Partial<Record<StyleId, AtlasLook>> = {
@@ -28,7 +29,11 @@ const LOOKS: Partial<Record<StyleId, AtlasLook>> = {
 };
 
 /** Aparência do mapa no estilo do vídeo; null = o estilo tem mapa próprio (8-bit) ou não usa mapa (histórias). */
-export function atlasLook(video: Pick<VideoProps, "style" | "custom">): AtlasLook | null {
+export function atlasLook(video: Pick<VideoProps, "style" | "custom" | "doc">): AtlasLook | null {
+  if (video.style === "documentario" && video.doc) {
+    const th = docTheme(video.doc);
+    return { sea: th.base, land: th.land, border: th.edge, hot: th.hot, accent: th.accent, text: "#ffffff", label: rgba(th.deep, 0.78), font: th.font, upper: true };
+  }
   const c = video.custom;
   if (video.style === "aprendido" && c)
     return { sea: c.palette.background, land: c.palette.surface, border: c.palette.text, hot: c.palette.accent2, accent: c.palette.accent, text: c.palette.text, label: c.palette.background, font: learnedFontCss(c.headingFont), upper: c.uppercase };

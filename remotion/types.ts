@@ -1,10 +1,16 @@
 // Tipos compartilhados entre o worker (Node) e o Remotion (navegador). Sem imports de Node aqui.
 import type { CaptionStyle } from "./captions/style";
+import type { DocLook } from "./doc/look";
 import type { LearnedStyleSpec } from "./learned";
 import type { StickExtra, StickPiece } from "./stick/pieces";
 
-export const VISUAL_TYPES = ["stock_image", "text_card", "quote", "list", "stat", "map", "stick"] as const;
+export const VISUAL_TYPES = ["stock_image", "text_card", "quote", "list", "stat", "map", "stick", "compare", "section"] as const;
 export type VisualType = (typeof VISUAL_TYPES)[number];
+
+/** Um lado da comparação de tamanhos; com lat/lon dentro de um país, vira a silhueta dele na mesma escala do outro. */
+export type DocCompare = { name: string; value?: string; lat?: number; lon?: number };
+/** Uma camada do corte do chão, de cima para baixo ("Fundo do mar", "3.700 m"). */
+export type DocLayer = { name: string; depth?: string };
 
 /** O que a cena mostra (vem do roteiro). Campos de texto já no idioma do vídeo. */
 export type SceneVisual = {
@@ -20,6 +26,11 @@ export type SceneVisual = {
   lat?: number; // map: posição (graus decimais) → mapa-múndi animado; sem isto, só o nome sobre a foto
   lon?: number;
   stamp?: string; // selo de data/lugar sobre a imagem (documentário), ex.: "6 JUN 1944 · NORMANDIA"
+  punch?: string; // documentário: 1 a 5 palavras grossas na tela (na 1ª cena, a pergunta)
+  punchWord?: string; // a palavra do punch que acende quando é dita
+  compare?: DocCompare[]; // compare: 2 lados
+  layers?: DocLayer[]; // section: 2 a 6 camadas
+  from?: { lat: number; lon: number }; // map: lugar do mapa anterior (posto pelo render): a câmera parte dele
   stick?: StickScene; // stick: cena de animação de palitinho (estilo "palitinho")
   /** cartela no meio da história animada: o lugar da cena anterior continua atrás (posto pelo render) */
   behind?: Pick<StickScene, "setting" | "time" | "backdrop">;
@@ -161,7 +172,7 @@ export type RenderScene = {
   imageUrl: string | null;
   blurUrl: string | null;
   /** momentos em que as coisas da tela são ditas (s desde o começo da cena): itens da lista e número */
-  on?: { items?: number[]; stat?: number };
+  on?: { items?: number[]; stat?: number; punch?: number };
   /** a cena começa logo depois do silêncio da revelação: corte seco */
   reveal?: boolean;
   /** Fase 13: cartão animado da chamada do produto (só na cena da chamada, se o molde pedir) */
@@ -187,6 +198,8 @@ export type VideoProps = {
   captionStyle?: CaptionStyle;
   /** Receita do estilo "aprendido" (Fase 12). Só existe quando style = "aprendido". */
   custom?: LearnedStyleSpec;
+  /** Identidade do canal de documentário (remotion/doc). Ausente = visual antigo (vídeos já feitos). */
+  doc?: DocLook;
   scenes: RenderScene[];
   captions: Caption[];
 };

@@ -4,6 +4,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import { runClaude } from "../../lib/claude";
+import { readDocLook } from "../../lib/docLook";
+import { docTheme } from "../../remotion/doc/look";
 import { THUMBNAIL_PRESETS } from "../../lib/templates";
 import {
   ACCENTS,
@@ -186,7 +188,7 @@ export async function visualPick(ctx: StepContext, cands: Candidate[]): Promise<
 }
 
 /** Corrige o que o Claude devolveu para algo que o template sabe desenhar. */
-export function normalizeOption(o: z.infer<typeof ClaudeOption>, valid: Set<string>, fallbackScene: string | null): ThumbOptionInput {
+export function normalizeOption(o: z.infer<typeof ClaudeOption>, valid: Set<string>, fallbackScene: string | null, channelAccent?: string): ThumbOptionInput {
   const words = new Set(o.text.toUpperCase().split(/\s+/));
   const highlight = o.highlight
     .split(/\s+/)
@@ -195,7 +197,7 @@ export function normalizeOption(o: z.infer<typeof ClaudeOption>, valid: Set<stri
   let preset = o.preset;
   if (preset === "numero" && !o.bigNumber.trim()) preset = "impacto";
   if (preset === "comparacao" && !(o.leftLabel.trim() && o.rightLabel.trim())) preset = "impacto";
-  const accent = (ACCENTS as readonly string[]).includes(o.accent.toLowerCase()) ? o.accent.toLowerCase() : ACCENTS[0];
+  const accent = channelAccent ?? ((ACCENTS as readonly string[]).includes(o.accent.toLowerCase()) ? o.accent.toLowerCase() : ACCENTS[0]);
   const img = valid.has(o.imageScene) ? o.imageScene : fallbackScene;
   const img2 = valid.has(o.image2Scene) && o.image2Scene !== img ? o.image2Scene : null;
   return {
@@ -324,7 +326,9 @@ export async function thumbnail(ctx: StepContext) {
     picked = r.data.options;
     durationMs = r.durationMs;
   }
-  const inputs = picked.slice(0, OPTION_COUNT).map((o) => normalizeOption(o, valid, fallback));
+  const doc = readDocLook(ctx.dir); // documentário: a cor do canal também na miniatura
+  const accent = doc ? docTheme(doc).accent : undefined;
+  const inputs = picked.slice(0, OPTION_COUNT).map((o) => normalizeOption(o, valid, fallback, accent));
   ctx.checkCancelled();
 
   const options: ThumbOption[] = inputs.map((o, i) => ({ ...o, file: `thumbnails/thumb-${i + 1}.jpg` }));

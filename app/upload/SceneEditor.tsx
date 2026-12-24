@@ -16,6 +16,8 @@ const TYPE_LABEL: Record<SceneView["visualType"], string> = {
   quote: "citação",
   list: "lista",
   stat: "número",
+  compare: "comparação",
+  section: "corte em camadas",
   map: "mapa",
   stick: "animação",
 };

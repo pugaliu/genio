@@ -1,5 +1,6 @@
 // Moldes (um por canal): acesso ao banco. Tipos e validação ficam em templateSchema.ts.
 import { getDb } from "./db";
+import { autoDocLook, withDocLook } from "./docLook";
 import {
   defaultEditStyle,
   defaultTitleStyle,
@@ -102,7 +103,10 @@ function fromRow(r: Row): Template {
     thumbnailStyle: { preset, notes: thumb.notes ?? "", references: thumb.references !== false },
     editStyle: (() => {
       const e = EditStyleSchema.safeParse({ ...defaultEditStyle(), ...parseJson<Partial<EditStyle>>(r.edit_style, {}) });
-      return e.success ? e.data : defaultEditStyle();
+      const edit = e.success ? e.data : defaultEditStyle();
+      // molde de documentário de antes da identidade por canal: ganha uma (sempre a mesma) sem o dono precisar abrir
+      if (r.visual_style === "documentario" && !edit.docLook) edit.docLook = autoDocLook({ name: r.name, niche: r.niche ?? "", goal: r.goal ?? "" });
+      return edit;
     })(),
     productName: r.product_name ?? "",
     productUrl: r.product_url ?? "",
@@ -195,7 +199,7 @@ export function getTemplate(id: number): Template | null {
 
 export function createTemplate(input: TemplateInput): Template {
   assertChannelFree(input.channelId, null);
-  const p = toParams(input);
+  const p = toParams(withDocLook(input, listTemplates()));
   const cols = Object.keys(p);
   const r = getDb()
     .prepare(`INSERT INTO templates (${cols.join(", ")}) VALUES (${cols.map((c) => "@" + c).join(", ")})`)
@@ -206,7 +210,7 @@ export function createTemplate(input: TemplateInput): Template {
 export function updateTemplate(id: number, input: TemplateInput): Template | null {
   if (!getTemplate(id)) return null;
   assertChannelFree(input.channelId, id);
-  const p = toParams(input);
+  const p = toParams(withDocLook(input, listTemplates().filter((t) => t.id !== id)));
   getDb()
     .prepare(
       `UPDATE templates SET ${Object.keys(p)

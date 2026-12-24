@@ -7,11 +7,15 @@ import { localVoiceReady, MODELS_DIR, parseVoiceId } from "../../lib/localVoices
 import { ROOT_DIR } from "../../lib/paths";
 import { REVEAL_EVERY, REVEAL_PAUSE, revealCut, type Reveal } from "../../lib/reveal";
 import { speechTokens, speechText } from "../../lib/speechText";
+import { readDocLook } from "../../lib/docLook";
 import { STUDIO_PYTHON, studioTask } from "../../lib/studioVoices";
 import { masterFilter } from "../../lib/voiceMaster";
 import type { Caption, ScenesFile } from "../../remotion/types";
 import { applyRate, paceProfile, pitchString, scenePace, volumeString, type PaceProfile } from "../../remotion/pace";
 import { exists, readJson, writeJson, type StepContext } from "../context";
+
+/** Documentário: segundos em que só a pergunta está na tela, antes de a voz entrar. */
+export const HOOK_LEAD = 0.9;
 
 export const DEFAULT_FPS = 30;
 const wavName = (id: string, fps: number) => (fps === DEFAULT_FPS ? `${id}.wav` : `${id}-${fps}qps.wav`);
@@ -213,6 +217,7 @@ export async function voice(ctx: StepContext) {
   const cuts = scenes.map((s, i) => (s.reveal ? revealCut(readJson<Word[]>(items[i].words), s.reveal) : null));
   const reveals: Reveal[] = [];
   const allowed = (at: number) => (ctx.format === "short" ? !reveals.length : !reveals.length || at - reveals[reveals.length - 1].end >= REVEAL_EVERY);
+  const hookLead = ctx.format !== "short" && scenes[0]?.visual.punch && readDocLook(ctx.dir) ? HOOK_LEAD : 0;
   let frame = 0;
   for (let i = 0; i < scenes.length; i++) {
     ctx.checkCancelled();
@@ -222,8 +227,10 @@ export async function voice(ctx: StepContext) {
     const at0 = frame / FPS;
     // pausa no meio da fala desta cena
     const cut = cuts[i] && allowed(at0) ? cuts[i]! : 0;
-    const audioSec = rawSec + (cut ? pause : 0);
-    if (cut) reveals.push({ start: at0 + cut, end: at0 + cut + pause, scene: s.id });
+    // documentário: a pergunta da 1ª cena já está na tela antes de a voz começar
+    const lead = i === 0 && hookLead ? hookLead : 0;
+    const audioSec = lead + rawSec + (cut ? pause : 0);
+    if (cut) reveals.push({ start: at0 + lead + cut, end: at0 + lead + cut + pause, scene: s.id });
     // a cena seguinte começa pela revelação: a pausa fica no fim desta, com a imagem parada
     const hold = i + 1 < scenes.length && cuts[i + 1] === 0 && allowed(at0 + audioSec);
     // respiro conforme o ritmo da cena; Shorts têm ritmo rápido: quase sem pausa entre as cenas
@@ -237,14 +244,14 @@ export async function voice(ctx: StepContext) {
     if (!exists(wav)) {
       // acabamento de estúdio (lib/voiceMaster.ts); no ritmo rápido a voz fica um pouco mais presente
       const master = await masterFilter(mp3, (parseInt(items[i].volume, 10) || 0) / 8, ctx.signal);
-      const fit = `apad=whole_dur=${D.toFixed(6)},atrim=0:${D.toFixed(6)}`;
+      const fit = `${lead ? `adelay=${Math.round(lead * 1000)}:all=1,` : ""}apad=whole_dur=${D.toFixed(6)},atrim=0:${D.toFixed(6)}`;
       const c = cut.toFixed(3);
       const chain = cut
         ? `[0:a]aresample=${SAMPLE_RATE},aformat=channel_layouts=mono,${master},asplit[x][y];[x]atrim=0:${c},afade=t=out:st=${Math.max(0, cut - 0.03).toFixed(3)}:d=0.03,apad=pad_dur=${pause}[a];[y]atrim=${c},asetpts=PTS-STARTPTS,afade=t=in:d=0.02[b];[a][b]concat=n=2:v=0:a=1,${fit}[o]`
         : `[0:a]${master},${fit}[o]`;
       await ffmpeg(["-i", mp3, "-filter_complex", chain, "-map", "[o]", "-ar", String(SAMPLE_RATE), "-ac", "1", "-c:a", "pcm_s16le", wav], { signal: ctx.signal });
     }
-    const words = readJson<Word[]>(items[i].words).map((w) => (cut && w.start >= cut - 0.02 ? { ...w, start: w.start + pause, end: w.end + pause } : w));
+    const words = readJson<Word[]>(items[i].words).map((w) => (cut && w.start >= cut - 0.02 ? { ...w, start: w.start + pause, end: w.end + pause } : w)).map((w) => (lead ? { ...w, start: w.start + lead, end: w.end + lead } : w));
     captions.push(...buildCaptions(s.narration, words, frame / FPS, audioSec));
     timeline.push({ id: s.id, startFrame: frame, durationInFrames, audioSec, audioFile: path.relative(ctx.dir, mp3) });
     frame += durationInFrames;

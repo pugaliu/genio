@@ -7,6 +7,7 @@ import { paceProfile, scenePace } from "../pace";
 import { BlurBackground, Captions, countUp, fitFont, itemAt, KenBurns, SANS, SERIF, statSpan, useAppear, useLayout } from "../common";
 import type { RenderScene, VideoProps } from "../types";
 import type { StyleDef } from "./index";
+import { DocScene } from "../doc/scenes";
 
 const shadow = "0 4px 30px rgba(0,0,0,0.6)";
 
@@ -181,7 +182,10 @@ const Grain: React.FC = () => {
   );
 };
 
-const Scene: React.FC<{ scene: RenderScene; video: VideoProps }> = ({ scene, video }) => {
+const Scene: React.FC<{ scene: RenderScene; video: VideoProps }> = (p) => (p.video.doc ? <DocScene {...p} /> : <Classic {...p} />);
+
+/** Visual de antes da identidade por canal: só para refazer vídeos antigos sem mudar a cara deles. */
+const Classic: React.FC<{ scene: RenderScene; video: VideoProps }> = ({ scene, video }) => {
   // ritmo (Fase 23): trechos calmos têm zoom mais lento, trechos acelerados mais intenso
   const zoom = (video.edit?.zoom === "nenhum" ? 0 : video.edit?.zoom === "forte" ? 2.2 : 1) * paceProfile(scenePace(scene, video.edit?.pace ?? 3)).motion;
   const dur = scene.durationInFrames + 20;

@@ -26,6 +26,7 @@ import {
 } from "../../remotion/types";
 import { PLACE_IDS, WEATHERS } from "../../remotion/stick/places/catalog";
 import { placeLines, placePatch } from "../../lib/backdrops";
+import { docLookOf, saveDocLook } from "../../lib/docLook";
 import type { EditStyle } from "../../lib/templateSchema";
 import { applyRate, clampPace, paceProfile } from "../../remotion/pace";
 import { animationCraftLines, documentaryCraftLines, isStoryStyle, isUniversalStory, longCraftLines, noirCraftLines, revealLines, shortCraftLines, styleGuide, voiceCraftLines, weirdWorldLines } from "../../lib/craft";
@@ -69,6 +70,16 @@ const SceneOutSchema = z.object({
     lat: z.number().min(-85).max(85).optional().catch(undefined),
     lon: z.number().min(-180).max(180).optional().catch(undefined),
     stamp: opt(60),
+    // documentário: texto grosso na tela, comparação na mesma escala e corte em camadas (valor errado some, não derruba)
+    punch: opt(90).catch(undefined),
+    punchWord: opt(30).catch(undefined),
+    compare: z
+      .array(z.object({ name: z.string().trim().min(1).max(60), value: opt(30), lat: z.number().min(-85).max(85).optional().catch(undefined), lon: z.number().min(-180).max(180).optional().catch(undefined) }))
+      .min(2)
+      .max(2)
+      .optional()
+      .catch(undefined),
+    layers: z.array(z.object({ name: z.string().trim().min(1).max(60), depth: opt(30) })).min(2).max(6).optional().catch(undefined),
     stick: z
       .object({
         setting: z.enum(PLACE_IDS), // lugar do catálogo (vira place + cenário simples na montagem)
@@ -323,6 +334,9 @@ export async function script(ctx: StepContext) {
 
   ctx.log(`Roteiro: ${n} capítulos, ~${totalWords} palavras (${wpm} palavras/min), em ${blocks.length} bloco(s).`);
 
+  // a cara do canal fica guardada no vídeo: mexer no molde depois não muda o que já foi feito
+  if (ctx.style === "documentario") saveDocLook(ctx.dir, docLookOf(t));
+
   const parts: BlockOut[] = [];
   for (let b = 0; b < blocks.length; b++) {
     ctx.checkCancelled();
@@ -379,7 +393,7 @@ export async function script(ctx: StepContext) {
       t.notes ? `Observações do dono: ${t.notes}` : "",
       ...specials,
       ...(short ? shortCraftLines(fiction, seconds) : longCraftLines(fiction)),
-      ...(ctx.style === "documentario" && !short ? documentaryCraftLines() : []),
+      ...(ctx.style === "documentario" ? documentaryCraftLines(short) : []),
       ...(story ? animationCraftLines() : []),
       ...(universal ? noirCraftLines() : []),
       ...(story && isWeird(t) ? weirdWorldLines() : []),
@@ -412,6 +426,7 @@ export async function script(ctx: StepContext) {
         ? []
         : [
             "- type: stock_image (foto que ilustra), text_card (frase/título curto na tela → heading), quote (citação real → quoteText + quoteAuthor),",
+            ctx.style === "documentario" ? "  compare (dois tamanhos → compare) e section (corte em camadas → layers)," : "  (compare, section e punch não existem neste estilo: não use),",
             "  list (2 a 5 itens curtos → heading + items), stat (número em destaque → statValue + statLabel), map (lugar → place + heading; e lat/lon quando souber).",
             "- searchTerms: SEMPRE 2 ou 3 buscas curtas em INGLÊS (2 a 4 palavras, coisas concretas e fotografáveis) para achar uma imagem de fundo",
             "  em bancos de imagens livres (Wikimedia Commons/Openverse). Ex.: 'medieval castle ruins', 'honey bee flower'. Evite termos abstratos.",

@@ -10,6 +10,7 @@ import { getBundle, serveDir } from "../../lib/remotion";
 import { listMusic, moodFolderTracks } from "../../lib/music";
 import { ffmpeg, mediaDuration } from "../../lib/proc";
 import { backdropsForRender } from "../../lib/backdrops";
+import { plainVisual, readDocLook } from "../../lib/docLook";
 import type { Backdrop } from "../../remotion/stick/places/catalog";
 import { getSetting, SETTING_KEYS } from "../../lib/settings";
 import { updateJob } from "../../lib/jobs";
@@ -94,6 +95,16 @@ export function buildProps(ctx: StepContext, baseUrl: string): VideoProps {
   const tp = ctx.template;
   const ctaId = ctx.format !== "short" && tp.productName && tp.productPromo.onScreen ? findProductScene(scenesFile.scenes, tp.productName) : null;
   const cta = ctaId ? { name: tp.productName, line: tp.productPromo.onScreenText || linkInDescription(tp.language) } : null;
+  // identidade do canal de documentário (lib/docLook.ts): só nos vídeos cujo roteiro já nasceu com ela
+  const doc = ctx.style === "documentario" ? readDocLook(ctx.dir) : null;
+  const visualOf = (i: number) => {
+    const v = stickVisual(i);
+    if (!doc) return plainVisual(v);
+    if (v.type !== "map" || typeof v.lat !== "number" || typeof v.lon !== "number") return v;
+    // a câmera do globo parte do último lugar mostrado, se for outro
+    const prev = scenesFile.scenes.slice(0, i).reverse().find((s) => s.visual.type === "map" && typeof s.visual.lat === "number" && typeof s.visual.lon === "number")?.visual;
+    return prev && Math.hypot(prev.lat! - v.lat, prev.lon! - v.lon) > 1 ? { ...v, from: { lat: prev.lat!, lon: prev.lon! } } : v;
+  };
   const url = (rel: string | undefined) => (rel ? `${baseUrl}/${rel.split(path.sep).join("/")}` : null);
   const scenes: RenderScene[] = scenesFile.scenes.map((s, i) => {
     const t = byId.get(s.id);
@@ -116,7 +127,7 @@ export function buildProps(ctx: StepContext, baseUrl: string): VideoProps {
       ...(revealed.has(s.id) ? { reveal: true } : {}),
       narration: s.narration,
       ...(s.pace ? { pace: s.pace } : {}),
-      visual: stickVisual(i),
+      visual: visualOf(i),
       imageUrl: url(v?.image),
       blurUrl: url(v?.blur),
       ...(cta && s.id === ctaId ? { cta } : {}),
@@ -144,6 +155,7 @@ export function buildProps(ctx: StepContext, baseUrl: string): VideoProps {
     ...(styled ? { captionStyle: cs } : {}),
     // estilo aprendido (Fase 12): a receita vai junto (cópia guardada no job na 1ª vez)
     ...(ctx.style === "aprendido" ? { custom: learnedSpecForJob(ctx.dir, ctx.template.learnedStyleId) } : {}),
+    ...(doc ? { doc } : {}),
     scenes,
     captions: styled ? regroupCaptions(captions, cs.wordsPerLine) : captions,
   };

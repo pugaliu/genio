@@ -11,12 +11,15 @@ export const isUniversalStory = (style: string): boolean => style === "noir";
 /** Guia de cada estilo com fotos/textos: o que mostrar, em que ordem e o que evitar. */
 const STYLE_GUIDES: Partial<Record<VisualStyleId, string[]>> = {
   documentario: [
-    "Estilo visual: DOCUMENTÁRIO. Mistura-alvo: ~60% stock_image; o resto map, stat, quote, text_card e list, sempre com motivo.",
+    "Estilo visual: DOCUMENTÁRIO. Mistura-alvo: ~50% stock_image, ~20% map (globo), ~15% compare/section/stat (desenhos que explicam), ~15% quote, text_card e list. Sempre com motivo.",
     "- Monte em SEQUÊNCIAS de 3 a 5 cenas que se completam: plano geral do lugar → pessoa ou rosto → detalhe/objeto → documento, mapa ou número. Nunca 3 cenas seguidas com o mesmo tipo de imagem.",
     "- Troque de imagem quando a informação dela acabou, não por relógio: detalhe rico pode ficar mais; imagem simples sai logo.",
-    "- map: use SEMPRE que a narração citar um lugar novo ou um deslocamento. Preencha place, lat e lon (graus decimais; sul e oeste negativos): o Gênio desenha um mapa-múndi animado que viaja até o ponto.",
-    "- stamp: selo curto de data e/ou lugar no canto da imagem (ex.: '6 JUN 1944 · NORMANDIA', até 40 letras). Use quando a história muda de tempo ou de lugar, e só com data/lugar confirmados na pesquisa.",
-    "- stat: um número por vez, com comparação que dê a dimensão. quote: só citação REAL que esteja na pesquisa, com autor; sem fonte, conte em narração.",
+    "- punch: 1 a 5 palavras GROSSAS sobre a foto, a palavra-chave da frase ('SÓ 65 KM', 'NINGUÉM VOLTOU'), nunca a frase inteira. Ponha em 1 de cada 2 ou 3 cenas de foto (vale também em molde de 'pouco texto'). punchWord: a palavra do punch que a voz também diz nessa cena, escrita igual; ela acende na cor do canal no instante em que é dita.",
+    "- map: use SEMPRE que a narração citar um lugar novo ou um deslocamento. Preencha place, lat e lon (graus decimais; sul e oeste negativos): o Gênio voa num globo iluminado do último lugar mostrado até o novo.",
+    "- compare: dois tamanhos lado a lado ('Chile, 4.270 km' × 'Brasil, 4.378 km'). Preencha compare com 2 itens (name, value com unidade) e heading curto. Para PAÍSES, ponha lat e lon de um ponto dentro de cada um: viram as silhuetas na mesma escala. Só com números da pesquisa e na mesma unidade.",
+    "- section: corte do chão, do mar, de um prédio ou de uma trincheira em camadas. Preencha layers de cima para baixo (name, depth: '3.700 m'), na ordem em que a voz fala; 3 a 5 camadas. Só com medidas da pesquisa; sem medida, deixe depth vazio.",
+    "- stamp: selo curto de data e/ou lugar no canto da imagem (ex.: '6 JUN 1944 · NORMANDIA', até 40 letras). Use quando a história muda de tempo ou de lugar, e só com data/lugar confirmados na pesquisa. Não use stamp e punch na mesma cena.",
+    "- stat: um número por vez, gigante, com statLabel que dá a dimensão ('do mar à fronteira'). quote: só citação REAL que esteja na pesquisa, com autor; sem fonte, conte em narração.",
     "- searchTerms: época + lugar + coisa concreta ('1944 soldiers landing craft', 'medieval manuscript page'); evite 'war', 'history', 'sadness'.",
   ],
   keynote: [
@@ -84,16 +87,33 @@ export function longCraftLines(story: boolean): string[] {
   ].filter(Boolean);
 }
 
-/** Documentário "dark" (sem rosto): tom, tensão e silêncio. */
-export function documentaryCraftLines(): string[] {
+/** Documentário sem rosto: pergunta na tela, escalada, dúvidas encadeadas, tom e silêncio (docs/PESQUISA-DOCUMENTARIO.md). */
+export function documentaryCraftLines(short = false): string[] {
+  const hook = "- Cena 1: visual.punch = a PERGUNTA do vídeo em até 9 palavras (ela aparece na tela antes de a voz falar). A narração da cena 1 já é a história, não a leitura da pergunta.";
+  if (short) return ["", "## Documentário curto", hook, "- Uma pergunta, dois fatos que se contradizem, uma resposta. Sobriedade com mortes: consequência, não detalhe gráfico."];
   return [
     "",
-    "## Tom de documentário",
-    "- Comece DENTRO de um instante: data, lugar, uma pessoa fazendo algo, um detalhe físico. O contexto entra depois, só o necessário para a próxima cena.",
+    "## Estrutura de documentário",
+    hook,
+    "- Primeiros 15 s em ESCALADA: comece no pequeno e concreto que qualquer um reconhece (um objeto, um gesto, uma pessoa num instante com data e lugar) e, a cada cena, abra ou aprofunde (a rua → a cidade → o país no globo; a areia → o fundo do mar → o interior da Terra).",
+    "- Monte a pergunta com DOIS FATOS QUE NÃO COMBINAM ('o país é quase tão comprido quanto o Brasil; em um ponto, tem 65 km'). Os dois precisam estar na pesquisa.",
+    "- Cada resposta abre a próxima dúvida. A promessa da abertura só é paga perto do fim; no meio, entregue respostas parciais de verdade.",
+    "- Pelo menos UMA cena real por capítulo: ano, lugar, quantas pessoas e o que elas fizeram ali. É ela que segura quem está cansado de dados.",
     "- Conte por pessoas: alguém quer algo, algo impede, há um preço. Números entram para dar a dimensão do que aconteceu com ela.",
+    "- Algo novo na tela a cada ~4 s: foto, palavra grossa, globo, comparação ou número. A voz explica; a tela mostra UMA coisa.",
+    "",
+    "## Tom",
     "- Alterne o grande e o pequeno: mapa ou número → uma pessoa ou objeto. Alterne também a tensão: depois de um trecho pesado, um respiro (pace menor).",
     "- Antes da revelação, uma frase curtíssima sozinha numa cena. O silêncio em volta dela faz o trabalho; não adjetive ('chocante', 'incrível', 'inacreditável').",
     "- Onde as versões divergem, diga. Sobriedade com mortes e violência: consequência, não detalhe gráfico.",
+  ];
+}
+
+/** Título de documentário: o conhecido + o que deveria acontecer e não acontece. */
+export function documentaryTitleLines(): string[] {
+  return [
+    "- Documentário: pelo menos 3 dos títulos do brainstorm seguem 'algo que todo mundo conhece + o que deveria acontecer e não aconteceu' (ex. de forma: 'Por que X nunca Y?'). A contradição precisa ser verdadeira e estar respondida no vídeo.",
+    "- Sem explicação entre parênteses no fim e sem entregar a resposta no título.",
   ];
 }
 

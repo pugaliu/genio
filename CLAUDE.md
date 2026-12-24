@@ -87,7 +87,7 @@ Cada etapa grava em `data/jobs/<id>/` e pode ser retomada. Lista em `lib/steps.t
 
 Registro em `remotion/styles/index.ts` (`STYLES`) e em `VISUAL_STYLES` (`lib/templateSchema.ts`). Todos recebem a mesma estrutura de `scenes.json` e suportam Shorts (nativo vertical ou cena 16:9 encaixada com fundo desfocado).
 
-- `documentario` — imagens com Ken Burns, transições suaves, cartões e citações.
+- `documentario` — fotos em movimento com **identidade por canal** (`remotion/doc/`): cor de fundo + UM destaque, letra e linha-assinatura em toda cena. `editStyle.docLook` no molde (null = automática pelo nicho, sem repetir a de outro molde: `lib/docLook.ts`); o roteiro grava `doc-look.json` no job e **vídeo sem esse arquivo mantém o visual antigo dourado** (`Classic` em `styles/documentario.tsx`). Campos: `visual.punch`/`punchWord` (palavras grossas; a marcada acende quando é dita; na cena 1 é a pergunta, na tela 0,9 s antes da voz, `HOOK_LEAD`), tipos `compare` (dois tamanhos; países viram silhuetas na mesma escala) e `section` (corte em camadas com régua), que nos outros estilos viram lista (`plainVisual`); `map` com lat/lon = globo iluminado (`doc/globe.tsx`) que parte do último lugar. Regras de roteiro e título em `lib/craft.ts`. Origem: `docs/PESQUISA-DOCUMENTARIO.md`. Teste: `npm run test:documentary [-- --render] [--v] [--video]`; amostras da tela: `scripts/make-doc-samples.ts`.
 - `keynote` — slides limpos animados: títulos, listas, números grandes.
 - `terminal` — texto sendo digitado estilo terminal/ASCII.
 - `colagem` — scrapbook: polaroides com fita, recortes de revista, post-its.

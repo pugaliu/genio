@@ -16,6 +16,7 @@ import {
   type TemplateInput,
 } from "@/lib/templateSchema";
 import { SOUND_MOODS } from "@/lib/soundCatalog";
+import { DOC_FONTS, DOC_LINES, DOC_PALETTES, type DocLook } from "@/remotion/doc/look";
 import { Field, input, Section } from "./ui";
 
 /** Estilo aprendido aprovado (Fase 12), como vem de /api/learned-styles?approved=1. */
@@ -104,6 +105,77 @@ function Segmented<T extends string | number>({ value, options, onChange }: { va
   );
 }
 
+/** Amostra pintada na cor do canal: letra e linha são desenhos do próprio Remotion usados como máscara (scripts/make-doc-samples.ts). */
+function DocSample({ look }: { look: DocLook }) {
+  const pal = DOC_PALETTES.find((p) => p.id === look.palette)!;
+  const mask = (file: string, color: string) => ({ background: color, WebkitMask: `url(/style-previews/doc/${file}.png) center/100% 100%`, mask: `url(/style-previews/doc/${file}.png) center/100% 100%` });
+  return (
+    <div role="img" aria-label="Amostra da cor, da letra e da linha do canal" className="relative aspect-video">
+      <div className="absolute inset-0" style={mask(`letra-${look.font}`, "#fff")} />
+      <div className="absolute inset-0" style={mask(`letra-${look.font}-cor`, pal.accent)} />
+      <div className="absolute inset-0" style={mask(`linha-${look.line}`, pal.accent)} />
+    </div>
+  );
+}
+
+/** Cor, letra e linha-assinatura do canal de documentário. */
+function DocLookPicker({ look, onChange }: { look: DocLook | null; onChange: (l: DocLook | null) => void }) {
+  const cur: DocLook = look ?? { palette: "campanha", font: "placa", line: "rota" };
+  const pal = DOC_PALETTES.find((p) => p.id === cur.palette)!;
+  const set = (patch: Partial<DocLook>) => onChange({ ...cur, ...patch });
+  return (
+    <div className="mt-5 rounded-xl border border-line p-4">
+      <p className="text-sm font-semibold">Identidade do canal</p>
+      <p className="mt-0.5 text-xs text-muted">
+        Uma cor, uma letra e uma linha que aparecem em toda cena, para o canal ser reconhecido num quadro só. O Gênio escolhe pelo nicho e não repete a de outro molde seu. Vale para os vídeos novos.
+      </p>
+      {look ? (
+        <div className="mt-3 grid gap-4 lg:grid-cols-[1fr_300px]">
+          <div className="space-y-3">
+            <div className="flex flex-wrap gap-2">
+              {DOC_PALETTES.map((p) => (
+                <button key={p.id} type="button" title={p.hint} onClick={() => set({ palette: p.id })} className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs ${cur.palette === p.id ? "border-accent ring-2 ring-accent/40" : "border-line hover:border-accent"}`}>
+                  <span className="flex h-5 w-8 items-end overflow-hidden rounded" style={{ background: p.base }}>
+                    <span className="h-1.5 w-full" style={{ background: p.accent }} />
+                  </span>
+                  {p.label}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <label className="text-xs text-muted">
+                Letra
+                <select className={input} value={cur.font} onChange={(ev) => set({ font: ev.target.value as DocLook["font"] })}>
+                  {DOC_FONTS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+                </select>
+              </label>
+              <label className="text-xs text-muted">
+                Linha
+                <select className={input} value={cur.line} onChange={(ev) => set({ line: ev.target.value as DocLook["line"] })}>
+                  {DOC_LINES.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
+                </select>
+              </label>
+              <button type="button" className="self-end pb-2 text-xs underline" onClick={() => onChange(null)}>
+                deixar o Gênio escolher ao salvar
+              </button>
+            </div>
+          </div>
+          <div className="overflow-hidden rounded-lg" style={{ background: pal.base }}>
+            <DocSample look={cur} />
+          </div>
+        </div>
+      ) : (
+        <p className="mt-3 text-xs">
+          Automática: o Gênio escolhe quando você salvar.{" "}
+          <button type="button" className="underline" onClick={() => onChange(cur)}>
+            escolher agora
+          </button>
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function EditStyleSection({
   t,
   setT,
@@ -180,6 +252,8 @@ export function EditStyleSection({
         Quer o estilo de outro vídeo? <Link href="/moldes/estilo" className="underline">🎓 Aprender estilo</Link>: coloque 5 a 10 prints numa pasta e o Gênio cria um estilo novo, com prévia
         para você aprovar.
       </p>
+
+      {t.visualStyle === "documentario" && <DocLookPicker look={e.docLook ?? null} onChange={(docLook) => setE({ docLook })} />}
 
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
         <Field

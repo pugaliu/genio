@@ -15,12 +15,17 @@ import { paceProfile, scenePace } from "./pace";
 import { learnedFontCss } from "./learned";
 import { ChannelAvatar, ChannelBanner, ChannelWatermark, sampleKit } from "./kit/ChannelKit";
 import { ProductCta } from "./cta";
+import { GlobeScene } from "./doc/globe";
+import { docTheme, type DocLook } from "./doc/look";
+import { loadDocFont, SignLine } from "./doc/parts";
 import { atlasLook, AtlasScene, hasAtlas, Stamp } from "./atlas";
 
 loadBaloo("normal", { weights: ["800"], subsets: ["latin", "latin-ext"] });
 
 export const Video: React.FC<VideoProps> = (props) => {
   const style = STYLES[props.style] ?? STYLES.documentario;
+  const doc = props.style === "documentario" && props.doc ? docTheme(props.doc) : null; // identidade do canal de documentário
+  if (doc) loadDocFont(props.doc!.font);
   const last = props.scenes.length - 1;
   const short = props.format === "short" || props.height > props.width;
   const framed = short && !style.nativeVertical;
@@ -42,10 +47,10 @@ export const Video: React.FC<VideoProps> = (props) => {
   const links: (Link | null)[] = props.scenes.map((s, i) => (i && props.edit?.link ? linkBetween(scaled(props.scenes[i - 1]), scaled(s), style.ownCamera === true) : null));
   const overlap = (i: number) => links[i]?.frames ?? fadeOf(i);
   return (
-    <AbsoluteFill style={{ background: props.custom?.palette.background ?? style.background }}>
+    <AbsoluteFill style={{ background: props.custom?.palette.background ?? doc?.base ?? style.background }}>
       {props.scenes.map((s0, i) => {
         const s = scaled(s0);
-        const atlas = look && hasAtlas(s.visual) ? <AtlasScene scene={s} look={look} /> : null;
+        const atlas = look && hasAtlas(s.visual) ? doc ? <GlobeScene scene={s} th={doc} /> : <AtlasScene scene={s} look={look} /> : null;
         const scene = atlas ?? (
           <SceneMotion
             dyn={dyn}
@@ -79,7 +84,7 @@ export const Video: React.FC<VideoProps> = (props) => {
             </Linked>
             {look && s0.visual.stamp && !atlas && (!s0.isChapterStart || short) && <Stamp text={s0.visual.stamp} look={look} dur={s.durationInFrames} />}
             {/* Fase 13: chamada do produto animada na tela (por cima da cena; sai antes da troca) */}
-            {s0.cta && <ProductCta cta={{ ...s0.cta, accent: s0.cta.accent ?? props.custom?.palette.accent ?? style.accent }} durationInFrames={s.durationInFrames} raised={!short && (props.burnSubtitles || !!props.captionStyle)} />}
+            {s0.cta && <ProductCta cta={{ ...s0.cta, accent: s0.cta.accent ?? props.custom?.palette.accent ?? doc?.accent ?? style.accent }} durationInFrames={s.durationInFrames} raised={!short && (props.burnSubtitles || !!props.captionStyle)} />}
           </Sequence>
         );
       })}
@@ -89,8 +94,8 @@ export const Video: React.FC<VideoProps> = (props) => {
       ) : short ? (
         <ShortCaptions
           captions={props.captions}
-          font={props.custom ? learnedFontCss(props.custom.headingFont) : style.shortFont}
-          accent={props.custom?.palette.accent ?? style.accent}
+          font={props.custom ? learnedFontCss(props.custom.headingFont) : (doc?.font ?? style.shortFont)}
+          accent={props.custom?.palette.accent ?? doc?.accent ?? style.accent}
           y={style.shortCaptionY}
         />
       ) : (
@@ -145,8 +150,27 @@ const sample: VideoProps = {
   ],
 };
 
+/** Amostra da letra ou da linha para a tela de Moldes, em fundo transparente (scripts/make-doc-samples.ts). */
+const DocSample: React.FC<{ font: DocLook["font"] | null; line: DocLook["line"] | null; part: "texto" | "cor" }> = ({ font, line, part }) => {
+  if (font) loadDocFont(font);
+  const th = docTheme({ palette: "campanha", font: font ?? "placa", line: line ?? "rota" });
+  return (
+    <AbsoluteFill style={{ alignItems: "center", justifyContent: "center" }}>
+      {font && (
+        <div style={{ fontFamily: th.font, fontWeight: th.weight, fontSize: 92 * th.k, lineHeight: 1.08, textAlign: "center", marginTop: -50 }}>
+          <span style={{ color: part === "texto" ? "white" : "transparent" }}>NINGUÉM</span>
+          <br />
+          <span style={{ color: part === "cor" ? "white" : "transparent" }}>VOLTOU</span>
+        </div>
+      )}
+      {line && <div style={{ position: "absolute", bottom: 62 }}><SignLine th={th} width={400} /></div>}
+    </AbsoluteFill>
+  );
+};
+
 export const RemotionRoot: React.FC = () => (
   <>
+    <Composition id="DocSample" component={DocSample} durationInFrames={1} fps={30} width={640} height={360} defaultProps={{ font: "placa", line: null, part: "texto" }} />
     <Composition
       id="Main"
       component={Video}

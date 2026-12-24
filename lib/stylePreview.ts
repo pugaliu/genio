@@ -137,6 +137,20 @@ export function demoProps(name: string, base: string, frames = 66): VideoProps {
     }
     return finish(style, scenes, frames, { edit: { transition: "fade", zoom: "suave", dynamics: 2 } });
   }
+  if (name === "documentario") {
+    const F = 84;
+    return finish(
+      style,
+      [
+        scene(0, F, { type: "stock_image", searchTerms: [], punch: "Por que ninguém copiou esta cor?", punchWord: "ninguém" }, "Por séculos, ninguém copiou esta cor.", "img1", base),
+        { ...scene(1, F, { type: "map", searchTerms: [], place: "Afeganistão", heading: "A mina de lápis-lazúli", lat: 35.9, lon: 70.8 }, "Ela vinha de uma montanha.", null, base) },
+        scene(2, F, { type: "section", searchTerms: [], heading: "Dentro da mina", layers: [{ name: "Encosta", depth: "0 m" }, { name: "Mármore", depth: "120 m" }, { name: "Pedra azul", depth: "250 m" }] }, "Encosta, mármore e pedra azul.", "img1", base),
+        scene(3, F, { type: "stock_image", searchTerms: [], punch: "Mais cara que ouro", punchWord: "ouro" }, "Mais cara que ouro.", "img2", base),
+      ],
+      F,
+      { edit: { transition: "fade", zoom: "suave", dynamics: 2 }, doc: { palette: "abismo", font: "placa", line: "relevo" } },
+    );
+  }
   if (name === "documentario-dark") {
     const F = 78;
     return finish(
@@ -148,7 +162,7 @@ export function demoProps(name: string, base: string, frames = 66): VideoProps {
         scene(3, F, { type: "stock_image", searchTerms: [], stamp: "1503 · Florença" }, "Quem era ela?", "img1", base),
       ],
       F,
-      { edit: { transition: "corte", zoom: "suave", dynamics: 1 } },
+      { edit: { transition: "corte", zoom: "suave", dynamics: 1 }, doc: { palette: "dossie", font: "arquivo", line: "fita" } },
     );
   }
   const scenes = [
