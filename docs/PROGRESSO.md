@@ -323,3 +323,11 @@ FASE V2-30 CONCLUIDA — títulos inteligentes: o Claude vê os outliers do nich
 - **Documentário:** montanhas de verdade no globo e corte do terreno com altitude real entre dois lugares (NOAA ETOPO 2022).
 - **Vídeos antigos não mudam:** 118 quadros comparados com a versão anterior; 117 idênticos e 1 com diferença de arredondamento invisível (1 nível em 255).
 - **Testado:** `test:cine` (novo, com folhas dos 3 visuais em 16:9 e vertical e um vídeo real de 17 s com voz), documentary, craft, captions, titles, templates, pace, motion, sounds, scene-edit, quality, thumb-refs, infoproduct, setup, places, stick, stick-art, typecheck, lint e build. **Não testado:** roteiro escrito pelo Claude com os campos novos.
+
+## Vídeo de teste do Stickerman Noir e memória da compilação (24/12/2026)
+
+- **Vídeo real com roteiro do Claude** (job 14, "o golpista que vendeu a Torre Eiffel", 3 min 29 s). Nota **7 → 7,5** depois das correções: thumbnail 4 → 7,3, imagem × narração 6,3 → 7,1. **Dinamismo ficou em 6,8, abaixo do corte.** Não foi postado.
+- **Corrigido no estilo** (vale para os três com direção de cinema): história antes de 1975 sem computador, TV, semáforo nem arranha-céu (`eras`); máquina de escrever e papel no lugar de quadro de giz; chapéu de feltro; objeto na mão desde o começo da cena; ano aparece pronto, sem contar do zero; sem chuva dentro de casa; thumbnail com quadros próprios (`poster`), rosto à direita e espaço para o texto; tamanho do roteiro calculado pela velocidade real das vozes do Estúdio (`STUDIO_WPM`).
+- **Ainda fraco, segundo a avaliação:** número parado na tela por 11 s, mesmo cenário em 3 cenas, polícia mostrada como vulto.
+- **Memória:** `next build` lia todos os vídeos de `data/` e chegava a 11,1 GB (12,5 GB reservados num processo), deixando o PC sem memória. Com `scripts/hide-node-fs.cjs`: 1,6 GB, e a etapa de compilar caiu de 75 s para 16 s. O render de um vídeo curto usa 1,9 GB.
+- **Testado:** cine, documentary, craft, captions, titles, templates, pace, motion, sounds, scene-edit, quality, thumb-refs, infoproduct, setup, places, stick-library, stick-art, typecheck, lint e build; 91 de 91 quadros do palitinho clássico idênticos. **Não testado:** Short inteiro no Stickerman Noir.

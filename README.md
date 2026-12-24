@@ -32,7 +32,7 @@ Depois dá para voltar ao guia pelo ícone 🧭 no menu.
 ## Como usar
 
 - **Ideias** — escreva o que procura ("cace 15 ideias de histórias de terror") e veja os vídeos que mais explodiram. Precisa de uma chave grátis do YouTube (o guia ensina a pegar).
-- **Moldes** — um molde por canal (voz, estilo visual, ritmo, roteiro, thumbnail). Já vêm 6 prontos: *Stickerman Noir* (animação 2D em preto, branco e vermelho para qualquer assunto), *Espantalho* (histórias de fazenda em animação de palitinho), *Frente de Batalha* (documentário de história militar) *Mundo Torto* (humor em palitinho) e dois para Shorts: *Mundo Estranho* (situações absurdas em palitinho) e *Mundo 3D* (animação 3D).
+- **Moldes** — um molde por canal (voz, estilo visual, ritmo, roteiro, thumbnail). Já vêm 6 prontos: *Stickerman Noir* (animação 2D com cara de filme noturno, para qualquer assunto), *Espantalho* (histórias de fazenda em animação de palitinho), *Frente de Batalha* (documentário de história militar), *Mundo Torto* (humor em palitinho) e dois para Shorts: *Mundo Estranho* (situações absurdas em palitinho) e *Mundo 3D* (animação 3D).
 - **Produção** — fila de vídeos. Comece com um vídeo de ~2 minutos para testar.
 - **Upload** — confira o vídeo, troque título/thumbnail e agende. O Gênio posta pelo seu Chrome (você conecta o canal uma vez na Config).
 - **Painel** — inscritos, views e horas de cada canal.
@@ -48,6 +48,6 @@ Seus vídeos, canais e chaves ficam só no seu PC, na pasta `data\`. Ela não va
 
 ## Créditos dos desenhos e movimentos do palitinho
 
-- Mapas dos documentários: fronteiras do [Natural Earth](https://www.naturalearthdata.com) (domínio público), pelo pacote world-atlas. Animação 3D: [three.js](https://threejs.org) (MIT).
+- Mapas dos documentários: fronteiras do [Natural Earth](https://www.naturalearthdata.com) (domínio público), pelo pacote world-atlas; relevo da [NOAA ETOPO 2022](https://www.ncei.noaa.gov/products/etopo-global-relief-model). Animação 3D: [three.js](https://threejs.org) (MIT).
 - Desenhos: [Tabler Icons](https://tabler.io/icons) (MIT) e [Game-icons.net](https://game-icons.net) (CC BY 3.0, Lorc, Delapouite e colaboradores). Quando um vídeo usa desenhos do Game-icons, o crédito entra sozinho na descrição.
 - Movimentos: "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217." (conversão para BVH: B. Hahne)

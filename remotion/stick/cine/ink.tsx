@@ -15,7 +15,9 @@ const blinks = (t: number, seed: number) => {
 };
 
 /** Cabeça centrada em (0,0), olhando para a direita. Quem usa espelha e aumenta. */
-export const InkHead: React.FC<{ face: Face; look: Look | null; t: number; pal: CinePalette; seed?: number; fill?: string }> = ({ face, look, t, pal, seed = 0, fill }) => {
+export const InkHead: React.FC<{ face: Face; look: Look | null; t: number; pal: CinePalette; seed?: number; fill?: string; wear?: Wear }> = ({ face, look, t, pal, seed = 0, fill, wear }) => {
+  // chapéu de palha só com roupa de roça; com terno, casaco ou uniforme é de feltro, no tom da roupa
+  const felt = wear && !["xadrez", "avental", "camisa"].includes(wear.outfit) ? mix(wearHex(wear.color, pal), pal.ink, 0.45) : undefined;
   const shut = face === "dormindo" || (face !== "medo" && blinks(t, seed));
   const paper = face === "zumbi" ? "#d8f0b0" : pal.paper;
   const skin = fill ?? pal.ink;
@@ -46,7 +48,7 @@ export const InkHead: React.FC<{ face: Face; look: Look | null; t: number; pal: 
       </g>
       {/* luz de trás; o cabelo e o chapéu passam por cima dela */}
       <path d="M-15 -31 A 34.5 34.5 0 0 0 -9 33.3" stroke={pal.rim} strokeWidth={4.4} />
-      {look && <HeadAccessory hx={0} hy={0} dir={1} look={look} r={R} />}
+      {look && <HeadAccessory hx={0} hy={0} dir={1} look={look} r={R} felt={felt} />}
     </g>
   );
 };
@@ -162,7 +164,7 @@ export const InkFigure: React.FC<{ b: Body; dir: number; look2?: number; face: F
         <Torso wear={wear} pal={pal} flare={flare} dim={dim} />
       </g>
       <g transform={`translate(${hx.toFixed(1)} ${(hy - 5).toFixed(1)}) rotate(${(tilt * 0.55).toFixed(2)}) scale(${hd * 1.24} 1.24)`} opacity={1 - dim * 0.25}>
-        <InkHead face={face} look={look} t={t} pal={pal} seed={seed} fill={skin} />
+        <InkHead face={face} look={look} t={t} pal={pal} seed={seed} fill={skin} wear={wear} />
       </g>
       {arm(b.re, b.rh, c)}
     </g>

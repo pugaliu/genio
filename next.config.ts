@@ -11,6 +11,11 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   turbopack: {
     rules: {
+      // não deixa a compilação ler data/ (consumia a memória toda do PC)
+      "*.ts": {
+        condition: { all: [{ not: "foreign" }, { content: /from "node:(fs|path)"/ }] },
+        loaders: ["./scripts/hide-node-fs.cjs"],
+      },
       "*.css": {
         loaders: ["@tailwindcss/turbopack"],
         as: "*.css",

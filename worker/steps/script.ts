@@ -166,9 +166,11 @@ export function blockSchema(chapterCount: number) {
 }
 type BlockOut = z.infer<ReturnType<typeof blockSchema>>;
 
-export function wordsPerMinute(rate: string): number {
+const STUDIO_WPM = 112; // as vozes do Estúdio respiram mais (medido num vídeo real de 374 palavras: 3 min 29 s com as pausas)
+
+export function wordsPerMinute(rate: string, voiceId = ""): number {
   const pct = parseInt(rate, 10) || 0;
-  return Math.round(BASE_WPM * (1 + pct / 100));
+  return Math.round((voiceId.startsWith("studio:") ? STUDIO_WPM : BASE_WPM) * (1 + pct / 100));
 }
 
 export const countWords = (s: string) => s.split(/\s+/).filter(Boolean).length;
@@ -338,7 +340,7 @@ export async function script(ctx: StepContext) {
   const t = ctx.template;
   const n = research.chapters.length;
   // o ritmo do molde também acelera/desacelera a voz (Fase 23): o tamanho do roteiro acompanha
-  const wpm = wordsPerMinute(applyRate(t.voiceRate, paceProfile(t.editStyle.pace).rateDelta));
+  const wpm = wordsPerMinute(applyRate(t.voiceRate, paceProfile(t.editStyle.pace).rateDelta), t.voiceId);
   const totalWords = Math.round(ctx.minutes * wpm);
   // em roteiros longos o Claude costuma escrever ~10% a menos do que o pedido; pedimos um pouco mais
   const wordsPerChapter = Math.round((totalWords * (ctx.minutes >= 5 ? 1.12 : 1)) / n);

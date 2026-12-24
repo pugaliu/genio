@@ -20,7 +20,7 @@ const beyond = (a: P, b: P, d: number): P => {
 const angle = (a: P, b: P) => (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
 
 /** Atrás do boneco: o que está no cenário. `x` = lugar da ação. */
-export const ToolBack: React.FC<{ action: Action; b: Body; x: number; t: number }> = ({ action, b, x, t }) => {
+export const ToolBack: React.FC<{ action: Action; b: Body; x: number; t: number; /** escreve em papel, não na lousa */ paper?: boolean; /** história de época */ old?: boolean }> = ({ action, b, x, t, paper, old }) => {
   const s = { stroke: INK, strokeWidth: 6, strokeLinejoin: "round" as const, strokeLinecap: "round" as const };
   switch (action) {
     case "sentar":
@@ -43,10 +43,10 @@ export const ToolBack: React.FC<{ action: Action; b: Body; x: number; t: number 
       return (
         <g {...s}>
           <path d={`M${x + 90} ${GROUND} L ${x + 130} ${GROUND - 420} M${x + 330} ${GROUND} L ${x + 290} ${GROUND - 420}`} strokeWidth={10} />
-          <rect x={x + 62} y={GROUND - 400} width={296} height={210} rx={6} fill="#2f5d46" />
+          <rect x={x + 62} y={GROUND - 400} width={296} height={210} rx={6} fill={paper ? "#efe4c8" : "#2f5d46"} />
           {[0, 1, 2].map((i) => {
             const k = Math.max(0, Math.min(1, t / 1.6 - i * 0.8));
-            return k > 0 && <path key={i} d={`M${x + 90} ${GROUND - 350 + i * 52} q 20 -22 40 0 t 40 0 t 40 0 t 40 0 t 40 0`} fill="none" stroke="#f4f4ec" strokeWidth={6} strokeDasharray={260} strokeDashoffset={260 * (1 - k)} />;
+            return k > 0 && <path key={i} d={`M${x + 90} ${GROUND - 350 + i * 52} q 20 -22 40 0 t 40 0 t 40 0 t 40 0 t 40 0`} fill="none" stroke={paper ? "#4a3f4d" : "#f4f4ec"} strokeWidth={6} strokeDasharray={260} strokeDashoffset={260 * (1 - k)} />;
           })}
         </g>
       );
@@ -76,8 +76,18 @@ export const ToolBack: React.FC<{ action: Action; b: Body; x: number; t: number 
         <g {...s}>
           <path d={`M${x + 40} ${GROUND} L ${x + 40} ${GROUND - 176} M${x + 230} ${GROUND} L ${x + 230} ${GROUND - 176}`} strokeWidth={10} />
           <rect x={x + 20} y={GROUND - 190} width={230} height={16} rx={4} fill={WOOD} />
-          <path d={`M${x + 62} ${GROUND - 194} L ${x + 160} ${GROUND - 194} L ${x + 190} ${GROUND - 268}`} fill="none" strokeWidth={9} />
-          <path d={`M${x + 156} ${GROUND - 200} L ${x + 182} ${GROUND - 262}`} stroke="#8fd3ff" strokeWidth={5} opacity={0.6 + 0.4 * Math.abs(sin(t * 5))} />
+          {old ? (
+            <>
+              <rect x={x + 98} y={GROUND - 282 - ((t * 9) % 26)} width={62} height={66} fill="#efe4c8" strokeWidth={4} />
+              <path d={`M${x + 70} ${GROUND - 192} L ${x + 84} ${GROUND - 232} H ${x + 176} L ${x + 190} ${GROUND - 192} Z`} fill="#2c2a33" />
+              <path d={`M${x + 78} ${GROUND - 238} H ${x + 182}`} strokeWidth={13} />
+            </>
+          ) : (
+            <>
+              <path d={`M${x + 62} ${GROUND - 194} L ${x + 160} ${GROUND - 194} L ${x + 190} ${GROUND - 268}`} fill="none" strokeWidth={9} />
+              <path d={`M${x + 156} ${GROUND - 200} L ${x + 182} ${GROUND - 262}`} stroke="#8fd3ff" strokeWidth={5} opacity={0.6 + 0.4 * Math.abs(sin(t * 5))} />
+            </>
+          )}
         </g>
       );
     case "cortar_lenha": {
@@ -125,7 +135,7 @@ export const ToolBack: React.FC<{ action: Action; b: Body; x: number; t: number 
 };
 
 /** Na frente do boneco: o que ele segura. */
-export const ToolFront: React.FC<{ action: Action; b: Body; dir: number; x: number; t: number }> = ({ action, b, dir, x, t }) => {
+export const ToolFront: React.FC<{ action: Action; b: Body; dir: number; x: number; t: number; /** já há um objeto da história na mão (mala, pacote): não desenha a caixa */ held?: boolean; old?: boolean }> = ({ action, b, dir, x, t, held, old }) => {
   const r = b.rh;
   const l = b.lh;
   const g = { strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
@@ -190,6 +200,12 @@ export const ToolFront: React.FC<{ action: Action; b: Body; dir: number; x: numb
     case "beber":
       return <path d={`M${r[0] - 12} ${r[1] - 26} l 28 0 l -4 36 l -20 0 Z`} fill="#7fc7ff" stroke={INK} strokeWidth={4} {...g} />;
     case "telefonar":
+      if (old)
+        return (
+          <g transform={`translate(${r[0]} ${r[1]}) rotate(${dir * 12}) scale(${dir} 1)`} stroke={INK} strokeWidth={4} fill="#2c2a33">
+            <path d="M-6 -30 h14 v46 h-14 Z M-10 -40 h26 v14 h-26 Z M-10 14 h26 v14 h-26 Z" />
+          </g>
+        );
       return <rect x={r[0] - 10} y={r[1] - 28} width={20} height={42} rx={5} fill="#3a3f4b" stroke={INK} strokeWidth={4} transform={`rotate(${dir * 12} ${r[0]} ${r[1]})`} />;
     case "escrever":
       return <line x1={r[0]} y1={r[1]} x2={r[0] + dir * 14} y2={r[1] - 12} stroke="#fff" strokeWidth={9} {...g} />;
@@ -205,6 +221,7 @@ export const ToolFront: React.FC<{ action: Action; b: Body; dir: number; x: numb
       );
     }
     case "carregar": {
+      if (held) return null;
       const cx = Math.max(r[0], l[0]) + dir * 30;
       const cy = Math.min(GROUND - 46, Math.max(r[1], l[1]) - 10);
       return (

@@ -134,6 +134,9 @@ export function fitFont(text: string, max: number, min: number, idealChars: numb
   return Math.round(Math.max(min, Math.min(max, max * Math.sqrt(idealChars / len))));
 }
 
+/** Número dos cartões novos: um ano aparece pronto (contar de 0 a 1909 não diz nada) e nada mostra "0" enquanto espera a palavra. */
+export const statText = (value: string, progress: number) => (/^\s*(1\d{3}|20\d{2})\s*$/.test(value) ? value : progress <= 0 ? "\u00a0" : countUp(value, progress));
+
 /** Se o valor for numérico ("97%", "1.200 km", "3,5 mil"), anima a contagem até ele. */
 export function countUp(value: string, progress: number): string {
   const m = value.match(/^([^\d-]*)(-?[\d.,]+)(.*)$/);

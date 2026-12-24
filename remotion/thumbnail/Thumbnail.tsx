@@ -134,11 +134,11 @@ const Tag: React.FC<{ text: string; accent: string; style?: React.CSSProperties 
 const Impacto: React.FC<ThumbnailProps> = (p) => (
   <AbsoluteFill>
     <Photo src={p.imageUrl} style={{ transform: "scale(1.04)", filter: "saturate(1.25) contrast(1.1)" }} />
-    <AbsoluteFill style={{ background: "linear-gradient(90deg, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.55) 48%, rgba(0,0,0,0) 78%)" }} />
-    <AbsoluteFill style={{ boxShadow: "inset 0 0 160px rgba(0,0,0,0.7)" }} />
+    <AbsoluteFill style={{ background: "linear-gradient(90deg, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.55) 48%, rgba(0,0,0,0) 78%)", opacity: p.focus?.[0] ? 0.6 : 1 }} />
+    <AbsoluteFill style={{ boxShadow: p.focus?.[0] ? undefined : "inset 0 0 160px rgba(0,0,0,0.7)" }} />
     <div style={{ position: "absolute", left: 56, top: 50, bottom: 50, display: "flex", flexDirection: "column", justifyContent: "center", gap: 24 }}>
       {p.subText && <Tag text={p.subText} accent={p.accent} style={{ alignSelf: "flex-start" }} />}
-      <BigText text={p.text} highlight={p.highlight} accent={p.accent} boxW={800} boxH={p.subText ? 480 : 580} />
+      <BigText text={p.text} highlight={p.highlight} accent={p.accent} boxW={p.focus?.[0] ? 700 : 800} boxH={p.subText ? 480 : 580} />
     </div>
   </AbsoluteFill>
 );
@@ -178,10 +178,10 @@ const Comparacao: React.FC<ThumbnailProps> = (p) => {
   return (
     <AbsoluteFill style={{ background: "#000" }}>
       <div style={{ position: "absolute", left: 0, top: 0, width: W / 2, height: H, overflow: "hidden", filter: "saturate(0.6) brightness(0.85)" }}>
-        <Photo src={p.imageUrl} />
+        <Photo src={p.imageUrl} style={p.focus?.[0] ? { objectPosition: "88% 50%" } : undefined} />
       </div>
       <div style={{ position: "absolute", right: 0, top: 0, width: W / 2, height: H, overflow: "hidden", filter: "saturate(1.3) contrast(1.08)" }}>
-        <Photo src={p.image2Url ?? p.imageUrl} />
+        <Photo src={p.image2Url ?? p.imageUrl} style={p.focus?.[p.image2Url ? 1 : 0] ? { objectPosition: "88% 50%" } : undefined} />
       </div>
       <div style={{ position: "absolute", left: W / 2 - 5, top: 0, width: 10, height: H, background: p.accent }} />
       <AbsoluteFill style={{ background: "linear-gradient(0deg, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0) 45%)" }} />

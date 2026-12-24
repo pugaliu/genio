@@ -145,14 +145,14 @@ export const ThreatFigure: React.FC<{ kind: Threat; x: number; ground: number; t
 /** Aparência de quem age na cena; roteiros antigos (sem look ou com um que saiu) caem no homem de cabelo curto. */
 export const heroLook = (look?: string): Look => ((STICK_LOOKS as readonly string[]).includes(look ?? "") ? (look as Look) : "homem");
 
-export const HeadAccessory: React.FC<{ hx: number; hy: number; dir: number; look: Look; r: number }> = ({ hx, hy, dir, look, r }) => {
+export const HeadAccessory: React.FC<{ hx: number; hy: number; dir: number; look: Look; r: number; /** chapéu de feltro desta cor, em vez do de palha */ felt?: string }> = ({ hx, hy, dir, look, r, felt }) => {
   if (look === "chapeu" || look === "idoso") {
-    const c = look === "idoso" ? "#8a8a8a" : "#e2b34e";
+    const c = look === "idoso" ? "#8a8a8a" : (felt ?? "#e2b34e");
     return (
       <g stroke={INK} strokeWidth={5}>
-        <ellipse cx={hx} cy={hy - r + 6} rx={r * 1.7} ry={10} fill={c} />
+        <ellipse cx={hx} cy={hy - r + 6} rx={r * (felt && look === "chapeu" ? 1.42 : 1.7)} ry={10} fill={c} />
         <path d={`M${hx - r * 0.85} ${hy - r + 4} Q ${hx - r * 0.8} ${hy - r - 38} ${hx} ${hy - r - 40} Q ${hx + r * 0.8} ${hy - r - 38} ${hx + r * 0.85} ${hy - r + 4} Z`} fill={c} />
-        <rect x={hx - r * 0.85} y={hy - r - 6} width={r * 1.7} height={9} fill={look === "idoso" ? "#444" : "#7a3b2e"} strokeWidth={3} />
+        <rect x={hx - r * 0.85} y={hy - r - 6} width={r * 1.7} height={9} fill={look === "idoso" ? "#444" : felt ? "#1d1922" : "#7a3b2e"} strokeWidth={3} />
         {look === "idoso" && <path d={`M${hx + dir * 4} ${hy + 10} q ${dir * 10} 8 ${dir * 24} 0`} stroke="#ddd" strokeWidth={6} fill="none" />}
       </g>
     );

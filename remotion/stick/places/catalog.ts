@@ -126,6 +126,8 @@ export const URBAN: Record<string, UrbanTheme> = {
 // ───────────────────────── cômodos (móveis em código) ─────────────────────────
 
 export type Look = { pals: Pal[]; wallTex: string[]; floorTex: string[]; dark?: boolean; words?: string[] };
+/** Variações que só existem no mundo de hoje: ficam por último numa história de época. */
+export const MODERN_THEMES = new Set(["moderno", "nave", "comercio", "centro", "arranha_ceus", "asfalto_deserto"]);
 const pal = (wall: string, floor: string, wood: string, fab: string, acc: string): Pal => ({ wall, floor, wood, fab, acc });
 export const LOOKS: Record<string, Look> = {
   aconchego: { pals: [pal("#f2d9b0", "#a8743f", "#8a5a33", "#c0705a", "#e0a030"), pal("#dfe6cf", "#9c7a52", "#7a5230", "#6a8f5a", "#d98b4a"), pal("#f0cdbd", "#b08050", "#94603a", "#5b7fa8", "#e8b84a")], wallTex: ["liso", "listras", "lambri"], floorTex: ["tabuas", "tabuas", "tacos"], words: ["familia", "avo", "simples"] },
@@ -282,4 +284,6 @@ export type Backdrop = {
   /** o ângulo dentro do lugar: muda a arrumação sem mudar o lugar */
   view: number;
   weather?: Weather;
+  /** história de antes de 1975: sem computador, televisão nem semáforo */
+  old?: boolean;
 };

@@ -118,7 +118,7 @@ const Windows: React.FC<{ list: Win[]; time: Time; f: number; seed: string; weat
     </g>
   ) : null;
 
-export const RoomView: React.FC<{ place: string; theme: string; seed: string; view: number; time: Time; f: number; weather?: Weather; needWindow?: boolean; bed?: "cama" | "maca" | null }> = ({ place, theme, seed, view, time, f, weather, needWindow, bed }) => {
+export const RoomView: React.FC<{ place: string; theme: string; seed: string; view: number; time: Time; f: number; weather?: Weather; old?: boolean; needWindow?: boolean; bed?: "cama" | "maca" | null }> = ({ place, theme, seed, view, time, f, weather, old, needWindow, bed }) => {
   const def = placeById(place)?.room ?? placeById("casa")!.room!;
   const look = LOOKS[theme] ?? LOOKS[def.looks[0]];
   const r = rng(seed);
@@ -129,7 +129,9 @@ export const RoomView: React.FC<{ place: string; theme: string; seed: string; vi
   // ── móveis no chão: os obrigatórios primeiro, depois sorteados, até encher a parede
   type Placed = { name: string; x: number; w: number; h: number; el: React.ReactNode; y: number };
   const floor: Placed[] = [];
-  const draw = (name: string, i: number) => FLOOR[name]?.(rng(`${seed}|${name}|${i}`), p);
+  // história de época: no lugar do que ainda não existia, um móvel antigo
+  const past = (n: string) => (old ? (({ tv: "comoda", monitor: "armarios", mesa_trabalho: "mesa_antiga", telas: "quadro", placa_saida: "quadro", neon_noar: "cartaz" } as Record<string, string>)[n] ?? n) : n);
+  const draw = (name: string, i: number) => FLOOR[past(name)]?.(rng(`${seed}|${name}|${i}`), p);
   const flat = new Set(["tapete", "palco"]);
   const must = def.must.filter((n) => n !== bed);
   const names = [...must];
@@ -201,7 +203,7 @@ export const RoomView: React.FC<{ place: string; theme: string; seed: string; vi
   let count = 0;
   for (const o of twice) {
     if (count >= 7) break;
-    const it = WALL[o.n]?.(rng(`${seed}|p${o.n}|${o.i}`), p);
+    const it = WALL[past(o.n)]?.(rng(`${seed}|p${o.n}|${o.i}`), p);
     if (!it || !it.w) continue;
     if (o.i >= 50 && !["quadro", "cartaz", "vitral", "estandarte", "tocha", "hieroglifos", "teia"].includes(o.n)) continue;
     for (let t = 0; t < 9; t++) {

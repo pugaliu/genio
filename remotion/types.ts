@@ -214,6 +214,8 @@ export type VideoProps = {
   doc?: DocLook;
   /** Direção de cinema das animações 2D (remotion/stick/cine). Ausente = desenho antigo (vídeos já feitos). */
   cine?: import("./stick/cine/look").CineId;
+  /** quadro para a miniatura (direção de cinema): rosto grande à direita com o objeto da cena, esquerda livre para o texto */
+  poster?: boolean;
   scenes: RenderScene[];
   captions: Caption[];
 };
@@ -238,4 +240,5 @@ export type ThumbnailProps = {
   accent: string; // cor de destaque (#rrggbb)
   imageUrl: string | null;
   image2Url: string | null; // preset "comparacao" (lado direito)
+  focus?: [boolean, boolean]; // a pessoa está à direita na 1ª / na 2ª imagem (quadros feitos para miniatura)
 };

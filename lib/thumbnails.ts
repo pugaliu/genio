@@ -30,9 +30,21 @@ export function firstImageScene(dir: string): string | null {
   }
 }
 
+/** Quadros da animação feitos para a miniatura (a pessoa fica à direita): lista em images/frames.json. */
+function posterScenes(dir: string): string[] {
+  try {
+    const m = JSON.parse(fs.readFileSync(path.join(dir, "images", "frames.json"), "utf8")) as { poster?: string[] };
+    return m.poster ?? [];
+  } catch {
+    return [];
+  }
+}
+
 export function toProps(dir: string, o: ThumbOptionInput, baseUrl: string): ThumbnailProps {
   const img = sceneImage(dir, o.imageScene) ?? sceneImage(dir, firstImageScene(dir));
   const img2 = sceneImage(dir, o.image2Scene);
+  const posters = posterScenes(dir);
+  const right = (rel: string | null) => !!rel && posters.includes(path.basename(rel, ".jpg"));
   return {
     preset: o.preset,
     text: o.text,
@@ -44,6 +56,7 @@ export function toProps(dir: string, o: ThumbOptionInput, baseUrl: string): Thum
     accent: o.accent,
     imageUrl: img ? `${baseUrl}/${img}` : null,
     image2Url: img2 ? `${baseUrl}/${img2}` : null,
+    ...(posters.length ? { focus: [right(img), right(img2)] as [boolean, boolean] } : {}),
   };
 }
 

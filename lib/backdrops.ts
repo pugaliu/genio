@@ -9,7 +9,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import type { Scene, StickScene } from "../remotion/types";
-import { LOOKS, NATURE, PLACES, placeById, themesOf, URBAN, type Backdrop, type Place, type Weather } from "../remotion/stick/places/catalog";
+import { LOOKS, MODERN_THEMES, NATURE, PLACES, placeById, themesOf, URBAN, type Backdrop, type Place, type Weather } from "../remotion/stick/places/catalog";
 import { getSetting, SETTING_KEYS, setSetting } from "./settings";
 
 const RECENT_KEY = SETTING_KEYS.backdropsRecent; // ["floresta:pinhal", …] do mais novo para o mais antigo
@@ -83,7 +83,7 @@ const GLOOMY = new Set(["sombrio", "assombrada", "mata_seca", "apocalipse"]);
 const inWeather = (p: Place, w: Weather | undefined): Place => (w === "neve" && ["floresta", "floresta_sombria", "campo", "montanha", "lago"].includes(p.id) ? placeById("neve")! : p);
 
 /** O tema (variação): o que a história pede pelas palavras; no empate, o usado há mais tempo; depois, sorteio. */
-export function pickTheme(place: Place, text: string, mood: StickScene["mood"], recent: string[], seed: string, avoid: string[] = []): string {
+export function pickTheme(place: Place, text: string, mood: StickScene["mood"], recent: string[], seed: string, avoid: string[] = [], old = false): string {
   const all = themesOf(place);
   const said = tokens(text);
   const dark = mood === "panico" || mood === "tenso";
@@ -95,6 +95,7 @@ export function pickTheme(place: Place, text: string, mood: StickScene["mood"], 
     if (avoid.includes(t)) s -= 45; // já é outro lugar DESTE vídeo
     // tema sombrio só entra quando o clima pede; lugar que só tem temas assim não muda nada
     if (GLOOMY.has(t) && !named) s += dark ? 12 : -60;
+    if (old && MODERN_THEMES.has(t)) s -= 500; // história de época
     return { t, s, k: hash(`${seed}|${place.id}|${t}`) };
   });
   scored.sort((a, b) => b.s - a.s || a.k.localeCompare(b.k));
@@ -121,6 +122,21 @@ const keyOf = (s: StickLike) => {
   return [st.setting, st.place ?? "", st.spot ?? "", st.weather ?? "", st.narrator ? "n" : ""].join("|");
 };
 
+/** Em que cenas a história está antes de 1975: vale o ano do letreiro (label); até aparecer um, o 1º ano que a narração diz. */
+export function eras(scenes: SceneLike[]): Map<string, boolean> {
+  const yearIn = (t: string) => Number(t.match(/\b(1[0-9]\d{2}|20\d{2})\b/)?.[1] ?? 0);
+  const out = new Map<string, boolean>();
+  let now = 0;
+  let labelled = false;
+  for (const s of scenes) {
+    const tag = yearIn(s.visual.stick?.label ?? "");
+    if (tag) [now, labelled] = [tag, true];
+    else if (!labelled && !now) now = yearIn(s.narration);
+    out.set(s.id, now > 0 && now < 1975);
+  }
+  return out;
+}
+
 /** Planeja o vídeo inteiro (função pura: `recent` entra, `used` sai). `keep` = escolhas já feitas que continuam valendo. */
 export function planBackdrops(scenes: SceneLike[], seed: string, recent: string[], keep: Record<string, Choice> = {}): { scenes: Record<string, Choice>; used: string[] } {
   const out: Record<string, Choice> = {};
@@ -145,6 +161,7 @@ export function planBackdrops(scenes: SceneLike[], seed: string, recent: string[
     const { place, spot } = spotOf(s);
     if (k.backdrop.place === place.id && !spots.has(spot)) spots.set(spot, { theme: k.backdrop.theme, seed: k.backdrop.seed, seen: 0 });
   }
+  const era = eras(scenes);
   let prev = "";
   for (const s of scenes) {
     if (!isStick(s)) continue;
@@ -152,7 +169,7 @@ export function planBackdrops(scenes: SceneLike[], seed: string, recent: string[
     let at = spots.get(spot);
     if (!at) {
       const others = [...spots.entries()].filter(([k]) => k.startsWith(`${place.id}|`)).map(([, v]) => v.theme);
-      const theme = pickTheme(place, text.get(spot) ?? "", s.visual.stick.mood, [...used, ...recent], seed, others);
+      const theme = pickTheme(place, text.get(spot) ?? "", s.visual.stick.mood, [...used, ...recent], seed, others, era.get(s.id));
       at = { theme, seed: hash(`${seed}|${spot}`).slice(0, 10), seen: 0 };
       spots.set(spot, at);
       used.unshift(`${place.id}:${theme}`);
@@ -166,7 +183,7 @@ export function planBackdrops(scenes: SceneLike[], seed: string, recent: string[
     const view = Math.floor(at.seen / VIEW_EVERY);
     at.seen++;
     const weather = weatherFor(s.visual.stick, s.narration, place);
-    out[s.id] = kept && kept.key === keyOf(s) && kept.backdrop.place === place.id ? kept : { key: keyOf(s), backdrop: { place: place.id, theme: at.theme, seed: at.seed, view, ...(weather ? { weather } : {}) } };
+    out[s.id] = kept && kept.key === keyOf(s) && kept.backdrop.place === place.id ? kept : { key: keyOf(s), backdrop: { place: place.id, theme: at.theme, seed: at.seed, view, ...(weather ? { weather } : {}), ...(era.get(s.id) ? { old: true } : {}) } };
   }
   return { scenes: out, used };
 }

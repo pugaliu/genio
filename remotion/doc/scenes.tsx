@@ -3,7 +3,7 @@
 import React from "react";
 import { AbsoluteFill, Img, interpolate } from "remotion";
 import { useCurrentFrame } from "../clock";
-import { countUp, fitFont, itemAt, KenBurns, SANS, statSpan, useAppear, useLayout } from "../common";
+import { fitFont, itemAt, KenBurns, SANS, statSpan, statText, useAppear, useLayout } from "../common";
 import { clamp, ramp } from "../ease";
 import { paceProfile, scenePace } from "../pace";
 import type { RenderScene, VideoProps } from "../types";
@@ -153,7 +153,7 @@ const Stat: React.FC<P> = ({ scene, th }) => {
   const lab = useAppear(16);
   return (
     <AbsoluteFill style={{ justifyContent: "center", padding: vertical ? "0 70px 260px" : "0 160px 40px", transform: `scale(${interpolate(frame, [0, scene.durationInFrames], [1, 1.05], clamp)})` }}>
-      <div style={{ fontFamily: th.font, fontWeight: th.weight, color: th.accent, fontSize: fitFont(value, vertical ? 330 : 420, 130, 6) * th.k, lineHeight: 1, whiteSpace: "nowrap", opacity: ramp(frame, 0, 8), transform: `scale(${1 + kick * 0.07})`, transformOrigin: "0 60%" }}>{countUp(value, p)}</div>
+      <div style={{ fontFamily: th.font, fontWeight: th.weight, color: th.accent, fontSize: fitFont(value, vertical ? 330 : 420, 130, 6) * th.k, lineHeight: 1, whiteSpace: "nowrap", opacity: ramp(frame, 0, 8), transform: `scale(${1 + kick * 0.07})`, transformOrigin: "0 60%" }}>{statText(value, p)}</div>
       <SignLine th={th} width={vertical ? width - 140 : 1100} grow={p} seed={scene.index} />
       {label && <div style={{ ...lab, fontFamily: SANS, fontWeight: 600, color: "white", fontSize: fitFont(label, 62, 38, 44), maxWidth: 1400, marginTop: 14 }}>{label}</div>}
     </AbsoluteFill>

@@ -312,7 +312,7 @@ export const planUrban = (id: string): UrbanPlan => {
   return { theme, id, sprites: spritesOf(need).map((s) => s.id) };
 };
 
-export const Urban: React.FC<{ plan: UrbanPlan; seed: string; view: number; time: Time; f: number; scroll: number; weather?: Weather }> = ({ plan, seed, view, time, f, scroll, weather }) => {
+export const Urban: React.FC<{ plan: UrbanPlan; seed: string; view: number; time: Time; f: number; scroll: number; weather?: Weather; old?: boolean }> = ({ plan, seed, view, time, f, scroll, weather, old }) => {
   const { theme } = plan;
   const night = time === "noite";
   const r = rng(seed);
@@ -335,12 +335,12 @@ export const Urban: React.FC<{ plan: UrbanPlan; seed: string; view: number; time
     const shift = view * 760 + r.n("ini", 0, 500);
     row.forEach((p) => (p.x = ((((p.x - shift - scroll * 0.7 + 640) % total) + total) % total) - 640));
   }
-  const props = theme.props ?? [];
+  const props = (theme.props ?? []).map((k) => (old ? (({ semaforo: "lampiao", ponto_onibus: "banco", poste: "lampiao", poste_fios: "lampiao" } as Record<string, string>)[k] ?? k) : k));
   const nProps = props.length ? 6 : 0;
   return (
     <g>
       <PlaceSky time={time} seed={seed} f={f} weather={weather} />
-      <FarSky kind={theme.far} r={r} night={night} par={par} />
+      <FarSky kind={old && (theme.far === "predios" || theme.far === "silhueta") ? "morros" : theme.far} r={r} night={night} par={par} />
       <rect x={-W} y={BASE - 8} width={W * 3} height={H} fill={weather === "neve" ? "#e4ebf2" : theme.ground} stroke={INK} strokeWidth={5} />
       {theme.scene && <Special kind={theme.scene} r={r} v={v} night={night} f={f} par={par} theme={plan.id} />}
       {row.length > 0 && <g stroke={INK} strokeWidth={6}>{row.map((p, i) => (p.x < W + 500 ? <g key={i} transform={`translate(${p.x.toFixed(1)} ${BASE})`}>{p.el}</g> : null))}</g>}

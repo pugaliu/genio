@@ -36,11 +36,11 @@ export const PlaceBackdrop: React.FC<{ b: Backdrop; time: Time; f: number; scrol
   const ok = useSprites(nature ? natureSprites(nature) : urban ? urban.sprites : []);
   const night = time === "noite";
   if (!ok) return null;
-  if (kind === "room") return <RoomView place={b.place} theme={b.theme} seed={b.seed} view={b.view} time={time} f={f} weather={b.weather} needWindow={needWindow} bed={bed ? (b.place === "hospital" ? "maca" : "cama") : null} />;
+  if (kind === "room") return <RoomView place={b.place} theme={b.theme} seed={b.seed} view={b.view} time={time} f={f} weather={b.weather} old={b.old} needWindow={needWindow} bed={bed ? (b.place === "hospital" ? "maca" : "cama") : null} />;
   const wash = time === "entardecer" ? "rgba(255,120,60,0.13)" : time === "amanhecer" ? "rgba(255,170,120,0.12)" : night ? "rgba(8,12,40,0.46)" : null;
   return (
     <g>
-      {urban && <Urban plan={urban} seed={b.seed} view={b.view} time={time} f={f} scroll={scroll} weather={b.weather} />}
+      {urban && <Urban old={b.old} plan={urban} seed={b.seed} view={b.view} time={time} f={f} scroll={scroll} weather={b.weather} />}
       {nature && <Nature plan={nature} seed={b.seed} view={b.view} time={time} f={f} scroll={scroll} weather={b.weather} />}
       {farm && (
         <g transform={b.view % 2 ? `translate(${W} 0) scale(-1 1)` : undefined}>

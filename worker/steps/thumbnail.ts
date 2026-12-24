@@ -105,6 +105,8 @@ async function framesFromVideo(ctx: StepContext) {
     try {
       const raw = fs.readFileSync(propsFile, "utf8").replace(/"\.\//g, `"${server.url}/`);
       const props = { ...(JSON.parse(raw) as VideoProps), burnSubtitles: false, captionStyle: undefined };
+      // direção de cinema: rosto à direita e o objeto da cena, com a esquerda livre para o texto
+      const poster = props.cine ? picked.filter((s) => s.visual.stick && !(props.cine !== "noir" && s.visual.stick.narrator)).map((s) => s.id) : [];
       const serveUrl = await getBundle((m) => ctx.log(m));
       const composition = await selectComposition({ serveUrl, id: "Main", inputProps: props, logLevel: "error" });
       for (const s of picked) {
@@ -112,9 +114,10 @@ async function framesFromVideo(ctx: StepContext) {
         const out = path.join(ctx.dir, "images", `${s.id}.jpg`);
         if (f == null) continue;
         ctx.checkCancelled();
-        await renderStill({ composition, serveUrl, inputProps: props, frame: f, output: out, imageFormat: "jpeg", jpegQuality: 90, logLevel: "error", chromiumOptions: { gl: "angle" } });
+        const p = poster.includes(s.id) ? { ...props, poster: true } : props;
+        await renderStill({ composition: { ...composition, props: p }, serveUrl, inputProps: p, frame: f, output: out, imageFormat: "jpeg", jpegQuality: 90, logLevel: "error", chromiumOptions: { gl: "angle" } });
       }
-      fs.writeFileSync(marker, JSON.stringify({ source: "remotion", at: new Date().toISOString() }));
+      fs.writeFileSync(marker, JSON.stringify({ source: "remotion", at: new Date().toISOString(), ...(poster.length ? { poster } : {}) }));
     } finally {
       server.close();
     }

@@ -156,7 +156,7 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
   const back = cine ? "url(#cine-back)" : noir ? "url(#noir-back)" : undefined; // visual noir: cenário em cinza chapado…
   const cut = noir ? "url(#noir-cut)" : undefined; // …e personagens recortados com borda branca
   const busy = !customAction && HANDS_BUSY.includes(s.action);
-  const handDrawing = !busy && !rot && drawings.some((d) => d.place === "mao");
+  const handDrawing = (!busy || (!!cine && s.action === "carregar" && !customAction)) && !rot && drawings.some((d) => d.place === "mao");
   const lookBack = s.action === "fugir" && sin(t * 1.7) > 0.45;
   const has = (p: string) => s.props.includes(p as never);
   const handProp = customProps.find((p) => p.place === "mao") ?? null;
@@ -300,7 +300,7 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
         {cine && !driving && !rot && !floatY && <FootShadow x={body.hip[0]} />}
         {companion && <CustomCharacter piece={companion} x={heroX > 700 ? heroX - 250 : heroX + 260} ground={GROUND} t={t} phase={0.7} depth={0.95} dir={1} night={night} />}
         <g transform={heroScale !== 1 || floatY ? `translate(${placeX} ${(GROUND + floatY).toFixed(1)}) rotate(${floatY ? (sin(t * 0.9) * 7).toFixed(2) : 0}) scale(${heroScale.toFixed(4)}) translate(${-placeX} ${-GROUND})` : undefined}>
-        {!rot && !customAction && <ToolBack action={s.action} b={body} x={placeX} t={t} />}
+        {!rot && !customAction && <ToolBack action={s.action} b={body} x={placeX} t={t} paper={!!cine && !/escola|universidade/.test(place?.place ?? s.setting)} old={place?.old} />}
         {k > 0 && running && <DustKick x={body.lf[0]} y={GROUND} t={t} />}
         {/* boneco */}
         {driving ? (
@@ -308,7 +308,7 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
             <Car x={900} color="#3f7fd9" wheelSpin={frame * 25} />
             {cine ? (
               <g transform={`translate(930 ${GROUND - 245})`}>
-                <InkHead face={faceFor(s.action, s.mood)} look={heroLook(s.look)} t={t} pal={cine.pal} />
+                <InkHead face={faceFor(s.action, s.mood)} look={heroLook(s.look)} wear={s.wear ?? defaultWear(heroLook(s.look), cine.pal)} t={t} pal={cine.pal} />
               </g>
             ) : (
               <>
@@ -331,8 +331,8 @@ export const StickWorld: React.FC<{ scene: RenderScene; s: StickScene; dyn?: num
             {showLight && <Flashlight b={body} dir={dir} night={night || s.setting === "abrigo"} />}
             {holding && <HandItem b={body} kind={holding} />}
             {handProp && <CustomObject piece={handProp} x={body.rh[0]} y={body.rh[1]} t={t} night={night} />}
-            {handDrawing && <Drawings list={drawings} place="mao" t={t} baseX={0} scroll={0} body={body} dir={dir} />}
-            {!rot && !customAction && <ToolFront action={s.action} b={body} dir={dir} x={placeX} t={t} />}
+            {handDrawing && <Drawings list={busy ? drawings.map((d) => ({ ...d, at: undefined })) : drawings} place="mao" t={t} baseX={0} scroll={0} body={body} dir={dir} />}
+            {!rot && !customAction && <ToolFront action={s.action} held={handDrawing} old={place?.old} b={body} dir={dir} x={placeX} t={t} />}
           </g>
         )}
         </g>

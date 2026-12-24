@@ -6,13 +6,15 @@ import os from "node:os";
 import path from "node:path";
 import sharp, { type OverlayOptions } from "sharp";
 import { z } from "zod";
-import { planBackdrops } from "../lib/backdrops";
+import { eras, planBackdrops } from "../lib/backdrops";
 import { castOf, cineCraftLines, cineOf, readCine, saveCine, withCast } from "../lib/cineLook";
 import { STEP_OUTPUTS } from "../lib/jobs";
 import { DATA_DIR } from "../lib/paths";
 import { drawingsFor, findDrawing } from "../lib/stickIcons";
 import { defaultEditStyle, EditStyleSchema } from "../lib/templateSchema";
 import { CINE_IDS, type CineId } from "../remotion/stick/cine/look";
+import { MODERN_THEMES } from "../remotion/stick/places/catalog";
+import { statText } from "../remotion/common";
 import { planAt, planShots } from "../remotion/stick/cine/shots";
 import type { RenderScene, SceneVisual, StickScene, VideoProps } from "../remotion/types";
 import { blockSchema } from "../worker/steps/script";
@@ -76,6 +78,13 @@ function logic() {
   assert.equal(parse({ insert: { kind: "rota", lines: ["Casa", "Porto"], title: "12 km" }, crowd: 4, who: "Ana" }).insert!.kind, "rota");
   assert.equal(parse({ wear: { outfit: "armadura", color: "azul" } }).wear, undefined);
   assert.ok(z.toJSONSchema(blockSchema(2)).properties?.chapters);
+  // história de época: o ano do letreiro vale até o próximo; cenário marcado como antigo e sem variação moderna
+  const tale = ["PARIS, 1925", undefined, "2024", undefined].map((label, i) => ({ id: `s${i}`, narration: "Uma frase.", visual: { type: "stick" as const, searchTerms: [], stick: { ...base, setting: "quarto" as const, label } } }));
+  assert.deepEqual([...eras(tale).values()], [true, true, false, false]);
+  const plan = planBackdrops(tale.slice(0, 2), "epoca", []).scenes;
+  assert.ok(plan.s0.backdrop.old && !MODERN_THEMES.has(plan.s0.backdrop.theme));
+  assert.ok(!planBackdrops(tale.slice(2), "hoje", []).scenes.s2.backdrop.old);
+  assert.deepEqual([statText("1909", 0), statText("97%", 0), statText("97%", 1)], ["1909", "\u00a0", "97%"]);
   for (const id of CINE_IDS) assert.ok(cineCraftLines(id).join().includes("insert"));
   console.log(`✔ lógica (${n} montagens de cena)`);
 }

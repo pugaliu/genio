@@ -4,7 +4,7 @@ import React from "react";
 import { AbsoluteFill } from "remotion";
 import type { RenderScene, StickScene, VideoProps } from "../../types";
 import { useCurrentFrame, useVideoConfig } from "../../clock";
-import { countUp, fitFont, itemAt, statSpan, useLayout } from "../../common";
+import { fitFont, itemAt, statSpan, statText, useLayout } from "../../common";
 import { ramp } from "../../ease";
 import { KineticText } from "../../motion";
 import { heroLook, Scarecrow } from "../characters";
@@ -13,6 +13,7 @@ import { Icon } from "../drawings";
 import { faceFor } from "../figure";
 import { noirDrawings, NoirRain } from "../noir";
 import { PlaceBackdrop } from "../places";
+import { placeById } from "../places/catalog";
 import { Backdrop } from "../settings";
 import { DEFAULT_STICK, StickWorld } from "../world";
 import { InkHead, Torso } from "./ink";
@@ -31,7 +32,7 @@ const Canvas: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 };
 
 /** Do peito para cima, na frente de luzes desfocadas. O que está na mão da pessoa aparece com ela. */
-const CloseUp: React.FC<{ s: StickScene; pal: CinePalette; t: number; k: number; index: number }> = ({ s, pal, t, k, index }) => {
+const CloseUp: React.FC<{ s: StickScene; pal: CinePalette; t: number; k: number; index: number; poster?: boolean }> = ({ s, pal, t, k, index, poster }) => {
   const { vertical } = useLayout();
   const face = faceFor(s.action, s.mood);
   const look = heroLook(s.look);
@@ -40,14 +41,17 @@ const CloseUp: React.FC<{ s: StickScene; pal: CinePalette; t: number; k: number;
   const tilt = (sad ? 9 : s.action === "pensar" ? -7 : face === "medo" ? -3 : 2) + sin(t * 0.9 + index) * 1.6;
   const shake = face === "medo" ? sin(t * 38) * 2.4 : 0;
   const breath = sin(t * 1.9) * 5;
-  const held = (s.drawings ?? []).find((d) => d.place === "mao" && (d.at ?? 0) <= t + 0.4);
+  const held = (s.drawings ?? []).find((d) => d.place === "mao" && (poster || (d.at ?? 0) <= t + 0.4));
+  // miniatura: o objeto da cena grande, atrás da pessoa
+  const big = poster && !held ? (s.drawings ?? [])[0] : undefined;
   const sleeve = wear.outfit === "jaleco" ? pal.paper : wearHex(wear.color, pal);
-  const cx = held ? 800 : 900;
+  const cx = poster ? (held ? 1230 : 1480) : held ? 800 : 900;
   const cy = sad ? 500 : 470;
   return (
     <Canvas>
       <g transform={`translate(960 540) scale(${1 + 0.05 * k}) translate(-960 -540)`}>
         <Bokeh pal={pal} seed={`c${index}`} t={t} vertical={vertical} />
+        {big && <Icon d={big} x={1090} y={500} size={820} />}
         <g transform={`translate(${cx + shake} ${cy + breath})`}>
           <g transform="translate(-14 798) scale(5)">
             <Torso wear={wear} pal={pal} />
@@ -56,7 +60,7 @@ const CloseUp: React.FC<{ s: StickScene; pal: CinePalette; t: number; k: number;
           {!held && <path d={`M-46 ${330 + breath * 0.5} Q -64 520 -34 760`} fill="none" stroke={mix(sleeve, pal.base, 0.26)} strokeWidth={84} strokeLinecap="round" />}
           <path d="M-6 150 V 206" stroke={pal.ink} strokeWidth={92} strokeLinecap="round" />
           <g transform={`rotate(${tilt} 0 190) scale(6.1)`}>
-            <InkHead face={face} look={look} t={t} pal={pal} seed={index} />
+            <InkHead face={face} look={look} wear={wear} t={t} pal={pal} seed={index} />
           </g>
           {held && (
             <g>
@@ -67,7 +71,7 @@ const CloseUp: React.FC<{ s: StickScene; pal: CinePalette; t: number; k: number;
           )}
         </g>
       </g>
-      <CineVignette pal={pal} x={960} y={500} r={1200} strong />
+      <CineVignette pal={pal} x={poster ? 1350 : 960} y={500} r={poster ? 1500 : 1200} strong={!poster} />
     </Canvas>
   );
 };
@@ -153,7 +157,7 @@ const Card: React.FC<{ scene: RenderScene; pal: CinePalette }> = ({ scene, pal }
         <div style={{ width: vertical ? 880 : 1320, textAlign: v.type === "list" ? "left" : "center" }}>
           {v.type === "stat" ? (
             <>
-              <div style={{ ...head(v.statValue || "", vertical ? 250 : 320, 5), color: hot }}>{countUp(v.statValue || heading, count)}</div>
+              <div style={{ ...head(v.statValue || "", vertical ? 250 : 320, 5), color: hot }}>{statText(v.statValue || heading, count)}</div>
               {v.statLabel && <div style={{ ...head(v.statLabel, 68, 32), opacity: ramp(f, 10, 22) }}>{v.statLabel}</div>}
             </>
           ) : v.type === "list" && items.length ? (
@@ -203,6 +207,12 @@ export const CineScene: React.FC<{ scene: RenderScene; video: VideoProps }> = ({
     );
   // no noir uma cor só é forte: a do objeto que importa
   const s: StickScene = { ...raw, ...(pal.id === "noir" ? { narrator: false, drawings: noirDrawings(raw.drawings ?? []).map((d) => ({ ...d, color: d.color === "#d9d6ce" ? mix(raw.drawings!.find((x) => x.id === d.id)?.color ?? pal.paper, "#a39a8c", 0.55) : pal.accent })) } : {}) };
+  if (video.poster && !s.narrator)
+    return (
+      <AbsoluteFill style={{ background: pal.base }}>
+        <CloseUp s={s} pal={pal} t={1.4} k={0} index={scene.index} poster />
+      </AbsoluteFill>
+    );
   const plans = planShots(s, scene.durationInFrames / fps, scene.index, scene.pace ?? video.edit?.pace ?? 3);
   const plan = planAt(plans, t);
   const at = t - plan.from;
@@ -218,7 +228,7 @@ export const CineScene: React.FC<{ scene: RenderScene; video: VideoProps }> = ({
       ) : (
         <StickWorld scene={scene} s={s} dyn={video.edit?.dynamics ?? 0} cine={{ pal, medium: plan.kind === "medio", k }} />
       )}
-      {plan.kind === "close" && (s.backdrop?.weather === "chuva" || s.backdrop?.weather === "tempestade") && (
+      {plan.kind === "close" && !(s.backdrop && placeById(s.backdrop.place)?.room) && (s.backdrop?.weather === "chuva" || s.backdrop?.weather === "tempestade") && (
         <Canvas>
           <g opacity={0.5}>
             <NoirRain f={f} tall={vertical} />
